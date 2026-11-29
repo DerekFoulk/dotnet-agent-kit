@@ -363,6 +363,32 @@ function Get-WhenProblem {
     }
 }
 
+# ADR-0090 decision 13: diagnostics is the list of analyzer and compiler IDs whose findings are the rule's own, such as
+# IDE0063 or CS8602. Build-AgentRules keeps an ID only should rules list as a warning, so a rule that lists one has a
+# build gate that reports it.
+$script:DiagnosticId = '^[A-Z]+[0-9]+$'
+
+function Get-DiagnosticsProblem {
+    param([Parameter(Mandatory)] [System.Collections.IDictionary] $Rule)
+
+    if (-not $Rule.Contains('diagnostics')) { return }
+    $diagnostics = $Rule['diagnostics']
+    if ($diagnostics -is [string] -or $diagnostics -is [System.Collections.IDictionary]) {
+        return 'diagnostics must be a list of IDs, such as [IDE0063, CS8602]'
+    }
+    $ids = @(@($diagnostics) | ForEach-Object { "$_" })
+    if (-not $ids) { return 'diagnostics is empty: leave it out for a rule no analyzer reports' }
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($id in $ids) {
+        if ($id -cnotmatch $script:DiagnosticId) { "diagnostic '$id' isn't an analyzer or compiler ID, such as CA1051 or CS8602" }
+        elseif (-not $seen.Add($id)) { "diagnostic '$id' is listed more than once" }
+    }
+    $builds = @(@($(if ($Rule.Contains('enforcement')) { $Rule['enforcement'] })) | Where-Object {
+            $_ -is [System.Collections.IDictionary] -and "$($_['kind'])" -eq 'gate' -and "$($_['how'])" -match '^build:'
+        })
+    if (-not $builds) { "diagnostics are listed, but the rule has no build gate to report them: add a 'build:' gate part, or leave diagnostics out (ADR-0090)" }
+}
+
 function New-Problem {
     param([string] $File, [string] $RuleId, [string] $Message)
     [pscustomobject]@{ File = $File; RuleId = $RuleId; Message = $Message }
@@ -434,6 +460,9 @@ function Get-RuleSourceProblem {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message
             }
             foreach ($message in @(Get-WhenProblem -Rule $rule -Known $conditions.Ids)) {
+                New-Problem -File $file.Name -RuleId $ruleId -Message $message
+            }
+            foreach ($message in @(Get-DiagnosticsProblem -Rule $rule)) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message
             }
             foreach ($message in @(Get-StrengthProblem -Rule $rule)) {
