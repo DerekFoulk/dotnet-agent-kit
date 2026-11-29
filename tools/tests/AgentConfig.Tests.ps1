@@ -697,6 +697,36 @@ Describe 'Agent configuration' {
             $agent | Should -Match '\*\*A fix round\*\*[^\n]*Read the rest of the branch only where the fix reaches it'
         }
 
+        # Owner, 2026-11-28 ("Cap at 3, then ask me"): reviews end at a clean round or after the third, when the owner
+        # decides each blocking or should-fix finding still open. It reverses his 2026-11-09 "no cap".
+        It 'finish-work ends the reviews after the third round, with the owner deciding what''s still open' {
+            $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
+            $review = [regex]::Match($skill, '(?s)## 2\.(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $review | Should -Match '\*\*At most three rounds\*\* \(owner, 2026-11-28\)'
+            $review | Should -Match '(?i)ask the owner in the chat to decide each'
+        }
+
+        It 'DOD-003 ends the reviews at a clean round or after the third' {
+            $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' 'definition-of-done.md')
+            $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq 'DOD-003' })[0])['statement'])"
+
+            $statement | Should -Match 'or after the third round'
+        }
+
+        # Owner, 2026-11-28 ("Don't wait for it"): a merge waits for the required checks and the performance run, not for
+        # mutation testing, whose red run becomes a fix.
+        It 'finish-work merges on the required checks and the performance run, without waiting for mutation testing' {
+            $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
+            $open = [regex]::Match($skill, '(?s)## 4\. Open the PR(.*?)(?=\r?\n## )').Groups[1].Value
+            $merge = [regex]::Match($skill, '(?s)## 5\. Merge, in auto mode(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $open | Should -Match '(?i)don''t wait for mutation testing'
+            $open | Should -Match '(?i)a red mutation run[^.\n]*\bfix\b'
+            $merge | Should -Match 'gh pr checks <n> --required'
+            $merge | Should -Match '(?i)the performance run'
+        }
+
         # Each call carries the whole conversation, so a PR's work starts in a session of its own (Claude Code, ADR-0068).
         It 'CLAUDE.md starts each new PR''s work in a fresh session' {
             Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'CLAUDE.md') | Should -Match '(?i)Start each new PR''s work in a fresh session'
@@ -724,6 +754,40 @@ Describe 'Agent configuration' {
             $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
 
             $modes | Should -Match 'record (it|his yes) on the PR'
+        }
+
+        # Owner, 2026-11-28: his yes only for a change to the floor; every other guardrail change merges in auto mode with
+        # its undo on the PR, and a later commit needs a new yes only when it changes the floor again.
+        It 'AGENTS.md "Working modes" asks the owner''s yes only for a change to the floor, and names the floor' {
+            $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
+            $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $modes | Should -Match 'changes \*\*the floor\*\* needs the owner''s yes'
+            foreach ($item in 'secrets', 'main''s protection', 'releases', 'money and cloud', 'deletions', 'installs') {
+                $modes | Should -Match "(?m)^  - \*\*$item\*\*:" -Because "the floor names $item"
+            }
+            $modes | Should -Match 'how to undo it'
+            $modes | Should -Not -Match 'A commit pushed after his yes needs a new yes'
+            $modes | Should -Match 'needs a new yes only when it changes the floor'
+        }
+
+        It 'finish-work step 5 holds only a floor change for the owner''s yes, and logs every other guardrail change with its undo' {
+            $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
+            $merge = [regex]::Match($skill, '(?s)## 5\. Merge, in auto mode(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $merge | Should -Match '\*\*If it changes the floor, the owner has said yes for it\.\*\*'
+            $merge | Should -Match 'git revert -m 1 <merge commit>'
+            $merge | Should -Not -Match 'A commit pushed after his yes needs a new yes'
+        }
+
+        It '<Id> holds only a change to the floor for the owner''s yes' -ForEach @(
+            @{ Id = 'GIT-003'; File = 'git.md' }, @{ Id = 'SEC-003'; File = 'security.md' }
+        ) {
+            $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)
+            $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq $Id })[0])['statement'])"
+
+            $statement | Should -Match 'change to the floor'
+            $statement | Should -Not -Match 'change to the guardrails'
         }
     }
 
