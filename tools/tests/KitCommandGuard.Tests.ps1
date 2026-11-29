@@ -824,6 +824,55 @@ Describe 'Get-CommandGuardDecision for a kit script that runs a command' {
     }
 }
 
+Describe 'Get-CommandGuardDecision for a command run from a string' {
+    # GAP-051: a shell, Invoke-Expression or eval runs a string as commands, which the outer spelling hides.
+    It 'asks in <Tool> for <Command>, whose string runs an asked command' -ForEach @(
+        @{ Tool = 'Bash'; Command = "bash -c ""git push --for'ce' origin x""" }
+        @{ Tool = 'Bash'; Command = "sh -lc 'git cl""ean"" -fdx'" }
+        @{ Tool = 'Bash'; Command = "eval ""git push --for'ce' origin x""" }
+        @{ Tool = 'Bash'; Command = "pwsh -NoProfile -Command ""./tools/New-Kit'App'.ps1 -Name X""" }
+        @{ Tool = 'PowerShell'; Command = "bash -c ""git push --for'ce' origin x""" }
+        @{ Tool = 'PowerShell'; Command = "pwsh -c ""git push --for'ce' origin x""" }
+        @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile /Command ""./tools/New-Kit'App'.ps1 -Name X""" }
+        @{ Tool = 'PowerShell'; Command = "pwsh -cwa ""./tools/New-Kit'App'.ps1 -Name X"" a" }
+        @{ Tool = 'PowerShell'; Command = 'pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("git push --for'ce' origin x")) }
+        @{ Tool = 'PowerShell'; Command = "powershell -NoProfile ""git push --for'ce' origin x""" }
+        @{ Tool = 'PowerShell'; Command = "Invoke-Expression ""./tools/New-Kit'App'.ps1 -Name X""" }
+        @{ Tool = 'PowerShell'; Command = "iex -Command ""git push --for'ce' origin x""" }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    It 'asks in <Tool> for <Command>, which runs a string the guard can''t read' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'bash -c "$x"' }
+        @{ Tool = 'Bash'; Command = 'eval "$x"' }
+        @{ Tool = 'Bash'; Command = 'echo x | bash' }
+        @{ Tool = 'Bash'; Command = 'bash <(echo x)' }
+        @{ Tool = 'Bash'; Command = 'source <(echo x)' }
+        @{ Tool = 'Bash'; Command = 'cmd /c git push --for^ce' }
+        @{ Tool = 'PowerShell'; Command = 'iex $x' }
+        @{ Tool = 'PowerShell'; Command = "'git status' | Invoke-Expression" }
+        @{ Tool = 'PowerShell'; Command = "'git status' | pwsh -NoProfile -Command -" }
+        @{ Tool = 'PowerShell'; Command = 'pwsh -NoProfile -EncodedCommand !notbase64!' }
+        @{ Tool = 'PowerShell'; Command = 'cmd.exe /c "git push --for^ce"' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -Match '\AThe command guard \(ADR-0077\) (asks because this command|can''t resolve)'
+    }
+
+    It 'leaves <Command> in <Tool> to the rules, since its string runs nothing they ask for' -ForEach @(
+        @{ Tool = 'Bash'; Command = "bash -c 'git status'" }
+        @{ Tool = 'Bash'; Command = "eval 'echo hi'" }
+        @{ Tool = 'Bash'; Command = 'bash --version' }
+        @{ Tool = 'Bash'; Command = 'sh ./x.sh' }
+        @{ Tool = 'Bash'; Command = 'pwsh -NoProfile -File ./tools/Invoke-KitTests.ps1 -Path tools/tests' }
+        @{ Tool = 'PowerShell'; Command = 'pwsh -NoProfile -File ./tools/Invoke-KitTests.ps1 -Path tools/tests' }
+        @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile -Command 'Get-Date'" }
+        @{ Tool = 'PowerShell'; Command = "Invoke-Expression 'Get-Date'" }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Get-CommandGuardDecision for a rule written with quotes' {
     It 'asks in <Tool> for <Command>, which an ask rule written with double quotes around a word with a space covers' -ForEach @(
         # The kit's rule "pwsh -NoProfile -Command ""Install-PSResource *" spells the quotes Claude Code usually writes.
