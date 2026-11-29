@@ -928,6 +928,44 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
     }
 }
 
+Describe 'Invoke-CommandGuard for a string whose commands the allow rules cover' {
+    # GAP-051 (owner, 2026-11-28): pwsh -Command and bash -c prompt only because no allow rule names them. When every
+    # command in the string is one an allow rule covers, and nothing in the input asks or is built as it runs, the guard
+    # allows the call. Claude Code's deny and ask rules still apply over a hook's allow (its hooks page).
+    BeforeEach {
+        $project = Join-Path $TestDrive ([guid]::NewGuid())
+        New-Item -ItemType Directory -Path (Join-Path $project '.claude') -Force | Out-Null
+        Copy-Item -Path (Join-Path $PSScriptRoot '..' '..' '.claude' 'settings.json') -Destination (Join-Path $project '.claude' 'settings.json')
+        function Get-HookDecision([string] $Tool, [string] $Command) {
+            $json = @{ hook_event_name = 'PreToolUse'; cwd = $project; tool_name = $Tool; tool_input = @{ command = $Command } } | ConvertTo-Json
+            $output = Invoke-CommandGuard -InputJson $json -ProjectDir $project
+            if ($output) { ($output | ConvertFrom-Json).hookSpecificOutput.permissionDecision }
+        }
+    }
+
+    It 'allows <Command> in <Tool>, whose string runs only allowed commands' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'pwsh -NoProfile -Command "./tools/Test-Scorecard.ps1"' }
+        @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile -Command './tools/Build-AgentRules.ps1 -Check'" }
+        @{ Tool = 'Bash'; Command = "bash -c 'git fetch origin && dotnet build --no-restore'" }
+        @{ Tool = 'PowerShell'; Command = "Invoke-Expression 'git fetch origin'" }
+    ) {
+        Get-HookDecision $Tool $Command | Should -Be 'allow'
+    }
+
+    It 'doesn''t allow <Command> in <Tool>' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'pwsh -NoProfile -Command "./tools/Test-Scorecard.ps1 > out.txt"' }
+        @{ Tool = 'Bash'; Command = "bash -c 'git fetch origin && rm -rf x'" }
+        @{ Tool = 'Bash'; Command = 'bash -c "git push origin $b"' }
+        @{ Tool = 'Bash'; Command = "bash -c 'git fetch origin' && rm -rf x" }
+        @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile -WorkingDirectory C:/other -Command './tools/Test-Scorecard.ps1'" }
+        @{ Tool = 'PowerShell'; Command = 'git fetch origin' }
+        @{ Tool = 'PowerShell'; Command = "pwsh -c 'git push --force'" }
+        @{ Tool = 'Bash'; Command = "bash -c 'gh pr create --body-file .env'" }
+    ) {
+        Get-HookDecision $Tool $Command | Should -Not -Be 'allow'
+    }
+}
+
 Describe 'Get-CommandGuardDecision for the routine commands agents run in the kit' {
     # GAP-051 (owner, 2026-11-28): the guard must not add a prompt to routine work. None of these asks, with the kit's
     # ask and Read deny rules, before GAP-051 or after it.
