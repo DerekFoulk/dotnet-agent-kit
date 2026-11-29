@@ -51,6 +51,9 @@ $script:SharedKinds = @{
     E2E = [pscustomobject]@{ Pattern = '*.E2E.Tests'; Needs = 'is a web UI and needs browser tests' }
 }
 
+# The check reads C# projects only; other kinds (a database, compose or JavaScript project) have other tests.
+$script:ProjectExtension = '.csproj'
+
 # A web UI's own files: Razor components (.razor) or Razor pages and views (.cshtml). Its browser tests are UI-002's.
 $script:WebUiExtensions = '.razor', '.cshtml'
 
@@ -76,19 +79,26 @@ function Get-TestMatrixProblem {
     $names = @($projects | ForEach-Object Name)
     # The file system's own path, not a PowerShell drive's or one relative to here, which .NET can't read.
     $solutionFile = (Resolve-Path -LiteralPath $Solution).ProviderPath
-    $production = @($projects | Where-Object { -not (Test-TestSideProject -Name $_.Name) })
-
-    $layered = @($production | Where-Object { Test-LayerProject -Name $_.Name } | ForEach-Object Name | Sort-Object)
-    if ($layered -and -not ($names | Where-Object { $_ -like '*.Architecture.Tests' })) {
-        New-Problem -File $solutionFile -Message "The solution has layered projects ($($layered -join ', ')) and no *.Architecture.Tests project: add one (TST-003)."
-    }
-
-    foreach ($project in $production) {
-        # A listed project that isn't there is a broken solution, which breaks no rule and always fails.
+    # The projects the matrix judges: C# production projects, not UI projects (ARC-010: no test project can load one,
+    # and their UI tests are GAP-032's). A listed project that isn't there is a broken solution, which breaks no rule
+    # and always fails.
+    $judged = [Collections.Generic.List[object]]::new()
+    foreach ($project in $projects) {
+        if ([IO.Path]::GetExtension($project.Path) -ne $script:ProjectExtension -or (Test-TestSideProject -Name $project.Name)) { continue }
         if (-not (Test-Path -LiteralPath $project.FullPath -PathType Leaf)) {
             New-Problem -File $solutionFile -Rule '' -Message "$($project.Path) is in the solution but isn't there; fix the solution file."
             continue
         }
+        if (Get-UiProjectKind -Xml ([xml] (Get-Content -LiteralPath $project.FullPath -Raw))) { continue }
+        $judged.Add($project)
+    }
+
+    $layered = @($judged | Where-Object { Test-LayerProject -Name $_.Name } | ForEach-Object Name | Sort-Object)
+    if ($layered -and -not ($names | Where-Object { $_ -like '*.Architecture.Tests' })) {
+        New-Problem -File $solutionFile -Message "The solution has layered projects ($($layered -join ', ')) and no *.Architecture.Tests project: add one (TST-003)."
+    }
+
+    foreach ($project in $judged) {
         # Rows combine: a layer that is also a web UI needs what each needs. A project of no part, neither a layer nor a
         # web UI (a console tool, a worker, a library), is one project and its tests (ARC-009).
         $needs = @(
