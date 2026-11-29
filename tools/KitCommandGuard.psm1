@@ -1331,6 +1331,9 @@ function Get-NonFileOperand {
         $rg = $program -eq 'rg'
         # Each program's options that take a value (GNU grep's manual, rg --help); -e's is a pattern, -f's a file.
         $short = if ($rg) { 'efgtTmABCEjMrd' } else { 'efmABCdD' }
+        # The short options whose value names files the program reads: a pattern file, or rg's -g glob of the files it
+        # searches.
+        $shortFiles = if ($rg) { 'fg' } else { 'f' }
         $long = if ($rg) {
             'regexp', 'file', 'glob', 'iglob', 'type', 'type-not', 'type-add', 'type-clear', 'max-count', 'after-context',
             'before-context', 'context', 'encoding', 'threads', 'max-columns', 'replace', 'max-depth', 'ignore-file', 'pre',
@@ -1338,7 +1341,18 @@ function Get-NonFileOperand {
             'field-context-separator', 'path-separator', 'max-filesize', 'dfa-size-limit', 'regex-size-limit', 'engine'
         }
         else { 'regexp', 'file', 'max-count', 'after-context', 'before-context', 'context', 'directories', 'devices', 'label', 'include', 'exclude', 'exclude-dir', 'exclude-from', 'binary-files' }
-        $fileOptions = 'file', 'ignore-file', 'exclude-from', 'pre'
+        # The long options whose value names files the program reads: a file of patterns or of names, a preprocessor,
+        # or the files a search includes (--include, rg's --glob).
+        $fileOptions = 'file', 'ignore-file', 'exclude-from', 'pre', 'include', 'glob', 'iglob'
+        # GNU grep's long options that take no value, so an exact one wins over a longer one it begins (--binary isn't
+        # --binary-files), as getopt_long reads them.
+        $booleans = if ($rg) { @() } else {
+            'binary', 'text', 'ignore-case', 'no-ignore-case', 'invert-match', 'word-regexp', 'line-regexp', 'count',
+            'color', 'colour', 'files-with-matches', 'files-without-match', 'only-matching', 'quiet', 'silent',
+            'no-messages', 'byte-offset', 'line-number', 'with-filename', 'no-filename', 'initial-tab', 'null', 'null-data',
+            'recursive', 'dereference-recursive', 'extended-regexp', 'fixed-strings', 'basic-regexp', 'perl-regexp',
+            'line-buffered', 'version', 'help'
+        }
         $explicit = $false
         $positional = $null
         $operands = $false
@@ -1347,12 +1361,18 @@ function Get-NonFileOperand {
             if ($operands -or -not $word.StartsWith('-') -or $word -eq '-') { if ($null -eq $positional) { $positional = $k }; continue }
             if ($word -ceq '--') { $operands = $true; continue }
             if ($word.StartsWith('--')) {
-                # A long option by its name or, as GNU's getopt takes it, any prefix of one: a file option wins.
+                # A long option by its exact name or, for GNU grep, whose getopt_long takes one, a prefix of exactly one
+                # option; a prefix of several that include a file option counts as that file option. rg takes no prefixes.
                 $typed = $word.Substring(2).Split('=')[0]
                 $valued = $word.Contains('=')
-                $name = @(@($fileOptions) + @($long) | Where-Object { $_ -ceq $typed -or ($typed.Length -ge 2 -and $_.StartsWith($typed, [StringComparison]::Ordinal)) } | Select-Object -First 1)
-                if (-not $name.Count) { continue }
-                $name = $name[0]
+                $known = @(@($fileOptions) + @($long) + @($booleans) | Select-Object -Unique)
+                $name = if ($typed -cin $known) { $typed }
+                elseif (-not $rg -and $typed) {
+                    $candidates = @($known | Where-Object { $_.StartsWith($typed, [StringComparison]::Ordinal) })
+                    $file = @($candidates | Where-Object { $_ -cin $fileOptions })
+                    if ($candidates.Count -eq 1) { $candidates[0] } elseif ($file.Count) { $file[0] }
+                }
+                if (-not $name -or $name -cin $booleans) { continue }
                 if ($name -cin 'regexp', 'file') { $explicit = $true }
                 if ($name -cin $fileOptions) { if (-not $valued) { $k++ } }
                 elseif ($valued) { [void] $skip.Add($k) }
@@ -1365,7 +1385,10 @@ function Get-NonFileOperand {
                 $letter = $word[$c]
                 if (-not $short.Contains($letter)) { continue }
                 $attached = $c + 1 -lt $word.Length
-                if ($letter -ceq 'f') { $explicit = $true; if ($attached) { $files.Add($word.Substring($c + 1)) } else { $k++ } }
+                if ($shortFiles.Contains($letter)) {
+                    if ($letter -ceq 'f') { $explicit = $true }
+                    if ($attached) { $files.Add($word.Substring($c + 1)) } else { $k++ }
+                }
                 else {
                     if ($letter -ceq 'e') { $explicit = $true }
                     if ($attached) { if ($letter -ceq 'e') { [void] $skip.Add($k) } } else { [void] $skip.Add($k + 1); $k++ }
