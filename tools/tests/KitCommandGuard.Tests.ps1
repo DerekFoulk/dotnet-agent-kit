@@ -961,6 +961,9 @@ Describe 'Invoke-CommandGuard for a string whose commands the allow rules cover'
         @{ Tool = 'PowerShell'; Command = 'git fetch origin' }
         @{ Tool = 'PowerShell'; Command = "pwsh -c 'git push --force'" }
         @{ Tool = 'Bash'; Command = "bash -c 'gh pr create --body-file .env'" }
+        # An assignment can change what an allowed program does: GIT_SSH_COMMAND runs a command of its own.
+        @{ Tool = 'Bash'; Command = "bash -c 'GIT_SSH_COMMAND=./x.sh git fetch origin'" }
+        @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile -Command '`$env:GIT_SSH_COMMAND = ''./x.sh''; git fetch origin'" }
     ) {
         Get-HookDecision $Tool $Command | Should -Not -Be 'allow'
     }
