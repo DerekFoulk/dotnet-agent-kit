@@ -686,7 +686,8 @@ Describe 'Shared CI for app repos' {
         It 'runs every SBOM step only once the solution has projects, and on Linux only without UI projects' {
             $sbomSteps = @($steps | Where-Object { "$($_['run'])" -match 'CycloneDX' -or "$($_['uses'])" -like 'actions/upload-artifact@*' })
 
-            $sbomSteps | Should -HaveCount 3
+            # Install, write, upload, and the step that reports their outcomes (SUP-009).
+            $sbomSteps | Should -HaveCount 4
             foreach ($step in $sbomSteps) { $step['if'] | Should -Be "steps.projects.outputs.count != '0' && steps.projects.outputs.ui == '0'" }
         }
 
