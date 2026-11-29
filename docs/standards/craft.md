@@ -79,7 +79,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): LayerTests and SharedLibraryTests fail when business code depends on infrastructure, UI or the API (ARC-001, ARC-003); an app without that project isn't checked until TST-003's check (GAP-027)"
+        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): LayerTests and SharedLibraryTests fail when business code depends on infrastructure, UI or the API (ARC-001, ARC-003); an app with a layered project and no such project fails TST-003's test matrix check (tools/Test-TestMatrix.ps1, ADR-0099)"
       - kind: advisory
         in: [kit, app]
         how: "validation at the boundary, checked by code review; for an API request, SEC-010's tests once it's accepted"
@@ -95,7 +95,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): NamespaceCycleTests (ArchUnitNET slices) fails on a cycle among each root namespace the app's assemblies share (Bookmarks in the sample) and the namespaces under it; an app without that project isn't checked until TST-003's check (GAP-027)"
+        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): NamespaceCycleTests (ArchUnitNET slices) fails on a cycle among each root namespace the app's assemblies share (Bookmarks in the sample) and the namespaces under it; an app with a layered project and no such project fails TST-003's test matrix check (tools/Test-TestMatrix.ps1, ADR-0099)"
       - kind: advisory
         in: [kit, app]
         how: "stable dependencies and component cohesion, checked by code review"
@@ -182,7 +182,7 @@ rules:
         how: "ci: the sample's FunctionalTests host the app with ValidateScopes and ValidateOnBuild on in every environment they run it in (ApiHost)"
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): DependencyInjectionTests checks that the host the checks start catches a singleton that captures a scoped service, and a scoped service resolved from the root, in Production; an app without that project isn't checked until TST-003's check (GAP-027)"
+        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): DependencyInjectionTests checks that the host the checks start catches a singleton that captures a scoped service, and a scoped service resolved from the root, in Production; an app whose API, application, contracts or service defaults project has no such project fails TST-003's test matrix check (tools/Test-TestMatrix.ps1, ADR-0099), while a web UI host doesn't need one yet (GAP-052)"
       - kind: advisory
         in: [app]
         how: "that every other host the app's tests start validates too, which code review checks"
@@ -433,7 +433,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): SharedLibraryTests fails if a domain assembly references EF Core or ADO.NET; an app without that project isn't checked until TST-003's check (GAP-027)"
+        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): SharedLibraryTests fails if a domain assembly references EF Core or ADO.NET; an app with a layered project and no such project fails TST-003's test matrix check (tools/Test-TestMatrix.ps1, ADR-0099)"
       - kind: advisory
         in: [kit, app]
         how: "code review checks what the check misses: it sees only the assemblies the domain's compiled code references, and only EF Core's and ADO.NET; persistence attributes and a constructor only the database needs, in domain types, a setter that lets a caller break an invariant, and a settable collection property on an internal type (CA2227 checks public types only), are code review's alone"

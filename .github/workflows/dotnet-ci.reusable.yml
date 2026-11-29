@@ -373,6 +373,14 @@ jobs:
           KIT: ${{ steps.kit.outputs.path }}
         run: '& "$env:KIT/tools/Test-EmptyProjects.ps1" -Solution $env:SOLUTION'
 
+      # TST-003's test matrix (GAP-027, ADR-0099): each production project has the test projects its part needs. It
+      # reads project files only, so it runs on every solution, UI projects or not.
+      - name: Test matrix
+        shell: pwsh
+        env:
+          KIT: ${{ steps.kit.outputs.path }}
+        run: '& "$env:KIT/tools/Test-TestMatrix.ps1" -Solution $env:SOLUTION'
+
       # CRF-011's limits, which no analyzer checks: nesting, statements per member, file length, members per type, public
       # types per file and LCOM4 (ADR-0050, ADR-0071).
       # It runs from the repo root, so the repo's global.json picks the SDK that builds the kit's checking tool.

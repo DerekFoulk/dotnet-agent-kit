@@ -454,6 +454,7 @@ function New-BashBuilder {
         Words = [Collections.Generic.List[string]]::new(); PlainWords = [Collections.Generic.List[string]]::new(); Built = [Collections.Generic.List[string]]::new()
        Word = [Text.StringBuilder]::new(); PlainWord = [Text.StringBuilder]::new(); Unquoted = [Text.StringBuilder]::new()
         InWord = $false; Quoted = $false; WordComputed = $null; Redirect = $null; Depth = 0; CaseDepth = 0; InPattern = $false; Added = $false; Runs = $null
+        Inputs = [Collections.Generic.List[string]]::new()
     }
 }
 
@@ -488,6 +489,10 @@ function Add-BashWord {
     if (-not $Builder.WordComputed -and $Builder.Unquoted.ToString() -match '\{[^{}\s]*(,|\.\.)[^{}\s]*\}') { $Builder.WordComputed = $word }
     if ($Builder.Redirect -like 'heredoc*') {
         $Reader.Heredocs.Add([pscustomobject]@{ Delimiter = $word; Quoted = $Builder.Quoted; StripTabs = $Builder.Redirect -eq 'heredoc-strip' })
+    }
+    elseif ($Builder.Redirect -eq 'input') {
+        # A file the command reads from its input (< file), which a Read deny rule may cover.
+        $Builder.Inputs.Add($word)
     }
     elseif (-not $Builder.Redirect) {
         # An array element's assignment, a[i]=…, evaluates its index as arithmetic.
@@ -543,8 +548,9 @@ function Add-BashCommand {
         Set-BashRuns -Builder $Builder -Text "$arithmetic" -When ([bool] $arithmetic)
         $Reader.Commands.Add([pscustomobject]@{
                 Words = $Builder.Words.ToArray(); PlainWords = $Builder.PlainWords.ToArray(); Native = $true
-                Built = $Builder.Built.ToArray(); Runs = $Builder.Runs
+                Built = $Builder.Built.ToArray(); Runs = $Builder.Runs; Inputs = $Builder.Inputs.ToArray()
             })
+        $Builder.Inputs.Clear()
         $Builder.Added = $true
         $Builder.Runs = $null
         $Builder.Words.Clear()
@@ -573,7 +579,7 @@ function Read-BashRedirect {
         if ($rest.StartsWith($candidate, [StringComparison]::Ordinal)) { $candidate; break }
     }
     $Reader.Index += $operator.Length
-    $Builder.Redirect = switch ($operator) { '<<' { 'heredoc' } '<<-' { 'heredoc-strip' } default { 'target' } }
+    $Builder.Redirect = switch ($operator) { '<<' { 'heredoc' } '<<-' { 'heredoc-strip' } { $_ -in '<', '<>' } { 'input' } default { 'target' } }
 }
 
 function Read-BashSingleQuoted {
@@ -1159,7 +1165,11 @@ function Get-CommandGuardDecision {
         [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool,
         [Parameter(Mandatory)] [AllowEmptyString()] [string] $Command,
         [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $AskRules,
-        [string] $WorkingDirectory
+        [string] $WorkingDirectory,
+        # The Read deny rules, such as Read(./.env): a program that reads a file they cover asks.
+        [AllowEmptyCollection()] [string[]] $ReadDenyRules = @(),
+        # Where a Read rule's "/path" starts: the project whose settings hold it; the working directory when not given.
+        [string] $ProjectDirectory
     )
 
     try { $commands = if ($Tool -eq 'Bash') { @(Get-BashCommand -Command $Command) } else { @(Get-PowerShellCommand -Command $Command) } }
@@ -1183,28 +1193,327 @@ function Get-CommandGuardDecision {
                 }
             }
         }
+        $read = Get-DeniedRead -Resolved $resolved -Tool $Tool -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory -ProjectDirectory $ProjectDirectory
+        if ($read) { return "The command guard (ADR-0077) asks because this command names $read, and the program may read it itself." }
     }
     $null
 }
 
-# The ask rules in force for the project: .claude/settings.json's, and .claude/settings.local.json's when it exists
-# (review mode adds its asks there, ADR-0035). Throws when either can't be read, since the guard can't check anything
+# The rules in force for the project from one of its permission lists, ask or deny: .claude/settings.json's, and
+# .claude/settings.local.json's when it exists (review mode adds its asks there, ADR-0035). Throws when either file can't be read, since the guard can't check anything
 # without them.
-function Get-ProjectAskRule {
-    param([Parameter(Mandatory)] [string] $ProjectDir)
+function Get-ProjectRule {
+    param([Parameter(Mandatory)] [string] $ProjectDir, [Parameter(Mandatory)] [ValidateSet('ask', 'deny')] [string] $List)
 
     foreach ($name in 'settings.json', 'settings.local.json') {
         $path = Join-Path $ProjectDir '.claude' $name
         if ($name -eq 'settings.local.json' -and -not (Test-Path -LiteralPath $path)) { continue }
         $settings = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
         # Assigned, not taken from an if expression, which would unwrap a one-rule list into its string.
-        $ask = $null
-        if ($settings -is [Collections.IDictionary] -and $settings['permissions'] -is [Collections.IDictionary]) { $ask = $settings['permissions']['ask'] }
-        if ($null -eq $ask) { continue }
-        if ($ask -isnot [Collections.IList] -or @($ask | Where-Object { $_ -isnot [string] }).Count) {
-            throw "permissions.ask in .claude/$name isn't a list of rules."
+        $rules = $null
+        if ($settings -is [Collections.IDictionary] -and $settings['permissions'] -is [Collections.IDictionary]) { $rules = $settings['permissions'][$List] }
+        if ($null -eq $rules) { continue }
+        if ($rules -isnot [Collections.IList] -or @($rules | Where-Object { $_ -isnot [string] }).Count) {
+            throw "permissions.$List in .claude/$name isn't a list of rules."
         }
-        $ask
+        $rules
+    }
+}
+
+# A full path in the POSIX form Claude Code matches Read rules against on Windows (its permissions page: C:\Users\alice
+# is /c/Users/alice), with "/" between its parts; elsewhere the path itself.
+function ConvertTo-PosixPath {
+    param([Parameter(Mandatory)] [string] $Path)
+
+    $posix = $Path.Replace('\', '/')
+    if ($posix -match '\A(?<drive>[A-Za-z]):(?<rest>.*)\z') { $posix = '/' + $Matches['drive'].ToLowerInvariant() + $Matches['rest'] }
+    $posix.TrimEnd('/')
+}
+
+# A Read rule's path as a regex over a full path in POSIX form, ignoring case, with the literal folder it starts in.
+# The syntax is Claude Code's permissions page's, "How path patterns match": "//path" from the file system's root,
+# "~/path" from the home folder, "/path" from the settings source, the project, and "path" or "./path" from the
+# working directory, where a one-part path matches at any depth (Read(.env) is Read(**/.env)), and so does a deny
+# rule's one folder part (Read(secrets/**) matches a secrets folder at any depth). '*' matches within a part, '**'
+# across parts, '?' one character, [...] one of a class ([!...] one outside it), and a path that matches a folder
+# covers what is in it.
+function ConvertFrom-ReadRule {
+    param(
+        [Parameter(Mandatory)] [string] $Rule, [Parameter(Mandatory)] [string] $WorkingDirectory, [Parameter(Mandatory)] [string] $HomeDirectory,
+        [Parameter(Mandatory)] [string] $ProjectDirectory
+    )
+
+    if ($Rule -notmatch '\ARead\((?<path>.+)\)\z') { return }
+    $path = $Matches['path']
+    $outside = $true
+    if ($path.StartsWith('//')) { $base = ''; $path = $path.Substring(1) }
+    elseif ($path.StartsWith('~/')) { $base = ConvertTo-PosixPath -Path $HomeDirectory; $path = $path.Substring(1) }
+    elseif ($path.StartsWith('/')) { $base = ConvertTo-PosixPath -Path $ProjectDirectory; $outside = $false }
+    else {
+        $base = ConvertTo-PosixPath -Path $WorkingDirectory
+        $outside = $false
+        if ($path.StartsWith('./')) { $path = $path.Substring(2) }
+        # A path with one part (*.pem), or one folder part and a name (secrets/**, config/keys.json), matches at any
+        # depth; a path that starts with a ** part (**/.env) already does.
+        $path = if ($path.TrimEnd('/') -match '\A(?!\*\*(?:/|\z))[^/]+(?:/[^/]+)?\z') { "/**/$path" } else { "/$path" }
+    }
+    $regex = [Text.StringBuilder]::new('\A' + [regex]::Escape($base))
+    for ($i = 0; $i -lt $path.Length; $i++) {
+        $rest = $path.Substring($i)
+        if ($rest.StartsWith('/**/')) { [void] $regex.Append('/(?:.*/)?'); $i += 3 }
+        elseif ($rest -ceq '/**') { [void] $regex.Append('(?:/.*)?'); $i += 2 }
+        elseif ($rest.StartsWith('**')) { [void] $regex.Append('.*'); $i++ }
+        elseif ($path[$i] -eq '*') { [void] $regex.Append('[^/]*') }
+        elseif ($path[$i] -eq '?') { [void] $regex.Append('[^/]') }
+        elseif ($path[$i] -eq '[' -and $path.IndexOf(']', $i + 2) -gt $i) {
+            $close = $path.IndexOf(']', $i + 2)
+            $class = $path.Substring($i + 1, $close - $i - 1)
+            $negate = $class.StartsWith('!')
+            if ($negate) { $class = $class.Substring(1) }
+            [void] $regex.Append('[' + $(if ($negate) { '^/' }) + ($class -replace '([\\\[\]^])', '\$1') + ']')
+            $i = $close
+        }
+        else { [void] $regex.Append([regex]::Escape([string] $path[$i])) }
+    }
+    $firstGlob = $path.IndexOfAny([char[]] '*?[')
+    $literal = $base + $(if ($firstGlob -lt 0) { $path } else { $path.Substring(0, $path.LastIndexOf('/', $firstGlob) + 1) })
+    [pscustomobject]@{
+        Rule    = $Rule
+        Regex   = [regex]::new($regex.ToString() + '(?:/.*)?\z', 'IgnoreCase, CultureInvariant')
+        # A folder named above this one, by a program that reads a whole tree, reads what the rule covers. Only for a
+        # rule outside the project: every project folder is above Read(./.env).
+        Literal = if ($outside) { $literal.TrimEnd('/') }
+    }
+}
+
+# The programs that read every file under a folder they're given: archivers, copiers and recursive searches.
+$script:TreeReader = @('tar', 'zip', '7z', 'Compress-Archive', 'cp', 'scp', 'rsync', 'Copy-Item', 'copy', 'robocopy', 'xcopy', 'grep', 'egrep', 'rg', 'findstr', 'Select-String', 'sls')
+
+# The places in a command's words that hold no file for its program to read (review rounds 1 and 2): what Claude Code
+# strips before the program, and the program itself unless it names a file (./.env runs it); every word of a command
+# that only lists or tests names (ls, dir, stat, Get-ChildItem, Get-Item, Test-Path, git ls-files and git status);
+# find's name, path and regex tests and its other values that aren't files; and a search's pattern: grep's, rg's and
+# findstr's first operand unless an -e or -f gives the patterns, an -e value, and the value of an option that takes a
+# number, a glob, a type or the like (each program's own options: rg's -T takes a type, grep's takes none); a file
+# such as -f's, --ignore-file's or --exclude-from's is a file. Select-String's -Pattern or first operand; and git's
+# --grep, -S and -G values.
+function Get-NonFileOperand {
+    param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
+
+    $skip = [Collections.Generic.HashSet[int]]::new()
+    # Files joined to their option (grep -f.env, findstr /g:.env), which no word spells alone.
+    $files = [Collections.Generic.List[string]]::new()
+    $result = [pscustomobject]@{ Skip = $skip; Files = $files }
+    $start = Get-InnerStart -Words $Words -Tool $Tool
+    for ($i = 0; $i -lt $start -and $i -lt $Words.Count; $i++) { [void] $skip.Add($i) }
+    if ($start -ge $Words.Count) { return $result }
+    if ($Words[$start] -notmatch '[\\/]') { [void] $skip.Add($start) }
+    $leaf = $Words[$start].Replace('\', '/')
+    $program = [regex]::Replace($leaf.Substring($leaf.LastIndexOf('/') + 1), '(?i)\.exe\z', '').ToLowerInvariant()
+    $rest = @(($start + 1)..($Words.Count - 1) | Where-Object { $_ -gt $start -and $_ -lt $Words.Count })
+    $lists = $program -in 'ls', 'dir', 'stat', 'get-childitem', 'gci', 'get-item', 'gi', 'test-path'
+    if ($program -eq 'git') {
+        $sub = @(Get-SubcommandPlace -Words $Words -Start ($start + 1) | ForEach-Object { $Words[$_] })
+        $lists = [bool] @($sub | Where-Object { $_ -cin 'ls-files', 'status' }).Count
+    }
+    if ($lists) { foreach ($k in $rest) { [void] $skip.Add($k) }; return $result }
+    if ($program -eq 'find') {
+        # Windows' find.exe is a text search, whose operands are files, so only these tests' values are skipped.
+        $tests = '-name', '-iname', '-path', '-ipath', '-wholename', '-iwholename', '-regex', '-iregex', '-lname', '-ilname',
+        '-type', '-xtype', '-maxdepth', '-mindepth', '-printf', '-size', '-perm', '-user', '-group', '-mtime', '-mmin',
+        '-atime', '-amin', '-ctime', '-cmin', '-regextype'
+        # With an action that reads what the tests match (-exec cat {} \;), a name or path test may name the file.
+        $names = '-name', '-iname', '-path', '-ipath', '-wholename', '-iwholename', '-regex', '-iregex', '-lname', '-ilname'
+        if (@($rest | Where-Object { $Words[$_] -cin '-exec', '-execdir', '-ok', '-okdir' }).Count) { $tests = @($tests | Where-Object { $_ -cnotin $names }) }
+        for ($k = $start + 1; $k -lt $Words.Count - 1; $k++) { if ($Words[$k] -cin $tests) { [void] $skip.Add($k + 1); $k++ } }
+    }
+    elseif ($program -in 'grep', 'egrep', 'fgrep', 'rg') {
+        $rg = $program -eq 'rg'
+        # Each program's options that take a value (GNU grep's manual, rg --help); -e's is a pattern, -f's a file.
+        $short = if ($rg) { 'efgtTmABCEjMrd' } else { 'efmABCdD' }
+        # The short options whose value names files the program reads: a pattern file, or rg's -g glob of the files it
+        # searches.
+        $shortFiles = if ($rg) { 'fg' } else { 'f' }
+        $long = if ($rg) {
+            'regexp', 'file', 'glob', 'iglob', 'type', 'type-not', 'type-add', 'type-clear', 'max-count', 'after-context',
+            'before-context', 'context', 'encoding', 'threads', 'max-columns', 'replace', 'max-depth', 'ignore-file', 'pre',
+            'pre-glob', 'sort', 'sortr', 'color', 'colors', 'context-separator', 'field-match-separator',
+            'field-context-separator', 'path-separator', 'max-filesize', 'dfa-size-limit', 'regex-size-limit', 'engine'
+        }
+        else { 'regexp', 'file', 'max-count', 'after-context', 'before-context', 'context', 'directories', 'devices', 'label', 'include', 'exclude', 'exclude-dir', 'exclude-from', 'binary-files' }
+        # The long options whose value names files the program reads: a file of patterns or of names, a preprocessor,
+        # or the files a search includes (grep's --include, rg's --glob): each program's own.
+        $fileOptions = if ($rg) { 'file', 'ignore-file', 'pre', 'glob', 'iglob' } else { 'file', 'exclude-from', 'include' }
+        # GNU grep's long options that take no value, so an exact one wins over a longer one it begins (--binary isn't
+        # --binary-files), as getopt_long reads them.
+        $booleans = if ($rg) { @() } else {
+            'binary', 'text', 'ignore-case', 'no-ignore-case', 'invert-match', 'word-regexp', 'line-regexp', 'count',
+            'color', 'colour', 'files-with-matches', 'files-without-match', 'only-matching', 'quiet', 'silent',
+            'no-messages', 'byte-offset', 'line-number', 'with-filename', 'no-filename', 'initial-tab', 'null', 'null-data',
+            'recursive', 'dereference-recursive', 'extended-regexp', 'fixed-strings', 'basic-regexp', 'perl-regexp',
+            'line-buffered', 'version', 'help'
+        }
+        $explicit = $false
+        $positional = $null
+        $operands = $false
+        for ($k = $start + 1; $k -lt $Words.Count; $k++) {
+            $word = $Words[$k]
+            if ($operands -or -not $word.StartsWith('-') -or $word -eq '-') { if ($null -eq $positional) { $positional = $k }; continue }
+            if ($word -ceq '--') { $operands = $true; continue }
+            if ($word.StartsWith('--')) {
+                # A long option by its exact name or, for GNU grep, whose getopt_long takes one, a prefix of exactly one
+                # option; a prefix of several that include a file option counts as that file option. rg takes no prefixes.
+                $typed = $word.Substring(2).Split('=')[0]
+                $valued = $word.Contains('=')
+                $known = @(@($fileOptions) + @($long) + @($booleans) | Select-Object -Unique)
+                $name = if ($typed -cin $known) { $typed }
+                elseif (-not $rg -and $typed) {
+                    $candidates = @($known | Where-Object { $_.StartsWith($typed, [StringComparison]::Ordinal) })
+                    $file = @($candidates | Where-Object { $_ -cin $fileOptions })
+                    if ($candidates.Count -eq 1) { $candidates[0] } elseif ($file.Count) { $file[0] }
+                }
+                if (-not $name -or $name -cin $booleans) { continue }
+                if ($name -cin 'regexp', 'file') { $explicit = $true }
+                if ($name -cin $fileOptions) { if (-not $valued) { $k++ } }
+                elseif ($valued) { [void] $skip.Add($k) }
+                else { [void] $skip.Add($k + 1); $k++ }
+                continue
+            }
+            # A cluster of short options (-rn, -ie KEY, -A3): the first that takes a value takes the rest of the word,
+            # or the next word.
+            for ($c = 1; $c -lt $word.Length; $c++) {
+                $letter = $word[$c]
+                if (-not $short.Contains($letter)) { continue }
+                $attached = $c + 1 -lt $word.Length
+                if ($shortFiles.Contains($letter)) {
+                    if ($letter -ceq 'f') { $explicit = $true }
+                    if ($attached) { $files.Add($word.Substring($c + 1)) } else { $k++ }
+                }
+                else {
+                    if ($letter -ceq 'e') { $explicit = $true }
+                    if ($attached) { if ($letter -ceq 'e') { [void] $skip.Add($k) } } else { [void] $skip.Add($k + 1); $k++ }
+                }
+                break
+            }
+        }
+        if (-not $explicit -and $null -ne $positional) { [void] $skip.Add($positional) }
+    }
+    elseif ($program -eq 'findstr') {
+        # findstr's strings come first unless /c: or /g: gives them; its options start with "/", and /g: and /f: name a
+        # file of strings or of files.
+        foreach ($k in $rest) { if ($Words[$k] -match '\A/(?i:g|f):(?<file>.+)\z') { $files.Add($Matches['file']) } }
+        $explicit = [bool] @($rest | Where-Object { $Words[$_] -match '\A/(?i:c|g):' }).Count
+        $first = @($rest | Where-Object { -not $Words[$_].StartsWith('/') } | Select-Object -First 1)
+        if (-not $explicit -and $first.Count) { [void] $skip.Add($first[0]) }
+    }
+    elseif ($program -in 'select-string', 'sls') {
+        $switches = 'simplematch', 'casesensitive', 'quiet', 'list', 'notmatch', 'allmatches', 'noemphasis', 'raw'
+        $pattern = $false
+        for ($k = $start + 1; $k -lt $Words.Count; $k++) {
+            $option = [regex]::Match($Words[$k], '\A-(?<name>[A-Za-z]+)(?<value>:.*)?\z', 'Singleline')
+            if (-not $option.Success) { if (-not $pattern) { [void] $skip.Add($k); $pattern = $true }; continue }
+            $name = $option.Groups['name'].Value.ToLowerInvariant()
+            if (@($switches | Where-Object { $_.StartsWith($name, [StringComparison]::Ordinal) }).Count) { continue }
+            if ($name.Length -ge 3 -and 'pattern'.StartsWith($name, [StringComparison]::Ordinal)) {
+                $pattern = $true
+                if ($option.Groups['value'].Success) { [void] $skip.Add($k) } else { [void] $skip.Add($k + 1); $k++ }
+            }
+            elseif (-not $option.Groups['value'].Success) { $k++ }
+        }
+    }
+    elseif ($program -eq 'git') {
+        for ($k = $start + 1; $k -lt $Words.Count; $k++) {
+            if ($Words[$k] -cin '--grep', '-S', '-G') { [void] $skip.Add($k + 1); $k++ }
+            elseif ($Words[$k] -cmatch '\A(?:--grep=|-S.|-G.)') { [void] $skip.Add($k) }
+        }
+    }
+    $result
+}
+
+# The paths a resolved command may hand a program to read, as it may spell them: each word and each of its plain and
+# expanded forms; the value in --opt=value, -Param:value, key=@file and @file; a Bash < redirection's target; on
+# Windows, each part without the trailing dots and spaces or the ":stream" Windows ignores when it opens a file
+# (.env::$DATA is .env); and a word built as the command runs with $HOME or $env:USERPROFILE as the home folder, and
+# with the text after its last expansion as a path in the working directory ("$d/.env" may be ./.env). A message's
+# value (-m, --title, --body, -Body) and a word with a line break in it are text, not paths.
+function Get-ReadCandidate {
+    param(
+        [Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool,
+        [string] $WorkingDirectory, [Parameter(Mandatory)] [string] $HomeDirectory
+    )
+
+    $message = '\A(?:-m|--message|--title|--body|--notes|--subject|-(?i:Body|Message|Title|Subject))\z'
+    $gh = $Resolved.Words.Count -and $Resolved.Words[0] -match '(?:\A|[\\/])(?i:gh)(?:\.exe)?\z'
+    $forms = @(Get-CommandWordForm -Resolved $Resolved -Tool $Tool -WorkingDirectory $WorkingDirectory)
+    $words = foreach ($form in $forms) {
+        $operands = Get-NonFileOperand -Words $form -Tool $Tool
+        $operands.Files
+        for ($i = 0; $i -lt $form.Count; $i++) {
+            if ($operands.Skip.Contains($i)) { continue }
+            if ($i -gt 0 -and ($form[$i - 1] -cmatch $message -or ($gh -and $form[$i - 1] -cin '-t', '-b'))) { continue }
+            if ($form[$i] -match "`n" -or $form[$i] -cmatch '\A--?(?:message|title|body|notes|subject)[=:]') { continue }
+            # A glob names the files it matches, which its expanded form (Get-CommandWordForm) holds; as written it's a
+            # pattern (find -name, git's pathspecs), not a file.
+            if ($form[$i] -match '[*?]') { continue }
+            $form[$i]
+        }
+    }
+    $inputs = if ($Resolved.PSObject.Properties['Inputs']) { $Resolved.Inputs } else { @() }
+    $expansion = '\$(?:\{[^}]*\}|\([^)]*\)|(?i:env:)?[A-Za-z_][A-Za-z0-9_]*|[0-9#?@*!$-])'
+    foreach ($word in @(@($words) + @($inputs)) | Select-Object -Unique) {
+        $parts = [Collections.Generic.List[string]]::new()
+        $parts.Add($word)
+        if ($word -match '\A--?[^=\s]+=(?<v>.+)\z' -or $word -match '\A-[A-Za-z]+:(?<v>.+)\z' -or $word -match '=@(?<v>.+)\z' -or $word -match '\A-?[A-Za-z]?@(?<v>.+)\z') { $parts.Add($Matches['v']) }
+        foreach ($part in @($parts)) {
+            if ($part -notmatch $expansion) { continue }
+            $parts.Add(([regex]::Replace($part, '\$\{?(?i:env:)?(?i:HOME|USERPROFILE)\}?', $HomeDirectory.Replace('$', '$$'))))
+            $last = [regex]::Matches($part, $expansion) | Select-Object -Last 1
+            $after = $part.Substring($last.Index + $last.Length).TrimStart('/', '\')
+            if ($after) { $parts.Add($after) }
+        }
+        foreach ($part in $parts) {
+            $part
+            # Windows drops a part's trailing dots and spaces, and reads "name:stream" as the file name.
+            $windows = (($part -split '[\\/]') | ForEach-Object -Begin { $first = $true } -Process {
+                    $segment = $_
+                    if (-not ($first -and $segment -match '\A[A-Za-z]:\z') -and $segment -notin '.', '..') {
+                        if ($segment.Contains(':')) { $segment = $segment.Substring(0, $segment.IndexOf(':')) }
+                        $segment = $segment.TrimEnd('.', ' ')
+                    }
+                    $first = $false
+                    $segment
+                }) -join '/'
+            if ($windows -cne $part.Replace('\', '/')) { $windows }
+        }
+    }
+}
+
+# The Read deny rule a resolved command's file arguments meet, as "<path>, which <rule> covers", or nothing: a program
+# that reads a file itself (gh's --body-file, curl's @file, git add then a push) can send what the rule keeps from
+# Claude Code's own file tools.
+function Get-DeniedRead {
+    param(
+        [Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool,
+        [AllowEmptyCollection()] [string[]] $ReadDenyRules, [string] $WorkingDirectory, [string] $ProjectDirectory
+    )
+
+    if (-not $ReadDenyRules.Count) { return }
+    $directory = if ($WorkingDirectory) { $WorkingDirectory } else { (Get-Location).Path }
+    $project = if ($ProjectDirectory) { $ProjectDirectory } else { $directory }
+    $homeDirectory = if ($HOME) { $HOME } else { [Environment]::GetFolderPath('UserProfile') }
+    $rules = @($ReadDenyRules | ForEach-Object { ConvertFrom-ReadRule -Rule $_ -WorkingDirectory $directory -HomeDirectory $homeDirectory -ProjectDirectory $project })
+    $start = Get-InnerStart -Words $Resolved.Words -Tool $Tool
+    $program = if ($start -lt $Resolved.Words.Count) { $Resolved.Words[$start].Replace('\', '/') } else { '' }
+    $program = [regex]::Replace($program.Substring($program.LastIndexOf('/') + 1), '(?i)\.exe\z', '')
+    $tree = $program -in $script:TreeReader
+    foreach ($candidate in Get-ReadCandidate -Resolved $Resolved -Tool $Tool -WorkingDirectory $directory -HomeDirectory $homeDirectory) {
+        $path = if ($candidate -match '\A~(?=[\\/]|\z)') { $homeDirectory + $candidate.Substring(1) } else { $candidate }
+        try { $full = ConvertTo-PosixPath -Path ([IO.Path]::GetFullPath($path, $directory)) } catch { continue }
+        foreach ($rule in $rules) {
+            if ($rule.Regex.IsMatch($full) -or ($tree -and $rule.Literal -and $rule.Literal.StartsWith("$full/", [StringComparison]::OrdinalIgnoreCase))) {
+                return "$candidate, which the Read deny rule ""$($rule.Rule)"" covers"
+            }
+        }
     }
 }
 
@@ -1233,7 +1542,8 @@ function Invoke-CommandGuard {
         $directory = if ($ProjectDir) { $ProjectDir } else { $cwd }
         # A glob expands where the shell runs the command: the input's cwd, or the project when there's none.
         $workingDirectory = if ($cwd) { $cwd } else { $directory }
-        $reason = Get-CommandGuardDecision -Tool $tool -Command $command -AskRules @(Get-ProjectAskRule -ProjectDir $directory) -WorkingDirectory $workingDirectory
+        $deny = @(Get-ProjectRule -ProjectDir $directory -List deny | Where-Object { $_.StartsWith('Read(', [StringComparison]::Ordinal) })
+        $reason = Get-CommandGuardDecision -Tool $tool -Command $command -AskRules @(Get-ProjectRule -ProjectDir $directory -List ask) -ReadDenyRules $deny -WorkingDirectory $workingDirectory -ProjectDirectory $directory
     }
     catch {
         $reason = "The command guard (ADR-0077) failed, so it asks: $($_.Exception.Message)"
