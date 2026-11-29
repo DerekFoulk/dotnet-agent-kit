@@ -196,7 +196,7 @@ function Get-PowerShellCommand {
         $runs = $commandAst.Find({ param($node) $node.GetType() -in $script:ComputedArgumentAst }, $true)
         if (-not $runs) { $runs = $readsItem }
         if (-not $runs) {
-            $runs = $commandAst.Find({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and ($fromCommand.Contains('*') -or $fromCommand.Contains((Get-PowerShellVariableName -Variable $node))) }, $true)
+            $runs = $commandAst.Find({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and $fromCommand.Contains((Get-PowerShellVariableName -Variable $node)) }, $true)
         }
         # Past --%, the words are as written.
         for ($i = $dotWords.Count; $i -lt $words.Count; $i++) { $dotWords.Add($words[$i]) }
@@ -284,21 +284,10 @@ function Get-PowerShellFilledVariable {
     }
     foreach ($location in $Ast.FindAll($isPathArgument, $true)) {
         if ($location.Value -match $variablePath) { [void] $filled.Add($Matches['name']) }
-        # The drive itself (Set-Location variable:, New-PSDrive -PSProvider Variable): any later path may be a variable,
-        # so every variable counts as filled ("*").
-        if ($location.Value -match '\A(?i:(?:Microsoft\.PowerShell\.Core\\)?Variable::?|Variable:)[\\/]*\z' -or
-            ($location.Value -match '\A(?i:Variable)\z' -and $location.Parent -is [Management.Automation.Language.CommandParameterAst] -and $location.Parent.ParameterName -match '\A(?i:PSP)')) { [void] $filled.Add('*') }
-    }
-    foreach ($commandAst in $Ast.FindAll($isCommand, $true)) {
-        $elements = @($commandAst.CommandElements)
-        for ($i = 1; $i -lt $elements.Count - 1; $i++) {
-            if ($elements[$i] -is [Management.Automation.Language.CommandParameterAst] -and $elements[$i].ParameterName -match '\A(?i:PSP)' -and
-                $elements[$i + 1] -is [Management.Automation.Language.StringConstantExpressionAst] -and $elements[$i + 1].Value -match '\A(?i:Variable)\z') { [void] $filled.Add('*') }
-        }
     }
     $match = [Management.Automation.Language.TokenKind[]] @('Imatch', 'Cmatch', 'Inotmatch', 'Cnotmatch')
     $fills = { param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -or $node -is [Management.Automation.Language.ForEachStatementAst] -or $node -is [Management.Automation.Language.SwitchStatementAst] -or ($node -is [Management.Automation.Language.BinaryExpressionAst] -and $node.Operator -in $match) }
-    $fromFilled = { param($n) (& $isCommand $n) -or ($n -is [Management.Automation.Language.VariableExpressionAst] -and ($filled.Contains('*') -or $filled.Contains((Get-PowerShellVariableName -Variable $n)))) }
+    $fromFilled = { param($n) (& $isCommand $n) -or ($n -is [Management.Automation.Language.VariableExpressionAst] -and $filled.Contains((Get-PowerShellVariableName -Variable $n))) }
     do {
         $count = $filled.Count
         foreach ($node in $Ast.FindAll($fills, $true)) {
@@ -1109,11 +1098,6 @@ function Get-StringCommand {
     $leaf = $words[$start].Replace('\', '/')
     $program = [regex]::Replace($leaf.Substring($leaf.LastIndexOf('/') + 1), '(?i)\.exe\z', '')
     $from = $start + 1
-    # A shell's startup variables: BASH_ENV and ENV name a file a later shell runs, PROMPT_COMMAND, PS0 and PS4 hold
-    # commands Bash runs (Bash's manual, Bash Variables).
-    $startup = @($words | Where-Object { $_ -cmatch '\A(?:BASH_ENV|ENV|PROMPT_COMMAND|PS0|PS4)\+?=' })
-    if ($Tool -eq 'Bash' -and $startup.Count) { return [pscustomobject]@{ Asks = "it sets $($startup[0].Split('=')[0]), which makes Bash run commands" } }
-    $rest = @($words | Select-Object -Skip $from)
     $found = if ($program -match '\A(?i:bash|sh|dash|zsh|ksh|ash|mksh)\z') { Get-BashShellString -Words $words -From $from }
     elseif ($program -match '\A(?i:pwsh|pwsh-preview|powershell)\z') { Get-PwshString -Words $words -From $from -WindowsPowerShell:($program -match '\A(?i:powershell)\z') }
     elseif ($Tool -eq 'PowerShell' -and $program -match '\A(?i:Invoke-Expression|iex)\z') { Get-InvokeExpressionString -Words $words -From $from }
@@ -1124,36 +1108,8 @@ function Get-StringCommand {
     elseif ($Tool -eq 'Bash' -and $program -cin 'source', '.') {
         if ($from -lt $words.Count -and (Test-StdinScript -Word $words[$from])) { [pscustomobject]@{ Asks = "$program runs the commands a pipe gives it" } }
     }
-    elseif ($program -match '\A(?i:cmd)\z') {
-        # With /c, /k or /r, or reading its input with none.
-        [pscustomobject]@{ Asks = "cmd runs a command line, which the guard has no parser for" }
-    }
-    elseif ($program -match '\A(?i:wsl)\z') { Get-WslString -Words $words -From $from }
-    elseif ($program -match '\A(?i:env)\z') {
-        # env -S splits its string into a command (GNU env), much as a shell splits words.
-        for ($i = $from; $i -lt $words.Count; $i++) {
-            $split = [regex]::Match($words[$i], '\A(?:-S|--split-string)(?:=(?<v>.*))?\z|\A-S(?<v>.+)\z', 'Singleline')
-            if (-not $split.Success) { continue }
-            if ($split.Groups['v'].Success) { [pscustomobject]@{ Shell = 'Bash'; Text = $split.Groups['v'].Value; At = @($i) } }
-            elseif ($i + 1 -lt $words.Count) { [pscustomobject]@{ Shell = 'Bash'; Text = $words[$i + 1]; At = @($i + 1) } }
-            break
-        }
-    }
-    elseif ($Tool -eq 'Bash' -and $program -ceq 'trap') {
-        # trap's first operand is the command it runs on each signal after it, unless it's "-" (reset) (Bash Builtins).
-        $first = @($rest | Where-Object { $_ -cnotin '-p', '-l', '-P', '--' } | Select-Object -First 1)
-        $at = if ($first.Count) { [array]::IndexOf([string[]] $words, $first[0], $from) } else { -1 }
-        if ($at -ge 0 -and $words[$at] -cne '-' -and $at + 1 -lt $words.Count) { [pscustomobject]@{ Shell = 'Bash'; Text = $words[$at]; At = @($at) } }
-    }
-    elseif ($Tool -eq 'Bash' -and (($program -cin 'complete', 'compgen', 'mapfile', 'readarray' -and $rest -ccontains '-C') -or ($program -ceq 'bind' -and $rest -ccontains '-x'))) {
-        [pscustomobject]@{ Asks = "$program runs a command it's given as a string" }
-    }
-    elseif ($program -match '\A(?i:dotnet|msbuild)\z') {
-        # MSBuild runs a PreBuildEvent or PostBuildEvent property as a command (its Exec task), and reads more
-        # arguments, which the guard can't see, from an @ response file.
-        $event = @($rest | Where-Object { $_ -match '\A(?i:(?:--?|/)(?:p|property))(?::|:.*[;,])\s*(?i:[A-Za-z_]*BuildEvent)\s*=' })
-        if ($event.Count) { [pscustomobject]@{ Asks = "MSBuild runs a build event's command: $($event[0])" } }
-        elseif (@($rest | Where-Object { $_.StartsWith('@') }).Count) { [pscustomobject]@{ Asks = "$program reads more arguments from a response file" } }
+    elseif ($program -match '\A(?i:cmd)\z' -and @($words | Select-Object -Skip $from | Where-Object { $_ -match '\A(?i)/[ckr]\z' }).Count) {
+        [pscustomobject]@{ Asks = "cmd runs its own command line, which the guard has no parser for" }
     }
     foreach ($string in @($found)) {
         if (-not $string.PSObject.Properties['At']) { $string; continue }
@@ -1161,21 +1117,6 @@ function Get-StringCommand {
         if ($built.Count) { [pscustomobject]@{ Asks = "$program runs a string built as it runs: $($built[0])" } }
         else { [pscustomobject]@{ Shell = $string.Shell; Text = $string.Text; Program = $program } }
     }
-}
-
-# The string wsl runs in the distribution's default shell, from its first word that isn't an option (wsl --help):
-# -d, -u, --cd and the other valued options take the next word, and -e, --exec or "--" end the options. With --exec
-# no shell runs it, but reading it as a shell would asks for a superset.
-function Get-WslString {
-    param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [int] $From)
-
-    for ($i = $From; $i -lt $Words.Count; $i++) {
-        if ($Words[$i] -in '-e', '--exec', '--') { $i++; break }
-        if ($Words[$i] -in '-d', '--distribution', '-u', '--user', '--cd', '--distribution-id') { $i++; continue }
-        if ($Words[$i].StartsWith('-')) { continue }
-        break
-    }
-    if ($i -lt $Words.Count) { [pscustomobject]@{ Shell = 'Bash'; Text = $Words[$i..($Words.Count - 1)] -join ' '; At = @($i..($Words.Count - 1)) } }
 }
 
 # Whether a script operand reads its commands from a pipe: a process substitution, standard input, or "-".
@@ -1256,16 +1197,14 @@ function Get-PwshString {
             'File' { if ($null -ne $value -and (Test-StdinScript -Word $value)) { return [pscustomobject]@{ Asks = 'PowerShell runs the commands its input gives it' } }; return }
             'Value' { if (-not $attached) { $i++ } }
             'Info' { $info = $true }
-            'Unknown' { return [pscustomobject]@{ Asks = "PowerShell's option $($Words[$i]) isn't one the guard knows" } }
         }
     }
     if (-not $info) { [pscustomobject]@{ Asks = 'PowerShell runs the commands its input gives it' } }
 }
 
 # What one of pwsh's command-line parameters is, by the shortest prefix pwsh reads as it (about_Pwsh): Command,
-# CommandWithArgs, Encoded (-EncodedCommand), File, Value (one that takes the next word), Info (-Version, -Help),
-# Switch, or Unknown, which asks: the guard can't tell whether it takes a value. Windows PowerShell's -Version takes a
-# value.
+# CommandWithArgs, Encoded (-EncodedCommand), File, Value (one that takes the next word), Info (-Version, -Help) or
+# Switch. Windows PowerShell's -Version takes a value.
 function Get-PwshParameterKind {
     param([Parameter(Mandatory)] [string] $Key, [switch] $WindowsPowerShell)
 
@@ -1281,10 +1220,7 @@ function Get-PwshParameterKind {
         (& $is 'windowstyle' 1) -or (& $is 'workingdirectory' 2) -or (& $is 'psconsolefile' 3)) { return 'Value' }
     if (& $is 'version' 1) { if ($WindowsPowerShell) { return 'Value' } else { return 'Info' } }
     if ($k -in '?', 'h' -or (& $is 'help' 1)) { return 'Info' }
-    $switches = 'noprofile', 'nologo', 'noninteractive', 'noexit', 'login', 'interactive', 'mta', 'sta', 'noprofileloadtime',
-    'servermode', 'namedpipeservermode', 'sshservermode', 'socketservermode', 'removeworkingdirectorytrailingcharacter'
-    if (@($switches | Where-Object { $_.StartsWith($k, [StringComparison]::Ordinal) }).Count) { return 'Switch' }
-    'Unknown'
+    'Switch'
 }
 
 # The strings Invoke-Expression runs: its -Command value or, without one, each word that isn't a parameter, since a
@@ -1307,49 +1243,6 @@ function Get-InvokeExpressionString {
     }
     if (-not $candidates.Count) { return [pscustomobject]@{ Asks = 'Invoke-Expression runs what its pipeline gives it' } }
     foreach ($at in $candidates) { [pscustomobject]@{ Shell = 'PowerShell'; Text = $Words[$at]; At = @($at) } }
-}
-
-# The commands a program runs from the words after it (GAP-051): env, sudo, doas and exec run the command that follows
-# their options and assignments, xargs with options runs its command (bare xargs is one of Claude Code's stripped
-# wrappers), and find runs the words after each -exec, -execdir, -ok or -okdir up to ";" or "+". Each word after the
-# program that isn't an option or an assignment could start the command, since an option's value may come first; each
-# comes out as a command of its own, so the ask rules and every other check see it.
-function Get-WrappedCommand {
-    param([Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
-
-    $words = $Resolved.Words
-    $start = Get-InnerStart -Words $words -Tool $Tool
-    if ($start -ge $words.Count) { return }
-    $leaf = $words[$start].Replace('\', '/')
-    $program = [regex]::Replace($leaf.Substring($leaf.LastIndexOf('/') + 1), '(?i)\.exe\z', '')
-    $slices = @(if ($program -match '\A(?i:env|sudo|doas|exec|xargs)\z') {
-        for ($j = $start + 1; $j -lt $words.Count; $j++) {
-            if (-not $words[$j].StartsWith('-') -and $words[$j] -notmatch '\A[A-Za-z_][A-Za-z0-9_]*=') { , @($j, ($words.Count - 1)) }
-        }
-    }
-    elseif ($program -match '\A(?i:find)\z') {
-        for ($j = $start + 1; $j -lt $words.Count - 1; $j++) {
-            if ($words[$j] -notin '-exec', '-execdir', '-ok', '-okdir') { continue }
-            $end = $j + 1
-            while ($end -lt $words.Count -and $words[$end] -notin ';', '+') { $end++ }
-            if ($end -gt $j + 1) { , @(($j + 1), ($end - 1)) }
-        }
-    })
-    foreach ($slice in $slices) {
-        $range = $slice[0]..$slice[1]
-        $command = [string[]] @($words[$range])
-        # By index: a pipeline would drop the lists' empty entries and shift the rest.
-        $object = [pscustomobject]@{
-            Words      = $command
-            PlainWords = [string[]] @($Resolved.PlainWords[$range])
-            Built      = @($Resolved.Built[$range])
-            Native     = -not (Test-PowerShellCommandName -Name $command[0])
-        }
-        if ($Resolved.PSObject.Properties['DotWords'] -and $Resolved.DotWords.Count -eq $words.Count) {
-            $object | Add-Member -NotePropertyName DotWords -NotePropertyValue ([string[]] @($Resolved.DotWords[$range]))
-        }
-        $object
-    }
 }
 
 # Where a Bash command's program is, past what Claude Code's permissions page says it strips before matching a rule:
@@ -1578,7 +1471,7 @@ function Get-CommandGuardDecision {
 
     try { $commands = if ($Tool -eq 'Bash') { @(Get-BashCommand -Command $Command) } else { @(Get-PowerShellCommand -Command $Command) } }
     catch { return "The command guard (ADR-0077) can't resolve this command, so it asks: $($_.Exception.Message)" }
-    $commands = @($commands | ForEach-Object { $_; Get-RunnerCommand -Resolved $_ -Tool $Tool -WorkingDirectory $WorkingDirectory; Get-WrappedCommand -Resolved $_ -Tool $Tool })
+    $commands = @($commands | ForEach-Object { $_; Get-RunnerCommand -Resolved $_ -Tool $Tool -WorkingDirectory $WorkingDirectory })
     $asked = @(Get-AskedCommand -AskRules $AskRules -Tool $Tool)
     foreach ($resolved in $commands) {
         if ($resolved.PSObject.Properties['Runs'] -and $resolved.Runs) {
