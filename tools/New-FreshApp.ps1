@@ -189,7 +189,7 @@ function New-FreshApp {
 
     # Export-KitApp refuses a folder that isn't empty, and removes what it wrote when it fails itself.
     $created = -not (Test-Path -LiteralPath $Destination)
-    & (Join-Path $PSScriptRoot 'Export-KitApp.ps1') -Name $probe.Name -Destination $Destination -KitRef $commit -KitRoot $KitRoot -AppProfile $profileText
+    & (Join-Path $PSScriptRoot 'Export-KitApp.ps1') -Name $probe.Name -Destination $Destination -KitRef $commit -KitRoot $KitRoot -AppProfile $profileText -AssertionsPackage (Get-KitAssertionsPackage -Resolved $resolved)
     if ($LASTEXITCODE -ne 0) { throw 'Export-KitApp failed.' }
     try {
         New-KitAppFirstCommit -Path $Destination

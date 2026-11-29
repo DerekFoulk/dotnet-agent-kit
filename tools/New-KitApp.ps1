@@ -203,7 +203,7 @@ function New-KitApp {
         # it generates the rule files, which hold only the core ruleset and the app's app types' rulesets (ADR-0084).
         [pscustomobject]@{ Description = "Export the kit's files at $commit, with the intake answers in docs/app-profile.md"; Action = {
                 $profileText = ConvertTo-KitAppProfile -Resolved $resolved -Name $Name -KitCommit $commit -Conditions $conditions
-                & (Join-Path $PSScriptRoot 'Export-KitApp.ps1') -Name $Name -Destination $Destination -KitRef $KitRef -KitRoot $KitRoot -AppProfile $profileText
+                & (Join-Path $PSScriptRoot 'Export-KitApp.ps1') -Name $Name -Destination $Destination -KitRef $KitRef -KitRoot $KitRoot -AppProfile $profileText -AssertionsPackage (Get-KitAssertionsPackage -Resolved $resolved)
                 if ($LASTEXITCODE -ne 0) { throw 'Export-KitApp failed.' }
             }
         }
