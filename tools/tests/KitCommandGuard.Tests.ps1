@@ -1077,6 +1077,8 @@ Describe 'Get-CommandGuardDecision for a built value in a command no ask rule na
         @{ Tool = 'Bash'; Command = 'gh auth token' }
         @{ Tool = 'Bash'; Command = 'gh auth status --show-token' }
         @{ Tool = 'Bash'; Command = 'git credential fill' }
+        @{ Tool = 'PowerShell'; Command = 'dotnet user-secrets list --project src/App' }
+        @{ Tool = 'Bash'; Command = 'az account get-access-token' }
         @{ Tool = 'PowerShell'; Command = 'Add-ReviewReply -Body $env:GH_TOKEN' }
         @{ Tool = 'PowerShell'; Command = 'Get-Content env:GH_TOKEN' }
         @{ Tool = 'PowerShell'; Command = 'Get-ChildItem env:' }
