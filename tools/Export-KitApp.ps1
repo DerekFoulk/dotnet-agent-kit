@@ -51,6 +51,10 @@ $script:KitOnlySkills = @('.claude/skills/new-app/', '.claude/skills/discover-gu
 $script:KitMoves = [ordered]@{
     # The test-project settings the kit's sample uses (xUnit v3, coverage); an app's tests live in tests/.
     'sample/Directory.Build.props' = 'tests/Directory.Build.props'
+    # The sample's ServiceDefaults project, the template an app makes its own src/<Name>.ServiceDefaults from (ADR-0037):
+    # the sync keeps the template current, and the project made from it is the app's.
+    'sample/src/Bookmarks.ServiceDefaults/Bookmarks.ServiceDefaults.csproj' = '.kit/templates/ServiceDefaults/ServiceDefaults.csproj'
+    'sample/src/Bookmarks.ServiceDefaults/ServiceDefaultsExtensions.cs' = '.kit/templates/ServiceDefaults/ServiceDefaultsExtensions.cs'
 }
 
 # The checking scripts an app's agents and hook run locally, kept under .kit/tools.

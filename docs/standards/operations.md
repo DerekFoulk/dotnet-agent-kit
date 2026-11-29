@@ -417,7 +417,7 @@ rules:
 
 How an app behaves once it runs: what it reports about itself, how it copes when what it calls misbehaves (GAP-007 and GAP-009, ADR-0037), and how people operate it (GAP-017, ADR-0047).
 
-The kit gives apps no starter projects, so the reference is the sample: `sample/src/Bookmarks.ServiceDefaults`, adapted from Microsoft's `aspire-servicedefaults` template. An app that gets a web project adds its own ServiceDefaults project the same way, calls `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` in `Program.cs`, and registers a readiness check for each dependency it can't work without, as the sample's Infrastructure does for its database.
+The kit gives apps no starter projects, so the reference is the sample's `sample/src/Bookmarks.ServiceDefaults`, adapted from Microsoft's `aspire-servicedefaults` template, which every app gets as `.kit/templates/ServiceDefaults` (ADR-0037). An app that gets a web project makes its own `src/<Name>.ServiceDefaults` from it (copy the two files and name the `.csproj` `<Name>.ServiceDefaults.csproj`), calls `builder.AddServiceDefaults()` and `app.MapDefaultEndpoints()` in `Program.cs`, and registers a readiness check for each dependency it can't work without, as the sample's Infrastructure does for its database.
 
 ## The runbook
 
