@@ -359,18 +359,54 @@ Describe 'Get-CommandGuardDecision for Bash' {
         @{ Command = 'git push "$(printf -- --for)ce"' }
         @{ Command = 'git push `printf -- -f`' }
         @{ Command = 'git $(echo push) --force' }
-        @{ Command = 's=New-KitApp; pwsh -NoProfile -File ./tools/$s.ps1' }
     ) {
         Get-KitDecision -Tool 'Bash' -Command $Command | Should -BeLike '*builds an argument*'
+    }
+
+    # The GAP-051 follow-up: a variable the input's first commands set to fixed text is read as that text, so these
+    # resolve to their asked form; before, they asked as a built value. Either way they ask.
+    It 'asks for <Command>, whose variable the input sets to text that makes an asked form' -ForEach @(
+        @{ Command = 's=New-KitApp; pwsh -NoProfile -File ./tools/$s.ps1' }
+        @{ Command = 'f=-f; git push origin $f' }
+        @{ Command = 'export F=--force && git push origin $F' }
+        @{ Command = 'R=-XPUT; gh api $R repos/o/r/rulesets/1' }
+        @{ Command = 'cd x && b=:main; git push origin "$b"' }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # The GAP-051 follow-up keeps asking wherever a value built as the command runs could still be a write flag, a
+    # refspec, a parent segment or the subcommand: it could split into words (unquoted, with no fixed value), it
+    # starts the word, or its variable could be set another way than the fixed text at the input's start.
+    It 'asks for <Command>, whose built value could still make an asked form' -ForEach @(
+        @{ Command = 'gh api repos/$R/rulesets' }
+        @{ Command = 'gh api "$e" --jq .name' }
+        @{ Command = 'gh api "repos/o/r" $m' }
+        @{ Command = "R='o/r -X PUT'; gh api repos/`$R" }
+        @{ Command = 'R=o/r; read R; gh api repos/$R' }
+        @{ Command = 'R=o/r; eval "$x"; gh api repos/$R' }
+        @{ Command = 'R=o/r; n=R; printf -v "$n" %s -XPUT; gh api repos/o/r $R' }
+        @{ Command = 'true && R=o/r; gh api repos/$R' }
+        @{ Command = 'R=o/r; f() { R=-XPUT; }; f; gh api $R' }
+        @{ Command = 'R=$(cat r.txt); gh api repos/$R' }
+        @{ Command = 'for id in "$(gh api x)"; do gh api repos/o/r/rulesets/$id; done' }
+        @{ Command = "for id in 'a b'; do gh api repos/o/r/rulesets/`$id; done" }
+        @{ Command = 'for id in *.txt; do gh api repos/o/r/rulesets/$id; done' }
+        @{ Command = 'IFS=/; for id in $(gh api x); do gh api repos/o/r/rulesets/$id; done' }
+        @{ Command = 'for id in $(gh api x); do id=-XPUT; gh api repos/o/r/rulesets/$id; done' }
+        @{ Command = 'pwsh -NoProfile -File "./tools/$x"' }
+        @{ Command = 'git push origin "+$b"' }
+        @{ Command = 'git "pu$s" --force origin main' }
+        @{ Command = 'gh release "c$x" v1' }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
     }
 
     # Review rounds 1 and 2: a variable's value is known only when the command runs, however the input or the
     # environment set it, so in an asked command any variable asks.
     It 'asks for <Command>, which uses a variable in an asked command' -ForEach @(
-        @{ Command = 'f=-f; git push origin $f' }
         @{ Command = 'for f in -f; do git push origin "$f"; done' }
         @{ Command = 'read f; git push origin ${f}' }
-        @{ Command = 'export F=--force && git push origin $F' }
         @{ Command = 'printf -v X %s --for""ce; git push origin "$X"' }
         @{ Command = 'mapfile -t X <<< --for""ce; git push origin "$X"' }
         @{ Command = ': ${X:=--for""ce}; git push origin $X' }
@@ -1131,6 +1167,17 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         # for. A word whose folder part no Windows path can hold (a regex with "|" or a quote) matches no file.
         @{ Tool = 'Bash'; Command = 'grep -rhoE "https://github\.com/(ossf|microsoft/vs-threading|OWASP)/[^ )''\"#]*" docs/standards/*.md | sort | uniq -c' }
         @{ Tool = 'Bash'; Command = 'for id in CRF-011 STY-005; do f=$(grep -l "id: $id\$" docs/standards/*.md); echo "=== $id ($f)"; done' }
+        # A variable in a gh api read, or in a kit script's path, whose value can't be an option, a refspec or the
+        # subcommand: set to fixed text at the input's start, quoted after fixed text, or a for loop's field after it.
+        @{ Tool = 'Bash'; Command = "for id in `$(gh api repos/DerekFoulk/dotnet-agent-kit/rulesets --jq '.[].id'); do gh api repos/DerekFoulk/dotnet-agent-kit/rulesets/`$id --jq '.name'; done" }
+        @{ Tool = 'Bash'; Command = "R=DerekFoulk/dotnet-agent-kit; gh api repos/`$R/actions/runs/45511841079/artifacts --jq '.artifacts[].name'" }
+        @{ Tool = 'Bash'; Command = "gh api ""repos/dotnet/docs/commits?path=`$p&per_page=6"" --jq '.[].sha'" }
+        @{ Tool = 'Bash'; Command = 'S="C:/Users/derek/AppData/Local/Temp/claude/x/scratchpad"; pwsh -NoProfile -NonInteractive -File "$S/run.ps1" 2>&1 | tail -5' }
+        @{ Tool = 'Bash'; Command = 'cd "C:/src/dak" && S="C:/tmp/s"; export MSYS_NO_PATHCONV=1; pwsh -NoProfile -File "$S/runset.ps1" -Extra Invoke-Mutant' }
+        @{ Tool = 'Bash'; Command = "get(){ gh api ""repos/`$1/contents/`$2"" --jq '.content' | base64 -d | head -5; }; get microsoft/vs-threading LICENSE" }
+        @{ Tool = 'Bash'; Command = "id=`$(gh pr checks 138 --json link --jq '.[0].link' | sed 's|.*/job/||'); gh api ""repos/DerekFoulk/dotnet-agent-kit/actions/jobs/`$id/logs"" | tail -20" }
+        @{ Tool = 'Bash'; Command = 'W="C:/x/worktrees/gap-025"; cd C:/src/dak-g25 && git status --porcelain | grep lock.json | while read -r st p; do cp "$p" "$W/$p"; done' }
+        @{ Tool = 'Bash'; Command = 'git -C "$W" fetch -q origin' }
     ) {
         Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $script:KitAskRules -ReadDenyRules $script:KitReadDenyRules -WorkingDirectory $script:KitRoot | Should -BeNullOrEmpty
     }
