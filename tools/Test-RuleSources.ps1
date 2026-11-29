@@ -151,7 +151,7 @@ function Get-RatifiedProblem {
     if (-not $hasRatified) {
         # ADR-0090: an agent can add a kit rule at should, and only the owner moves one to must.
         if ("$($Rule['basis'])" -eq 'preference' -and "$($Rule['strength'])" -ceq 'must' -and "$($Rule['status'])" -ne 'retired') {
-            "a kit rule at strength must needs ratified: 'owner, YYYY-MM-DD' or 'ADR-NNNN', the owner's move to must (ADR-0090)"
+            "a kit rule at strength must needs ratified: 'owner, YYYY-MM-DD' or 'ADR-NNNN', the owner's move to must, or ADR-0090 for a rule carried over with its origin not yet traced (ADR-0090)"
         }
         return
     }

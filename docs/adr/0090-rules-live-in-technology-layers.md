@@ -144,7 +144,8 @@ Approved by the owner: Option 1, with recommendations 1 to 8 below (decision 8: 
     - **The owner's preferences:** they live in the preferences layer (ADR-0091), whether they're stricter or looser than an authority.
     - **An agent's submissions:** proposed until the owner adopts them.
     - **In an app:** where several apply to one thing (an authority's rule, the owner's or a team's preference), the strongest strength wins.
-    - **What changes later:** this replaces "Whose rules win"'s ranking of the owner's rules above outside authorities in AGENTS.md, and decision 13's "a diagnostic a `must` rule requires stays an error" becomes a case of the strongest strength winning. The tracing pull request (decision 9) changes that text and places the 93 rules. This pull request only records the ruling.
+    - **What changes later, as the build reads his ruling:** it will replace "Whose rules win"'s ranking of the owner's rules above outside authorities in AGENTS.md, and decision 13's "a diagnostic a `must` rule requires stays an error" becomes a case of the strongest strength winning. The tracing pull request (decision 9) changes that text and places the 93 rules; this pull request only records the ruling.
+    - **Open, for that pull request:** he allows preferences "more (or less) strict" than an authority, while the strongest strength wins in an app. How a looser preference takes effect where an authority's stricter rule applies is his to settle there.
 
 The build lands in two pull requests: strengths and `when` first, with the rules still in `docs/standards/` and `scope` unchanged, then the move into layers, which replaces `scope: core`.
 
