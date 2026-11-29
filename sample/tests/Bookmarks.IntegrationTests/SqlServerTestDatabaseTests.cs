@@ -11,7 +11,7 @@ public sealed class SqlServerTestDatabaseTests
     private const string Reason = "Docker is either not running or misconfigured.";
 
     [Fact]
-    // No Rule trait: it keeps must rules' tests (SEC-019's, DAT-007's) from skipping in CI, so it always fails (the owner,
+    // No Rule trait: it keeps the helper that stops must rules' tests (SEC-019's, DAT-007's) skipping in CI honest, so a failure fails (the owner,
     // 2026-11-28: "Always fail"; ADR-0090 decision 15).
     public void WithoutDockerACiRunFails()
     {
