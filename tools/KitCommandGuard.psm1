@@ -1167,7 +1167,9 @@ function Get-CommandGuardDecision {
         [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $AskRules,
         [string] $WorkingDirectory,
         # The Read deny rules, such as Read(./.env): a program that reads a file they cover asks.
-        [AllowEmptyCollection()] [string[]] $ReadDenyRules = @()
+        [AllowEmptyCollection()] [string[]] $ReadDenyRules = @(),
+        # Where a Read rule's "/path" starts: the project whose settings hold it; the working directory when not given.
+        [string] $ProjectDirectory
     )
 
     try { $commands = if ($Tool -eq 'Bash') { @(Get-BashCommand -Command $Command) } else { @(Get-PowerShellCommand -Command $Command) } }
@@ -1191,16 +1193,14 @@ function Get-CommandGuardDecision {
                 }
             }
         }
-        $read = Get-DeniedRead -Resolved $resolved -Tool $Tool -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory
+        $read = Get-DeniedRead -Resolved $resolved -Tool $Tool -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory -ProjectDirectory $ProjectDirectory
         if ($read) { return "The command guard (ADR-0077) asks because this command names $read, and the program may read it itself." }
     }
     $null
 }
 
 # The rules in force for the project from one of its permission lists, ask or deny: .claude/settings.json's, and
-# .claude/settings.local.json's when it exists (review mode adds its asks there, ADR-0035). A Read rule anchored with
-# one "/" is relative to the settings source, the project (Claude Code's permissions page), so it comes back with that
-# folder as its absolute "//" path. Throws when either file can't be read, since the guard can't check anything
+# .claude/settings.local.json's when it exists (review mode adds its asks there, ADR-0035). Throws when either file can't be read, since the guard can't check anything
 # without them.
 function Get-ProjectRule {
     param([Parameter(Mandatory)] [string] $ProjectDir, [Parameter(Mandatory)] [ValidateSet('ask', 'deny')] [string] $List)
@@ -1216,9 +1216,7 @@ function Get-ProjectRule {
         if ($rules -isnot [Collections.IList] -or @($rules | Where-Object { $_ -isnot [string] }).Count) {
             throw "permissions.$List in .claude/$name isn't a list of rules."
         }
-        foreach ($rule in $rules) {
-            if ($rule -match '\ARead\(/(?!/)(?<path>.*)\)\z') { "Read(/$(ConvertTo-PosixPath -Path $ProjectDir)/$($Matches['path']))" } else { $rule }
-        }
+        $rules
     }
 }
 
@@ -1234,24 +1232,28 @@ function ConvertTo-PosixPath {
 
 # A Read rule's path as a regex over a full path in POSIX form, ignoring case, with the literal folder it starts in.
 # The syntax is Claude Code's permissions page's, "How path patterns match": "//path" from the file system's root,
-# "~/path" from the home folder, "/path" from the settings source (Get-ProjectRule makes it absolute), and "path" or
-# "./path" from the working directory, where a one-part path matches at any depth (Read(.env) is Read(**/.env)).
-# '*' matches within a part, '**' across parts, '?' one character, and a path that matches a folder covers what is
-# in it.
+# "~/path" from the home folder, "/path" from the settings source, the project, and "path" or "./path" from the
+# working directory, where a one-part path matches at any depth (Read(.env) is Read(**/.env)), and so does a deny
+# rule's one folder part (Read(secrets/**) matches a secrets folder at any depth). '*' matches within a part, '**'
+# across parts, '?' one character, [...] one of a class ([!...] one outside it), and a path that matches a folder
+# covers what is in it.
 function ConvertFrom-ReadRule {
-    param([Parameter(Mandatory)] [string] $Rule, [Parameter(Mandatory)] [string] $WorkingDirectory, [Parameter(Mandatory)] [string] $HomeDirectory)
+    param(
+        [Parameter(Mandatory)] [string] $Rule, [Parameter(Mandatory)] [string] $WorkingDirectory, [Parameter(Mandatory)] [string] $HomeDirectory,
+        [Parameter(Mandatory)] [string] $ProjectDirectory
+    )
 
     if ($Rule -notmatch '\ARead\((?<path>.+)\)\z') { return }
     $path = $Matches['path']
     $outside = $true
     if ($path.StartsWith('//')) { $base = ''; $path = $path.Substring(1) }
     elseif ($path.StartsWith('~/')) { $base = ConvertTo-PosixPath -Path $HomeDirectory; $path = $path.Substring(1) }
-    elseif ($path.StartsWith('/')) { $base = ''; $outside = $false }
+    elseif ($path.StartsWith('/')) { $base = ConvertTo-PosixPath -Path $ProjectDirectory; $outside = $false }
     else {
         $base = ConvertTo-PosixPath -Path $WorkingDirectory
         $outside = $false
         if ($path.StartsWith('./')) { $path = $path.Substring(2) }
-        $path = if ($path.TrimEnd('/').Contains('/')) { "/$path" } else { "/**/$path" }
+        $path = if ($path.TrimEnd('/') -match '\A[^/]+(?:/[^/]+)?\z') { "/**/$path" } else { "/$path" }
     }
     $regex = [Text.StringBuilder]::new('\A' + [regex]::Escape($base))
     for ($i = 0; $i -lt $path.Length; $i++) {
@@ -1261,9 +1263,17 @@ function ConvertFrom-ReadRule {
         elseif ($rest.StartsWith('**')) { [void] $regex.Append('.*'); $i++ }
         elseif ($path[$i] -eq '*') { [void] $regex.Append('[^/]*') }
         elseif ($path[$i] -eq '?') { [void] $regex.Append('[^/]') }
+        elseif ($path[$i] -eq '[' -and $path.IndexOf(']', $i + 2) -gt $i) {
+            $close = $path.IndexOf(']', $i + 2)
+            $class = $path.Substring($i + 1, $close - $i - 1)
+            $negate = $class.StartsWith('!')
+            if ($negate) { $class = $class.Substring(1) }
+            [void] $regex.Append('[' + $(if ($negate) { '^/' }) + ($class -replace '([\\\[\]^])', '\$1') + ']')
+            $i = $close
+        }
         else { [void] $regex.Append([regex]::Escape([string] $path[$i])) }
     }
-    $firstGlob = $path.IndexOfAny([char[]] '*?')
+    $firstGlob = $path.IndexOfAny([char[]] '*?[')
     $literal = $base + $(if ($firstGlob -lt 0) { $path } else { $path.Substring(0, $path.LastIndexOf('/', $firstGlob) + 1) })
     [pscustomobject]@{
         Rule    = $Rule
@@ -1399,13 +1409,14 @@ function Get-ReadCandidate {
 function Get-DeniedRead {
     param(
         [Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool,
-        [AllowEmptyCollection()] [string[]] $ReadDenyRules, [string] $WorkingDirectory
+        [AllowEmptyCollection()] [string[]] $ReadDenyRules, [string] $WorkingDirectory, [string] $ProjectDirectory
     )
 
     if (-not $ReadDenyRules.Count) { return }
     $directory = if ($WorkingDirectory) { $WorkingDirectory } else { (Get-Location).Path }
+    $project = if ($ProjectDirectory) { $ProjectDirectory } else { $directory }
     $homeDirectory = if ($HOME) { $HOME } else { [Environment]::GetFolderPath('UserProfile') }
-    $rules = @($ReadDenyRules | ForEach-Object { ConvertFrom-ReadRule -Rule $_ -WorkingDirectory $directory -HomeDirectory $homeDirectory })
+    $rules = @($ReadDenyRules | ForEach-Object { ConvertFrom-ReadRule -Rule $_ -WorkingDirectory $directory -HomeDirectory $homeDirectory -ProjectDirectory $project })
     $start = Get-InnerStart -Words $Resolved.Words -Tool $Tool
     $program = if ($start -lt $Resolved.Words.Count) { $Resolved.Words[$start].Replace('\', '/') } else { '' }
     $program = [regex]::Replace($program.Substring($program.LastIndexOf('/') + 1), '(?i)\.exe\z', '')
@@ -1447,7 +1458,7 @@ function Invoke-CommandGuard {
         # A glob expands where the shell runs the command: the input's cwd, or the project when there's none.
         $workingDirectory = if ($cwd) { $cwd } else { $directory }
         $deny = @(Get-ProjectRule -ProjectDir $directory -List deny | Where-Object { $_.StartsWith('Read(', [StringComparison]::Ordinal) })
-        $reason = Get-CommandGuardDecision -Tool $tool -Command $command -AskRules @(Get-ProjectRule -ProjectDir $directory -List ask) -ReadDenyRules $deny -WorkingDirectory $workingDirectory
+        $reason = Get-CommandGuardDecision -Tool $tool -Command $command -AskRules @(Get-ProjectRule -ProjectDir $directory -List ask) -ReadDenyRules $deny -WorkingDirectory $workingDirectory -ProjectDirectory $directory
     }
     catch {
         $reason = "The command guard (ADR-0077) failed, so it asks: $($_.Exception.Message)"
