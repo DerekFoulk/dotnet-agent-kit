@@ -155,4 +155,37 @@ function Write-RuleFinding {
     $true
 }
 
-Export-ModuleMember -Function Get-RuleStrength, Get-RuleSkip, Read-AppProfile, Write-RuleFinding
+# ADR-0090 decision 13: the analyzer and compiler IDs that stay warnings, sorted: those a should rule lists in its
+# diagnostics and no must rule does, since the owner's rules rank above outside authorities. -Entries maps each rule's
+# id to its entry in rule-strength.json (strength, and diagnostics when it lists any); Build-AgentRules passes the
+# entries it is writing, and the shared CI's format check reads the file through Get-WarningDiagnostic.
+function Select-WarningDiagnostic {
+    [OutputType([string[]])]
+    param([Parameter(Mandatory)] [System.Collections.IDictionary] $Entries)
+
+    $should = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $must = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($entry in $Entries.Values) {
+        # Assigned directly, not output from a switch, which would enumerate the set.
+        if ("$($entry['strength'])" -ceq 'should') { $set = $should } elseif ("$($entry['strength'])" -ceq 'must') { $set = $must } else { continue }
+        if (-not $entry.Contains('diagnostics')) { continue }
+        foreach ($id in @($entry['diagnostics'])) { [void] $set.Add("$id") }
+    }
+    [string[]] $ids = @($should | Where-Object { -not $must.Contains($_) })
+    [Array]::Sort($ids, [StringComparer]::Ordinal)
+    , $ids
+}
+
+# The IDs that stay warnings, from the rule strengths file (by default the one beside this module).
+function Get-WarningDiagnostic {
+    [OutputType([string[]])]
+    param([string] $Path)
+
+    if (-not $Path) { $Path = $script:DefaultPath }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "The rule strengths file $Path doesn't exist, so no check can tell which diagnostics stay warnings. Run Build-AgentRules.ps1."
+    }
+    Select-WarningDiagnostic -Entries (Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json -AsHashtable)
+}
+
+Export-ModuleMember -Function Get-RuleStrength, Get-RuleSkip, Read-AppProfile, Write-RuleFinding, Select-WarningDiagnostic, Get-WarningDiagnostic
