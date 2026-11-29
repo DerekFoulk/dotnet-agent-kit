@@ -75,7 +75,9 @@ internal abstract class HostUnderTest
 
     /// <summary>
     /// Starts the host in memory in an environment, with these settings, and these services added after its own.
-    /// The host turns on ValidateScopes and ValidateOnBuild, in every environment (CRF-013). The caller disposes it.
+    /// The host turns on ValidateScopes and ValidateOnBuild, in every environment (CRF-013), and is built and started
+    /// before this returns, so a registration the container refuses fails here: for a WebApplicationFactory, which
+    /// builds the host only when it's first used, create a client or read its Services in Start. The caller disposes it.
     /// </summary>
     public abstract IAppUnderTest Start(string environment, IReadOnlyDictionary<string, string> settings, Action<IServiceCollection> services);
 

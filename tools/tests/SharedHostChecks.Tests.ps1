@@ -47,18 +47,25 @@ Describe 'the kit''s shared authorization checks' {
         # returns the exit code and output. --no-ansi: on GitHub's runner the test platform colors "failed", which splits
         # it from the test's name in the text the assertions read.
         function Invoke-SiteCheck([string] $Class, [bool] $MostEndpointsRequireSignIn, [string] $Document = 'protected',
-            [bool] $SignsUsersIn = $true, [switch] $PublicOnly, [switch] $FallbackOnly) {
+            [bool] $SignsUsersIn = $true, [switch] $PublicOnly, [switch] $FallbackOnly, [switch] $NoServerHeader,
+            [switch] $AnyOrigin, [switch] $NoScopeValidation) {
             $env:KIT_FIXTURE_SIGN_IN = "$MostEndpointsRequireSignIn".ToLowerInvariant()
             $env:KIT_FIXTURE_SIGNS_USERS_IN = "$SignsUsersIn".ToLowerInvariant()
             $env:KIT_FIXTURE_PUBLIC_ONLY = "$PublicOnly".ToLowerInvariant()
             $env:KIT_FIXTURE_FALLBACK_ONLY = "$FallbackOnly".ToLowerInvariant()
+            $env:KIT_FIXTURE_NO_SERVER_HEADER = "$NoServerHeader".ToLowerInvariant()
+            $env:KIT_FIXTURE_ANY_ORIGIN = "$AnyOrigin".ToLowerInvariant()
+            $env:KIT_FIXTURE_NO_SCOPE_VALIDATION = "$NoScopeValidation".ToLowerInvariant()
             $env:KIT_FIXTURE_DOCUMENT = $Document
             try {
                 $output = dotnet test --project (Join-Path $site 'tests' 'Contoso.Site.FunctionalTests') --no-build `
                     --no-ansi --filter-class "Kit.AppTests.Functional.$Class" 2>&1 | Out-String
                 [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
             }
-            finally { Remove-Item Env:KIT_FIXTURE_SIGN_IN, Env:KIT_FIXTURE_SIGNS_USERS_IN, Env:KIT_FIXTURE_PUBLIC_ONLY, Env:KIT_FIXTURE_FALLBACK_ONLY, Env:KIT_FIXTURE_DOCUMENT -ErrorAction Ignore }
+            finally {
+                Remove-Item Env:KIT_FIXTURE_SIGN_IN, Env:KIT_FIXTURE_SIGNS_USERS_IN, Env:KIT_FIXTURE_PUBLIC_ONLY, Env:KIT_FIXTURE_FALLBACK_ONLY,
+                    Env:KIT_FIXTURE_NO_SERVER_HEADER, Env:KIT_FIXTURE_ANY_ORIGIN, Env:KIT_FIXTURE_NO_SCOPE_VALIDATION, Env:KIT_FIXTURE_DOCUMENT -ErrorAction Ignore
+            }
         }
     }
 
@@ -177,5 +184,44 @@ Describe 'the kit''s shared authorization checks' {
 
         $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.TokenTests\.AHostThatSignsNobodyIn'
         $result.Output | Should -Match 'because an authentication scheme signs users in \(HostUnderTest\.SignsUsersIn\), but found .*\{"Bearer"\}'
+    }
+
+    # Test drive, 2026-11-29: a failing host check said what it found, not which rule it checks or what to change. The
+    # fixture site keeps the host's and Kestrel's defaults, so the host filtering, HSTS and Server header checks fail it,
+    # and each failure names SEC-011 and the setting to change.
+    It 'fail a site that keeps the hosting defaults, naming SEC-011 and the setting to change in each failure' {
+        $result = Invoke-SiteCheck -Class HostingSecurityTests -MostEndpointsRequireSignIn $false
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.HostingSecurityTests\.ARequestForAnotherHostIsRejectedInProduction'
+        $result.Output | Should -Match 'because SEC-011: set AllowedHosts to the app''s own host names'
+        $result.Output | Should -Match 'because SEC-011: call app\.UseHsts\(\) outside Development'
+        $result.Output | Should -Match 'because SEC-011: set AddServerHeader to false'
+    }
+
+    # The fixture's part of AppHost makes its WebApplicationFactory in Start but doesn't build the host there, so a
+    # registration the container refuses isn't found when the host starts, and the failure says what Start must do.
+    It 'fail a host whose Start doesn''t build it, naming CRF-013 and what Start must do' {
+        $result = Invoke-SiteCheck -Class DependencyInjectionTests -MostEndpointsRequireSignIn $false
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.DependencyInjectionTests\.TheTestsCatchASingletonThatCapturesAScopedServiceInProduction'
+        $result.Output | Should -Match 'because CRF-013: the app''s part of AppHost must build and start the host in Start'
+    }
+
+    # Review 1: the checks the fixture's defaults pass, made to fail one at a time, each naming its rule and its fix. With
+    # the Server header off, the Kestrel check reaches the request body cap.
+    It 'fail a site that <Case>, naming <Rule> and what to change' -ForEach @(
+        @{ Case = 'keeps the 30 MB request body cap'; Class = 'HostingSecurityTests'; Switch = 'NoServerHeader'; Rule = 'SEC-011'
+            Check = 'KestrelSendsNoServerHeaderAndCapsTheRequestBody'; Because = 'because SEC-011: set Limits\.MaxRequestBodySize to 1 MB or less' }
+        @{ Case = 'allows any origin'; Class = 'HostingSecurityTests'; Switch = 'AnyOrigin'; Rule = 'SEC-011'
+            Check = 'ACrossOriginPreflightGetsNoPermission'; Because = 'because SEC-011: add CORS only with the origins the app trusts named' }
+        @{ Case = 'starts with ValidateScopes off'; Class = 'DependencyInjectionTests'; Switch = 'NoScopeValidation'; Rule = 'CRF-013'
+            Check = 'TheTestsCatchAScopedServiceResolvedFromTheRootInProduction'; Because = 'because CRF-013: the app''s part of AppHost must start the host with ValidateScopes on' }
+    ) {
+        $options = @{ $Switch = $true }
+
+        $result = Invoke-SiteCheck -Class $Class -MostEndpointsRequireSignIn $false @options
+
+        $result.Output | Should -Match "failed Kit\.AppTests\.Functional\.$Class\.$Check"
+        $result.Output | Should -Match $Because
     }
 }

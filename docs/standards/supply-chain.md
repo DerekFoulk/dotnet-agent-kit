@@ -19,8 +19,8 @@ rules:
         in: [app]
         how: "ci: on macOS, where a MAUI project builds a subset of its frameworks, dotnet-ci.reusable.yml restores unlocked and tools/Test-LockFileSubset.ps1 holds each lock file to the committed one (ADR-0059)"
       - kind: advisory
-        in: [kit]
-        how: "not a gate, a helper: dependabot-lockfiles.yml refreshes the lock files Dependabot misses on its NuGet PRs (tools/tests/DependabotLockfiles.Tests.ps1); a stale lock file still fails the locked restore above"
+        in: [kit, app]
+        how: "not a gate, a helper: dependabot-lockfiles.yml, in the kit and in every app, calls dependabot-lockfiles.reusable.yml, which refreshes the lock files Dependabot misses on its NuGet PRs (tools/tests/DependabotLockfiles.Tests.ps1, ADR-0032); a stale lock file still fails the locked restore above"
     paths: ["**/*.csproj", "**/packages.lock.json", "Directory.Build.props"]
   - id: SUP-002
     statement: "Package versions live only in Directory.Packages.props (central package management), with transitive pinning on."
