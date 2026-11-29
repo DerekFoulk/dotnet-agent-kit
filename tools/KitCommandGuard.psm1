@@ -1573,6 +1573,9 @@ function Test-CommandGuardAllow {
     if (Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $AskRules -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory) { return $false }
     try { $commands = if ($Tool -eq 'Bash') { @(Get-BashCommand -Command $Command) } else { @(Get-PowerShellCommand -Command $Command) } }
     catch { return $false }
+    # An assignment can change what an allowed program does (GIT_SSH_COMMAND, $env:GIT_DIR), and PowerShell's
+    # assignments aren't commands the list below holds, so an input with one isn't allowed.
+    if ($Tool -eq 'PowerShell' -and [Management.Automation.Language.Parser]::ParseInput($Command, [ref] $null, [ref] $null).Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] }, $true)) { return $false }
     $commands = @($commands | ForEach-Object { $_; Get-RunnerCommand -Resolved $_ -Tool $Tool -WorkingDirectory $WorkingDirectory })
     $ranString = $false
     foreach ($resolved in $commands) {
@@ -1595,7 +1598,9 @@ function Test-CommandGuardAllow {
             continue
         }
         $words = $resolved.Words
-        $inner = @($words | Select-Object -Skip (Get-InnerStart -Words $words -Tool $Tool))
+        $start = Get-InnerStart -Words $words -Tool $Tool
+        if ($Tool -eq 'Bash' -and @($words | Select-Object -First $start | Where-Object { $_ -match '\A[A-Za-z_][A-Za-z0-9_]*\+?=' }).Count) { return $false }
+        $inner = @($words | Select-Object -Skip $start)
         $spellings = @(($words -join ' '), ($inner -join ' ')) | Select-Object -Unique
         $covered = @($AllowRules | Where-Object { $rule = $_; @($spellings | Where-Object { Test-PermissionRuleMatch -Rule $rule -Tool $Tool -Command $_ -IgnoreCase:($Tool -eq 'PowerShell') }).Count })
         if (-not $covered.Count) { return $false }
