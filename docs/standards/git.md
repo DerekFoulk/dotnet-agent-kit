@@ -28,12 +28,12 @@ rules:
     scope: core
     paths: ["**"]
   - id: GIT-003
-    statement: "Nobody force-pushes main or deletes it (GIT-002 keeps direct pushes out); agents merge a PR only as the working mode allows (in review mode, when the owner says so for that PR), never a release PR, and a change to the guardrails only on the owner's yes for that PR at its head commit."
-    why: "Branch protection was approved in one project; the owner then chose auto mode by default, where the agent merges its own PRs once they're green and reviewed, and kept releases his (ADR-0035)."
+    statement: "Nobody force-pushes main or deletes it (GIT-002 keeps direct pushes out); agents merge a PR only as the working mode allows (in review mode, when the owner says so for that PR), never a release PR, and a change to the floor only on the owner's yes for that PR, which holds until a later commit changes the floor again."
+    why: "Branch protection was approved in one project; the owner then chose auto mode by default, where the agent merges its own PRs once they're green and reviewed, and kept releases his (ADR-0035). On 2026-11-28 he narrowed his yes to the floor (secrets, main's protection, releases, money and cloud, deletions, installs): every other guardrail change merges in auto mode with its undo on the PR (ADR-0100)."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["ADR-0007", "ADR-0010", "ADR-0035", "owner, 2026-11-09", "owner, 2026-11-10"]
+    sources: ["ADR-0007", "ADR-0010", "ADR-0035", "owner, 2026-11-09", "owner, 2026-11-10", "owner, 2026-11-28", "ADR-0100"]
     enforcement:
       - kind: gate
         in: [kit, app]
