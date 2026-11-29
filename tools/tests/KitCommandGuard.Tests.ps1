@@ -442,7 +442,7 @@ Describe 'Get-CommandGuardDecision for Bash' {
     # Bash passes a '\' as written, and a Windows program reads it as a folder separator, in any name: Windows allows
     # +, (, ), {, } and $ in one, and resolves ".." from the text, whether the folder before it exists or not. A
     # regex's '\' (grep -nE 'v[0-9]+\..') reads the same, so it asks too: a known limit in ADR-0077 (review round 11).
-    # The kit's own rules ask for a parent segment only in a command that runs a kit script (ADR-0099), so the
+    # The kit's own rules ask for a parent segment only in a command that runs a kit script (ADR-0101), so the
     # resolution is pinned here with a rule that meets one anywhere.
     It 'asks for <Command>, a backslash path a Windows program reads as leaving its folder' -ForEach @(
         @{ Command = "git.exe show 'zz\..\..\x'" }
