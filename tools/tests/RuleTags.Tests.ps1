@@ -136,9 +136,11 @@ Describe 'Rule traits and tags' {
     # Rule trait would let an app's profile skip them (SEC-018 and SEC-017 hold only where has-sign-in, and SEC-018's
     # scope is web-api) or a should rule turn them into warnings, so they name no rule, and a test that names no rule
     # always fails (Test-TestReport.ps1; review round 11 of PR 152).
-    It 'leaves the shared token and document checks with no Rule trait, so they fail in every app: <Name>' -ForEach @(
+    It 'leaves the checks that must fail everywhere with no Rule trait: <File> <Name>' -ForEach @(
         @{ File = 'TokenTests.cs'; Name = '*' }
         @{ File = 'OpenApiDocumentTests.cs'; Name = 'TheDocumentSaysEveryProtectedOperationNeedsABearerTokenAndMayAnswer401Or403' }
+        # The owner, 2026-11-28 ("Always fail"): it makes CI fail, not skip, the SQL Server tests, some of must rules (ADR-0090 decision 15).
+        @{ File = 'SqlServerTestDatabaseTests.cs'; Name = 'WithoutDockerACiRunFails' }
     ) {
         $checks = @($tests | Where-Object { $_.File -eq $File -and $_.Name -like $Name })
 
