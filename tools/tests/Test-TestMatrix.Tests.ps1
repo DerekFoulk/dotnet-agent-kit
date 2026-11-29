@@ -69,6 +69,19 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -BeNullOrEmpty
     }
 
+    # Endpoints (.Api, a module's .Presentation), the contract the snapshot and ContractTypeTests check, and the host
+    # wiring the shared host checks test are all tested through the host, in FunctionalTests.
+    It 'reports a <Ending> project when the solution has no FunctionalTests project, and needs no unit test project for it' -ForEach @(
+        @{ Ending = 'Api' }
+        @{ Ending = 'Presentation' }
+        @{ Ending = 'Contracts' }
+        @{ Ending = 'ServiceDefaults' }
+    ) {
+        $messages = Get-Message (@{ "App.$Ending" = @{ 'Endpoints.cs' = 'class Endpoints { }' } } + $script:Architecture)
+
+        $messages | Should -Be @("App.$Ending needs functional tests, and the solution has no *.FunctionalTests project: add one (TST-003).")
+    }
+
     Context 'run as a script' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
