@@ -287,7 +287,7 @@ Describe 'Agent configuration' {
                 "Invoke-Expression 'git push --force origin x'", "iex 'gh repo delete o/r --yes'"
                 "Start-Process git -ArgumentList 'push','--force','origin','x'", "Start-Process gh 'repo delete o/r --yes'"
                 'cmd /c git push --force origin x', "pwsh -Command 'gh api -X DELETE repos/o/r'", 'gh release -R o/r delete v1 --yes'
-                'gh release new v1', 'gh release --repo o/r new v1 --notes x')) {
+                'gh release new v1', 'gh release --repo o/r new v1 --notes x', 'gh release new')) {
                 @{ Tool = 'PowerShell'; Command = $line }
             }
         ) {
@@ -297,10 +297,11 @@ Describe 'Agent configuration' {
         }
 
         # Review round 2: a wrapped floor step asks through these rules' leading '*', and the wrapped forms above reach only
-        # some of them, so each rule is checked for its '*' and for matching its own step behind xargs.
-        It 'keeps the leading * on the floor ask <Rule>, so its step still asks behind xargs' -ForEach @(
+        # some of them, so each rule is checked for its '*' and for matching its own step behind xargs. Set-AgentMode -Mode
+        # is an "Always ask" step too (review round 3).
+        It 'keeps the leading * on the ask <Rule>, so its step still asks behind xargs' -ForEach @(
             @((Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..' '..' '.claude' 'settings.json') | ConvertFrom-Json -AsHashtable)['permissions']['ask'] |
-                    Where-Object { $_ -match '^(Bash|PowerShell)\(\*?(git \*push|gh repo (edit|delete)|gh release|gh api)' } |
+                    Where-Object { $_ -match '^(Bash|PowerShell)\(\*?(git \*push|gh repo (edit|delete)|gh release|gh api|Set-AgentMode)' } |
                     ForEach-Object { @{ Rule = $_ } })
         ) {
             $Rule -match '^(\w+)\((.*)\)$' | Should -BeTrue
