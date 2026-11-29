@@ -60,6 +60,7 @@ Describe 'Test-TestReport.ps1' {
 
         $run.ExitCode | Should -Be 0 -Because $run.Output
         $run.Output | Should -Match '::warning::SEC-008: App\.Tests\.T\.RejectsAnExpiredToken failed: Expected 401'
+        $run.Output | Should -Match '1 warning\(s\) and 0 skipped'
     }
 
     It 'fails when a failed test <Case>' -ForEach @(
@@ -119,5 +120,7 @@ Describe 'Test-TestReport.ps1' {
 
         $run.ExitCode | Should -Be 0 -Because $run.Output
         $run.Output | Should -Match '::notice::OPS-010 skipped'
+        # Review round 8 of PR 152: counted as skipped, not as a should rule's warning.
+        $run.Output | Should -Match '0 warning\(s\) and 1 skipped'
     }
 }
