@@ -1253,9 +1253,9 @@ function ConvertFrom-ReadRule {
         $base = ConvertTo-PosixPath -Path $WorkingDirectory
         $outside = $false
         if ($path.StartsWith('./')) { $path = $path.Substring(2) }
-        # A path with one part, or one folder part and a name (secrets/**, config/keys.json), matches at any depth; a
-        # path that starts with a glob (**/.env) already does.
-        $path = if ($path.TrimEnd('/') -match '\A[^/*?\[]+(?:/[^/]+)?\z') { "/**/$path" } else { "/$path" }
+        # A path with one part (*.pem), or one folder part and a name (secrets/**, config/keys.json), matches at any
+        # depth; a path that starts with a ** part (**/.env) already does.
+        $path = if ($path.TrimEnd('/') -match '\A(?!\*\*(?:/|\z))[^/]+(?:/[^/]+)?\z') { "/**/$path" } else { "/$path" }
     }
     $regex = [Text.StringBuilder]::new('\A' + [regex]::Escape($base))
     for ($i = 0; $i -lt $path.Length; $i++) {
@@ -1301,9 +1301,12 @@ function Get-NonFileOperand {
     param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
 
     $skip = [Collections.Generic.HashSet[int]]::new()
+    # Files joined to their option (grep -f.env, findstr /g:.env), which no word spells alone.
+    $files = [Collections.Generic.List[string]]::new()
+    $result = [pscustomobject]@{ Skip = $skip; Files = $files }
     $start = Get-InnerStart -Words $Words -Tool $Tool
     for ($i = 0; $i -lt $start -and $i -lt $Words.Count; $i++) { [void] $skip.Add($i) }
-    if ($start -ge $Words.Count) { return , $skip }
+    if ($start -ge $Words.Count) { return $result }
     if ($Words[$start] -notmatch '[\\/]') { [void] $skip.Add($start) }
     $leaf = $Words[$start].Replace('\', '/')
     $program = [regex]::Replace($leaf.Substring($leaf.LastIndexOf('/') + 1), '(?i)\.exe\z', '').ToLowerInvariant()
@@ -1313,12 +1316,15 @@ function Get-NonFileOperand {
         $sub = @(Get-SubcommandPlace -Words $Words -Start ($start + 1) | ForEach-Object { $Words[$_] })
         $lists = [bool] @($sub | Where-Object { $_ -cin 'ls-files', 'status' }).Count
     }
-    if ($lists) { foreach ($k in $rest) { [void] $skip.Add($k) }; return , $skip }
+    if ($lists) { foreach ($k in $rest) { [void] $skip.Add($k) }; return $result }
     if ($program -eq 'find') {
         # Windows' find.exe is a text search, whose operands are files, so only these tests' values are skipped.
         $tests = '-name', '-iname', '-path', '-ipath', '-wholename', '-iwholename', '-regex', '-iregex', '-lname', '-ilname',
         '-type', '-xtype', '-maxdepth', '-mindepth', '-printf', '-size', '-perm', '-user', '-group', '-mtime', '-mmin',
         '-atime', '-amin', '-ctime', '-cmin', '-regextype'
+        # With an action that reads what the tests match (-exec cat {} \;), a name or path test may name the file.
+        $names = '-name', '-iname', '-path', '-ipath', '-wholename', '-iwholename', '-regex', '-iregex', '-lname', '-ilname'
+        if (@($rest | Where-Object { $Words[$_] -cin '-exec', '-execdir', '-ok', '-okdir' }).Count) { $tests = @($tests | Where-Object { $_ -cnotin $names }) }
         for ($k = $start + 1; $k -lt $Words.Count - 1; $k++) { if ($Words[$k] -cin $tests) { [void] $skip.Add($k + 1); $k++ } }
     }
     elseif ($program -in 'grep', 'egrep', 'fgrep', 'rg') {
@@ -1332,7 +1338,7 @@ function Get-NonFileOperand {
             'field-context-separator', 'path-separator', 'max-filesize', 'dfa-size-limit', 'regex-size-limit', 'engine'
         }
         else { 'regexp', 'file', 'max-count', 'after-context', 'before-context', 'context', 'directories', 'devices', 'label', 'include', 'exclude', 'exclude-dir', 'exclude-from', 'binary-files' }
-        $files = 'file', 'ignore-file', 'exclude-from', 'pre'
+        $fileOptions = 'file', 'ignore-file', 'exclude-from', 'pre'
         $explicit = $false
         $positional = $null
         $operands = $false
@@ -1341,12 +1347,16 @@ function Get-NonFileOperand {
             if ($operands -or -not $word.StartsWith('-') -or $word -eq '-') { if ($null -eq $positional) { $positional = $k }; continue }
             if ($word -ceq '--') { $operands = $true; continue }
             if ($word.StartsWith('--')) {
-                $name = $word.Substring(2).Split('=')[0]
+                # A long option by its name or, as GNU's getopt takes it, any prefix of one: a file option wins.
+                $typed = $word.Substring(2).Split('=')[0]
                 $valued = $word.Contains('=')
+                $name = @(@($fileOptions) + @($long) | Where-Object { $_ -ceq $typed -or ($typed.Length -ge 2 -and $_.StartsWith($typed, [StringComparison]::Ordinal)) } | Select-Object -First 1)
+                if (-not $name.Count) { continue }
+                $name = $name[0]
                 if ($name -cin 'regexp', 'file') { $explicit = $true }
-                if ($name -cin $files) { if (-not $valued) { $k++ } }
-                elseif ($name -cin $long -and -not $valued) { [void] $skip.Add($k + 1); $k++ }
-                elseif ($name -ceq 'regexp') { [void] $skip.Add($k) }
+                if ($name -cin $fileOptions) { if (-not $valued) { $k++ } }
+                elseif ($valued) { [void] $skip.Add($k) }
+                else { [void] $skip.Add($k + 1); $k++ }
                 continue
             }
             # A cluster of short options (-rn, -ie KEY, -A3): the first that takes a value takes the rest of the word,
@@ -1355,7 +1365,7 @@ function Get-NonFileOperand {
                 $letter = $word[$c]
                 if (-not $short.Contains($letter)) { continue }
                 $attached = $c + 1 -lt $word.Length
-                if ($letter -ceq 'f') { $explicit = $true; if (-not $attached) { $k++ } }
+                if ($letter -ceq 'f') { $explicit = $true; if ($attached) { $files.Add($word.Substring($c + 1)) } else { $k++ } }
                 else {
                     if ($letter -ceq 'e') { $explicit = $true }
                     if ($attached) { if ($letter -ceq 'e') { [void] $skip.Add($k) } } else { [void] $skip.Add($k + 1); $k++ }
@@ -1366,7 +1376,9 @@ function Get-NonFileOperand {
         if (-not $explicit -and $null -ne $positional) { [void] $skip.Add($positional) }
     }
     elseif ($program -eq 'findstr') {
-        # findstr's strings come first unless /c: or /g: gives them; its options start with "/".
+        # findstr's strings come first unless /c: or /g: gives them; its options start with "/", and /g: and /f: name a
+        # file of strings or of files.
+        foreach ($k in $rest) { if ($Words[$k] -match '\A/(?i:g|f):(?<file>.+)\z') { $files.Add($Matches['file']) } }
         $explicit = [bool] @($rest | Where-Object { $Words[$_] -match '\A/(?i:c|g):' }).Count
         $first = @($rest | Where-Object { -not $Words[$_].StartsWith('/') } | Select-Object -First 1)
         if (-not $explicit -and $first.Count) { [void] $skip.Add($first[0]) }
@@ -1392,7 +1404,7 @@ function Get-NonFileOperand {
             elseif ($Words[$k] -cmatch '\A(?:--grep=|-S.|-G.)') { [void] $skip.Add($k) }
         }
     }
-    , $skip
+    $result
 }
 
 # The paths a resolved command may hand a program to read, as it may spell them: each word and each of its plain and
@@ -1411,9 +1423,10 @@ function Get-ReadCandidate {
     $gh = $Resolved.Words.Count -and $Resolved.Words[0] -match '(?:\A|[\\/])(?i:gh)(?:\.exe)?\z'
     $forms = @(Get-CommandWordForm -Resolved $Resolved -Tool $Tool -WorkingDirectory $WorkingDirectory)
     $words = foreach ($form in $forms) {
-        $notFile = Get-NonFileOperand -Words $form -Tool $Tool
+        $operands = Get-NonFileOperand -Words $form -Tool $Tool
+        $operands.Files
         for ($i = 0; $i -lt $form.Count; $i++) {
-            if ($notFile.Contains($i)) { continue }
+            if ($operands.Skip.Contains($i)) { continue }
             if ($i -gt 0 -and ($form[$i - 1] -cmatch $message -or ($gh -and $form[$i - 1] -cin '-t', '-b'))) { continue }
             if ($form[$i] -match "`n" -or $form[$i] -cmatch '\A--?(?:message|title|body|notes|subject)[=:]') { continue }
             # A glob names the files it matches, which its expanded form (Get-CommandWordForm) holds; as written it's a
