@@ -36,6 +36,11 @@ function Get-TestMatrixProblem {
         })
     $names = @($projects | ForEach-Object Name)
     foreach ($project in $projects | Where-Object { -not (Test-TestSideProject -Name $_.Name) }) {
+        # A listed project that isn't there is a broken solution, which breaks no rule and always fails.
+        if (-not (Test-Path -LiteralPath $project.FullPath -PathType Leaf)) {
+            New-Problem -File $Solution -Rule '' -Message "$($project.Path) is in the solution but isn't there; fix the solution file."
+            continue
+        }
         $unit = "$($project.Name).Tests"
         if ($project.Name -like '*.Domain' -and $unit -notin $names) {
             New-Problem -File $project.FullPath -Message "$($project.Name) has no unit test project: add $unit (TST-003)."
@@ -52,12 +57,17 @@ function Invoke-TestMatrixCheck {
     # GitHub reads an annotation's file relative to the repo root, where CI runs the check.
     $here = (Get-Location).ProviderPath
     $counted = @($problems | Where-Object {
+            if (-not $_.Rule) { Write-Host $_.Message -ForegroundColor Red; return $true }
             $file = [IO.Path]::GetRelativePath($here, $_.File).Replace('\', '/')
             Write-RuleFinding -Id $_.Rule -Message $_.Message -Path $RuleStatusPath -File $file
         }).Count
 
     if ($counted) {
-        Write-Host "`n$counted test matrix problem(s) in $Solution. Add the test projects each part needs (TST-003)." -ForegroundColor Red
+        # A missing project is a broken solution, summed up apart, so the summary blames TST-003 only for its own.
+        $broken = @($problems | Where-Object { -not $_.Rule }).Count
+        $missing = $counted - $broken
+        if ($broken) { Write-Host "`n$broken project(s) the solution lists aren't there, in $Solution; fix the solution file." -ForegroundColor Red }
+        if ($missing) { Write-Host "`n$missing test matrix problem(s) in $Solution. Add the test projects each part needs (TST-003)." -ForegroundColor Red }
         return 1
     }
     if ($problems) {
