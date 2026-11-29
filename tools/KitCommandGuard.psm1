@@ -1342,8 +1342,8 @@ function Get-NonFileOperand {
         }
         else { 'regexp', 'file', 'max-count', 'after-context', 'before-context', 'context', 'directories', 'devices', 'label', 'include', 'exclude', 'exclude-dir', 'exclude-from', 'binary-files' }
         # The long options whose value names files the program reads: a file of patterns or of names, a preprocessor,
-        # or the files a search includes (--include, rg's --glob).
-        $fileOptions = 'file', 'ignore-file', 'exclude-from', 'pre', 'include', 'glob', 'iglob'
+        # or the files a search includes (grep's --include, rg's --glob): each program's own.
+        $fileOptions = if ($rg) { 'file', 'ignore-file', 'pre', 'glob', 'iglob' } else { 'file', 'exclude-from', 'include' }
         # GNU grep's long options that take no value, so an exact one wins over a longer one it begins (--binary isn't
         # --binary-files), as getopt_long reads them.
         $booleans = if ($rg) { @() } else {
