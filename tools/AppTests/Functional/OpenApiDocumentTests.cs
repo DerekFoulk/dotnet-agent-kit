@@ -34,6 +34,7 @@ public sealed partial class OpenApiDocumentTests
 
     [Theory]
     [EachHost]
+    // No Rule trait, as for TokenTests: the owner ruled that SEC-008's and SEC-017's shared checks keep failing.
     public async Task TheDocumentSaysEveryProtectedOperationNeedsABearerTokenAndMayAnswer401Or403(string host)
     {
         HostUnderTest described = AppHost.Named(host);

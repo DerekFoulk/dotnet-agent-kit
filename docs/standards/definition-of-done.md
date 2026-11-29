@@ -2,11 +2,13 @@
 topic: definition-of-done
 rules:
   - id: DOD-001
-    statement: "Work is done when it builds with zero warnings, every test passes, every CI gate passes, and docs and ADRs are updated in the same PR."
+    statement: "Work is done when it builds with zero warnings, every test passes, every CI gate passes, and docs and ADRs are updated in the same PR; a should rule's finding, which CI shows as a warning, is fixed or labelled where it lives as a reasoned exception (CRF-001) before then, and a failed test of a should rule, which has no such label, is fixed, never skipped to hide it (ADR-0090 decision 13)."
     why: "A shared, checkable meaning of done stops premature done reports."
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-01", "owner, 2026-11-09"]
     enforcement:
       - kind: gate
@@ -23,6 +25,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-01"]
     enforcement:
       - kind: advisory
@@ -36,6 +40,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["ADR-0010", "owner, 2026-11-09", "owner, 2026-11-14", "ADR-0067", "owner, 2026-11-28", "ADR-0100"]
     enforcement:
       - kind: advisory
@@ -49,6 +55,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-01", "owner, 2026-11-09"]
     enforcement:
       - kind: advisory
@@ -62,6 +70,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-03", "ADR-0028", "owner, 2026-11-07", "ADR-0035"]
     enforcement:
       - kind: gate
@@ -81,6 +91,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-01", "owner, 2026-11-07", "ADR-0035", "owner, 2026-11-09", "ADR-0041"]
     enforcement:
       - kind: advisory

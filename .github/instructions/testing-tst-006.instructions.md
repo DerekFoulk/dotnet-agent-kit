@@ -5,4 +5,4 @@ applyTo: 'tools/**'
 
 # Testing
 
-- TST-006: Every kit script and check has Pester tests, written first.
+- TST-006 (must for now, origin not yet traced): Every kit script and check has Pester tests, written first.

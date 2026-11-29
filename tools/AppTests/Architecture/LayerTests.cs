@@ -3,6 +3,9 @@ using System.Reflection;
 namespace Kit.AppTests.Architecture;
 
 /// <summary>Clean Architecture: each layer depends only inward, toward the domain (ARC-001, CRF-006).</summary>
+[Trait("Rule", "ARC-001")]
+[Trait("Rule", "CRF-006")]
+[Trait("Rule", "CRF-017")]
 public sealed class LayerTests
 {
     /// <summary>Gets each assembly with each assembly in a layer outside it, which it mustn't reference.</summary>

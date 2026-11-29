@@ -96,6 +96,8 @@ public sealed class HealthTests
     // A failing dependency takes the app out of rotation, but a liveness check that ran it would restart the app.
     [Theory]
     [EachHost]
+    [Trait("Rule", "OPS-002")]
+    [Trait("Rule", "OPS-010")]
     public async Task AliveStaysHealthyWhileAReadinessCheckFails(string host)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production, services => services.AddHealthChecks()

@@ -1,16 +1,16 @@
 namespace LockOnObject;
 
 // Microsoft's managed threading page: a dedicated System.Threading.Lock with the lock statement (IDE0330).
-internal sealed class Gate
+internal static class Gate
 {
-    private readonly object _gate = new();
-    private int _count;
+    private static readonly object s_gate = new();
+    private static int s_count;
 
-    internal int Add()
+    internal static int Add()
     {
-        lock (_gate)
+        lock (s_gate)
         {
-            return ++_count;
+            return ++s_count;
         }
     }
 }

@@ -207,44 +207,44 @@ Describe 'Test-TestMatrix.ps1' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
 
-            # ADR-0089: whether TST-003 is in force comes from a fixture, not the real rule's status.
-            function New-StatusFile([string] $Status) {
-                $path = Join-Path $TestDrive "rule-status-$(New-Guid).json"
-                Set-Content -LiteralPath $path -Value "{ ""TST-003"": ""$Status"" }"
+            # ADR-0089, ADR-0090: how TST-003's findings count comes from a fixture, not the real rule's strength.
+            function New-StrengthFile([string] $Strength) {
+                $path = Join-Path $TestDrive "rule-strength-$(New-Guid).json"
+                Set-Content -LiteralPath $path -Value "{ ""TST-003"": { ""strength"": ""$Strength"", ""scope"": [""core""], ""when"": [] } }"
                 $path
             }
 
-            function Invoke-Check([string] $Solution, [string] $Status) {
-                pwsh -NoProfile -File $script:check -Solution $Solution -RuleStatusPath (New-StatusFile $Status) 2>&1 | Out-String
+            function Invoke-Check([string] $Solution, [string] $Strength) {
+                pwsh -NoProfile -File $script:check -Solution $Solution -RuleStrengthPath (New-StrengthFile $Strength) -ProfilePath (Join-Path $TestDrive 'no-profile.md') 2>&1 | Out-String
             }
         }
 
-        It 'prints each problem and exits 1 while TST-003 is accepted' {
+        It 'prints each problem and exits 1 while TST-003 is a must' {
             $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' } } + $script:Architecture)
 
-            $output = Invoke-Check $solution 'accepted'
+            $output = Invoke-Check $solution 'must'
 
             $LASTEXITCODE | Should -Be 1 -Because $output
             $output | Should -Match 'App\.Domain has no unit test project'
             $output | Should -Not -Match '::warning'
         }
 
-        It 'prints each problem as a warning on the project''s file and exits 0 while TST-003 is proposed' {
+        It 'prints each problem as a warning on the project''s file and exits 0 while TST-003 is a should' {
             $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' } } + $script:Architecture)
 
-            $output = Invoke-Check $solution 'proposed'
+            $output = Invoke-Check $solution 'should'
 
             $LASTEXITCODE | Should -Be 0 -Because $output
             $output | Should -Match '(?m)^::warning file=[^:]*src/App\.Domain/App\.Domain\.csproj::TST-003: App\.Domain has no unit test project'
-            $output | Should -Match '1 test matrix problem.*warning.*TST-003 is proposed'
+            $output | Should -Match '1 test matrix problem.*warning.*TST-003 is a should'
         }
 
         # A project the solution lists but that isn't there is a broken solution, not TST-003's concern.
-        It 'fails on a project the solution lists but that isn''t there, while TST-003 is proposed' {
+        It 'fails on a project the solution lists but that isn''t there, while TST-003 is a should' {
             $solution = New-Solution (@{ 'App.Domain' = @{}; 'App.Domain.Tests' = @{} } + $script:Architecture)
             Remove-Item -LiteralPath (Join-Path (Split-Path $solution) 'src' 'App.Domain') -Recurse
 
-            $output = Invoke-Check $solution 'proposed'
+            $output = Invoke-Check $solution 'should'
 
             $LASTEXITCODE | Should -Be 1 -Because $output
             $output | Should -Match 'src/App\.Domain/App\.Domain\.csproj is in the solution but isn''t there'
@@ -252,10 +252,25 @@ Describe 'Test-TestMatrix.ps1' {
             $output | Should -Not -Match '::warning'
         }
 
+        # ADR-0090: a profile that rules TST-003 out (its scope doesn't name the app's types) sums the problems up as not
+        # judged, as Test-EmptyProjects does for ARC-009.
+        It 'sums up the problems as not judged, and exits 0, where the app profile rules TST-003 out' {
+            $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' } } + $script:Architecture)
+            $strengths = Join-Path $TestDrive "rule-strength-$(New-Guid).json"
+            Set-Content -LiteralPath $strengths -Value '{ "TST-003": { "strength": "must", "scope": ["web-api"], "when": [] } }'
+            $appProfile = Join-Path $TestDrive "app-profile-$(New-Guid).md"
+            Set-Content -LiteralPath $appProfile -Value "App types: maui`n"
+
+            $output = pwsh -NoProfile -File $script:check -Solution $solution -RuleStrengthPath $strengths -ProfilePath $appProfile 2>&1 | Out-String
+
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match '::notice::TST-003 skipped'
+            $output | Should -Match '1 test matrix problem\(s\) in .* not judged: TST-003 doesn''t apply to this app'
+        }
         It 'says so and exits 0 when every project has its test projects' {
             $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' }; 'App.Domain.Tests' = @{} } + $script:Architecture)
 
-            $output = Invoke-Check $solution 'accepted'
+            $output = Invoke-Check $solution 'must'
 
             $LASTEXITCODE | Should -Be 0 -Because $output
             $output | Should -Match 'Every production project in .* has the test projects TST-003 requires'

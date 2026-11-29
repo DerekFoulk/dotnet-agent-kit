@@ -7,6 +7,8 @@ rules:
     layer: floor
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["ADR-0024"]
     scope: core
     enforcement:
@@ -23,6 +25,8 @@ rules:
     layer: floor
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-01"]
     scope: core
     enforcement:
@@ -39,6 +43,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-01", "owner, 2026-11-07", "owner, 2026-11-09", "ADR-0032", "ADR-0035", "owner, 2026-11-28", "ADR-0100"]
     scope: core
     enforcement:
@@ -55,6 +61,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["ADR-0017"]
     scope: core
     enforcement:
@@ -71,6 +79,9 @@ rules:
     layer: floor
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
+    when: [is-commercial]
     sources: ["ADR-0004", "ADR-0079"]
     scope: core
     enforcement:
@@ -87,6 +98,9 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
+    when: [is-public-repo]
     sources: ["ADR-0036", "owner, 2026-11-09"]
     scope: core
     enforcement:
@@ -115,16 +129,18 @@ rules:
     why: "Password storage and token issuing are where home-made sign-in goes wrong; the kit settles on one provider type and one JWT bearer setup (ADR-0048), on top of what Microsoft and ASVS say about creating and validating tokens (SEC-018) (GAP-006)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
+    when: [has-sign-in]
     sources: ["ADR-0048"]
     scope: [web-api, blazor]
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests send no token, and an expired, wrong-issuer and wrong-audience one, which only its key can sign, to every bookmarks endpoint and expect a 401 Problem"
+        how: "ci: the sample's FunctionalTests send no token, and an expired, wrong-issuer and wrong-audience one, which only its key can sign, to every bookmarks endpoint and expect a 401 Problem; SEC-018, a must, hands its check of the sample's bearer handling to these tests, so they name it in their Rule traits and a failure still fails, and the no-token check names SEC-017 and API-002 too (ADR-0090 decision 13)"
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): for each host that serves an HTTP API and signs users in (AppHost's SignsUsersIn), TokenTests sends the host's route, which needs a signed-in user there, no token, an unsigned token, the signed-in client's token with a claim added and one signed with a new key, each made from that client's own token so none needs the app's key, and expects a 401 Problem naming the Bearer scheme, while the untouched token gets through, and skips, with a reason, for a host that signs nobody in, such as a public website or a public read-only API, where it fails if the host has an authentication scheme, if any endpoint requires authorization, or if the host says most endpoints require sign-in; OpenApiDocumentTests checks that every protected operation in the OpenAPI document requires the Bearer scheme and declares 401 and 403, and that the document declares the scheme: in a host whose endpoints mostly require sign-in (AppHost's MostEndpointsRequireSignIn) every operation not on an anonymous route is protected, and in a mostly public host the operations whose endpoints require authorization; an app whose API, application, contracts or service defaults project has no such project fails TST-003's test matrix check (tools/Test-TestMatrix.ps1, ADR-0099), while a web UI host doesn't need one yet (GAP-052)"
+        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): for each host that serves an HTTP API and signs users in (AppHost's SignsUsersIn), TokenTests sends the host's route, which needs a signed-in user there, no token, an unsigned token, the signed-in client's token with a claim added and one signed with a new key, each made from that client's own token so none needs the app's key, and expects a 401 Problem naming the Bearer scheme, while the untouched token gets through, and skips, with a reason, for a host that signs nobody in, such as a public website or a public read-only API, where it fails if the host has an authentication scheme, if any endpoint requires authorization, or if the host says most endpoints require sign-in; OpenApiDocumentTests checks that every protected operation in the OpenAPI document requires the Bearer scheme and declares 401 and 403, and that the document declares the scheme: in a host whose endpoints mostly require sign-in (AppHost's MostEndpointsRequireSignIn) every operation not on an anonymous route is protected, and in a mostly public host the operations whose endpoints require authorization; an app whose API, application, contracts or service defaults project has no such project fails TST-003's test matrix check (tools/Test-TestMatrix.ps1, ADR-0099), while a web UI host doesn't need one yet (GAP-052); these checks name no rule in a Rule trait, so they fail in every app, whatever its profile and SEC-008's strength, as the owner ruled on 2026-11-27 ('Fix gap, keep failing'; ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "an expired, wrong-issuer or wrong-audience token, which need the app's key to sign, until the app's own FunctionalTests send them, as the sample's do; the OpenID Connect provider, AddJwtBearer's settings under Authentication:Schemes:Bearer and dotnet user-jwts, which code review checks"
@@ -134,13 +150,15 @@ rules:
     why: "An id in a URL is easy to change, and a filter in the query is a check no endpoint can skip; a 404 doesn't even confirm that someone else's id exists; the kit's design on top of what OWASP, ASVS and Microsoft say (SEC-019) (GAP-006)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
+    when: [has-sign-in]
     sources: ["ADR-0048"]
     scope: [web-api, blazor]
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's tests check that a bookmark keeps its owner (Domain.Tests), that the repository finds and lists only the owner's rows (IntegrationTests), and that another user's bookmark is a 404, missing from the list and no conflict for the same URL, while a token whose sub is missing, blank or past 255 characters is a 403 (FunctionalTests)"
+        how: "ci: the sample's tests check that a bookmark keeps its owner (Domain.Tests), that the repository finds and lists only the owner's rows (IntegrationTests), and that another user's bookmark is a 404, missing from the list and no conflict for the same URL, while a token whose sub is missing, blank or past 255 characters is a 403 (FunctionalTests); SEC-019, a must, hands its check of the sample to these tests, so they name it in their Rule traits and a failure still fails, and the 403 Problem check names API-002 too (ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "until the app follows the sample"
@@ -150,13 +168,14 @@ rules:
     why: "Unbounded input fills the database and memory, an easy denial of service, and an error that repeats input invites reflected injection; the kit's exact bounds and error shape on top of what OWASP says (SEC-020) (GAP-006)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["ADR-0048"]
     scope: [web-api, blazor]
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests check that a missing, blank or too-long title and a missing or too-long URL are validation problems that name the field without the value, and that a title and URL at their limits are saved; Domain.Tests check the domain's limits"
+        how: "ci: the sample's FunctionalTests check that a missing, blank or too-long title and a missing or too-long URL are validation problems that name the field without the value, and that a title and URL at their limits are saved; Domain.Tests check the domain's limits; SEC-020 and CRF-006, musts, hand their checks of the sample to these tests, so they name both in their Rule traits and a failure still fails, and the body validation check names API-002 too (ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "until the app follows the sample"
@@ -167,6 +186,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-12"]
     scope: [web-api, blazor]
     enforcement:
@@ -189,6 +210,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-12"]
     scope: core
     enforcement:
@@ -202,6 +225,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-12"]
     scope: [web-api]
     enforcement:
@@ -221,6 +246,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-12"]
     scope: core
     enforcement:
@@ -237,6 +264,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-12"]
     scope: core
     enforcement:
@@ -250,6 +279,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "ADR-0024"
     sources: ["https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html, retrieved 2026-11-17", "https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning, retrieved 2026-11-17"]
     quotes:
@@ -276,7 +306,9 @@ rules:
     why: "The fallback policy applies to endpoints that carry no authorization metadata, so a new endpoint that forgets it isn't public by accident (GAP-006)."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
+    when: [has-sign-in]
     sources: ["https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/security/authorization/secure-data?view=aspnetcore-10.0, retrieved 2026-11-17", "https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/security/authorization/policies?view=aspnetcore-10.0"
@@ -295,7 +327,7 @@ rules:
         how: "ci: the sample's FunctionalTests check that every bookmarks endpoint answers 401 without a valid token"
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): AuthorizationTests checks that the fallback policy requires a signed-in user, and that only the routes the app lists in AppHost allow anonymous callers; both skip, with a reason, for a host whose AppHost part says most of its endpoints are public (MostEndpointsRequireSignIn is false); an app whose API, application, contracts or service defaults project has no such project fails TST-003's test matrix check (tools/Test-TestMatrix.ps1, ADR-0099), while a web UI host doesn't need one yet (GAP-052)"
+        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): AuthorizationTests checks that the fallback policy requires a signed-in user, and that only the routes the app lists in AppHost allow anonymous callers; both skip, with a reason, for a host whose AppHost part says most of its endpoints are public (MostEndpointsRequireSignIn is false); an app whose API, application, contracts or service defaults project has no such project fails TST-003's test matrix check (tools/Test-TestMatrix.ps1, ADR-0099), while a web UI host doesn't need one yet (GAP-052); OpenApiDocumentTests' check that every protected operation needs the Bearer scheme names no rule in a Rule trait, so it fails in every app, as the owner ruled on 2026-11-27 for SEC-008's and SEC-017's shared checks (ADR-0090 decision 13)"
       - kind: advisory
         in: [kit, app]
         how: "code review checks that an app's MostEndpointsRequireSignIn answer matches its endpoints, and that each AllowAnonymous endpoint is intentionally public"
@@ -305,7 +337,9 @@ rules:
     why: "Self-made tokens that don't follow established standards can lead to security vulnerabilities; the API is where a token's signature, issuer, audience and lifetime are checked (GAP-006)."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
+    when: [has-sign-in]
     sources: ["https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0, retrieved 2026-11-17", "https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x18-V9-Self-contained-Tokens.md, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0"
@@ -348,14 +382,16 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks token creation and validation against this rule; SEC-008's gate covers the sample's bearer handling"
+        how: "code review checks token creation and validation against this rule; SEC-008's gate covers the sample's bearer handling; those tests name SEC-018 in their Rule traits, so a failure fails though SEC-008 is a should (ADR-0090 decision 13)"
     paths: ["**/Program.cs", "**/appsettings*.json", "**/*.csproj", "**/*Security*.cs"]
   - id: SEC-019
     statement: "Every API endpoint that receives an ID of an object and performs any action on the object should implement object-level authorization checks. Use the authorization mechanism to check that the logged-in user has access to perform the requested action on the record in every function that uses an input from the client to access a record in the database. ASVS 8.2.2 and 8.3.1: data-specific access is restricted to consumers with explicit permissions to specific data items, and authorization rules are enforced at a trusted service layer. To store information per user, use the sub or oid claim alone (with tid for routing or sharding if needed), and don't identify a user by human-readable data."
     why: "Broken object-level authorization is OWASP's top API risk, and an id in a URL is easy to change (GAP-006)."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
+    when: [has-sign-in]
     sources: ["https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization, retrieved 2026-11-17", "https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x17-V8-Authorization.md, retrieved 2026-11-17", "https://learn.microsoft.com/entra/identity-platform/id-token-claims-reference, retrieved 2026-11-17"]
     quotes:
       - source: "https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization"
@@ -380,14 +416,15 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that each endpoint taking an object id checks the caller's access to it; SEC-009's gates check the sample"
+        how: "code review checks that each endpoint taking an object id checks the caller's access to it; SEC-009's gates check the sample; those tests name SEC-019 in their Rule traits, so a failure fails though SEC-009 is a should (ADR-0090 decision 13)"
     paths: ["**/*Endpoints*.cs", "**/*Repository*.cs", "**/Features/**", "**/*Domain*/**"]
   - id: SEC-020
     statement: "Define and enforce a maximum size of data on all incoming parameters and payloads, such as maximum length for strings, maximum number of elements in arrays and maximum upload file size. Add server-side validation for query string and request body parameters, especially the one that controls the number of records returned. ASVS 2.2.1 and 2.2.2: input is validated to enforce business or functional expectations for that input, which should either use positive validation against an allow list of values, patterns and ranges or compare the input to an expected structure and logical limits, and input validation is enforced at a trusted service layer."
     why: "Unbounded input is an easy denial of service (OWASP API4), and a check that only runs in the client isn't one (GAP-006)."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption, retrieved 2026-11-17", "https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x11-V2-Validation-and-Business-Logic.md, retrieved 2026-11-17"]
     quotes:
       - source: "https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption"
@@ -406,7 +443,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that each request type bounds every string, collection and number; SEC-010's gates check the sample"
+        how: "code review checks that each request type bounds every string, collection and number; SEC-010's gates check the sample; those tests name SEC-020 in their Rule traits, so a failure fails though SEC-010 is a should (ADR-0090 decision 13)"
     paths: ["**/*Contracts*/**", "**/*Endpoints*.cs", "**/*Domain*/**"]
   - id: SEC-021
     statement: "Where Kestrel is an edge server, with no reverse proxy: use host-filtering middleware, enable HTTPS redirection, rate limiting must be handled by the application, don't enable the Forwarded Headers middleware, and verify ASPNETCORE_FORWARDEDHEADERS_ENABLED isn't set in edge deployments. Behind a reverse proxy, the Forwarded Headers middleware is required; configure KnownProxies or KnownIPNetworks explicitly. For an API that doesn't accept large uploads, consider lowering the request body limit significantly. Disable Kestrel's Server header (AddServerHeader) to prevent server identification. OWASP API4: limit how often a client can interact with the API within a defined timeframe (rate limiting)."
@@ -414,6 +451,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel/security-considerations?view=aspnetcore-10.0, retrieved 2026-11-17", "https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption, retrieved 2026-11-17"]
     quotes:
@@ -462,6 +500,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "owner, 2026-11-12"
     sources: ["https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x03-What-is-the-ASVS.md, retrieved 2026-11-17"]
     quotes:
@@ -483,6 +522,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "owner, 2026-11-12"
     sources: ["https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization, retrieved 2026-11-17"]
     quotes:
@@ -513,6 +553,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/dotnet/standard/security/secure-coding-guidelines, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/security-warnings, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/serialization/binaryformatter-security-guide, retrieved 2026-11-17"]
     quotes:
@@ -537,6 +578,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/dotnet/standard/security/vulnerabilities-cbc-mode, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/security/security-and-user-input, retrieved 2026-11-17"]
     quotes:
@@ -582,4 +624,4 @@ The sample applies Microsoft's [Kestrel production security checklist](https://l
 
 ## Pending ratification
 
-SEC-007 to SEC-010 were added in auto mode (ADR-0035), and so were SEC-017 to SEC-020, the parts of them that Microsoft, OWASP and ASVS pages state; all stay `proposed` until you accept them, except SEC-007, which the owner retired on 2026-11-18: it asked for a fallback policy in every ASP.NET Core app, where Microsoft asks for one only where most or all endpoints require authentication (SEC-017). Each of SEC-001 and SEC-007 to SEC-015 is the kit's own wording (a preference), and the new rule beside it says only what the cited pages say, with the quotes.
+SEC-007 to SEC-010 were added in auto mode (ADR-0035), and so were SEC-017 to SEC-020, the parts of them that Microsoft, OWASP and ASVS pages state; the kit's are `should` until you make one a `must`, and the pages' have their strength (ADR-0090), except SEC-007, which the owner retired on 2026-11-18: it asked for a fallback policy in every ASP.NET Core app, where Microsoft asks for one only where most or all endpoints require authentication (SEC-017). Each of SEC-001 and SEC-007 to SEC-015 is the kit's own wording (a preference), and the new rule beside it says only what the cited pages say, with the quotes.

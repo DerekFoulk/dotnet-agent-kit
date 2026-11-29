@@ -1,8 +1,8 @@
 namespace NullableViolation;
 
-public static class Lookup
+internal static class Lookup
 {
-    public static int Length()
+    internal static int Length()
     {
         string name = null;
         return name.Length;

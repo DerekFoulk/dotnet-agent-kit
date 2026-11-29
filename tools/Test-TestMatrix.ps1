@@ -2,7 +2,10 @@
 <#
 .SYNOPSIS
     Reports a production project in the solution that lacks the test projects TST-003's test matrix requires
-    (GAP-027, ADR-0099).
+    (GAP-027, ADR-0099). TST-003's strength decides how a problem counts: at must, as it is now, it fails the check; at
+    should it's a warning on the project's file and the check passes; and where the app's profile rules TST-003 out, the
+    problems are summed up as not judged (ADR-0089, ADR-0090). -RuleStrengthPath names another rule-strength.json and
+    -ProfilePath another app profile, for tests.
 
 .EXAMPLE
     ./tools/Test-TestMatrix.ps1 -Solution dotnet-agent-kit.slnx
@@ -10,15 +13,16 @@
 [CmdletBinding()]
 param(
     [string] $Solution,
-    [string] $RuleStatusPath
+    [string] $RuleStrengthPath,
+    [string] $ProfilePath
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module -Name (Join-Path $PSScriptRoot 'KitSolution.psm1') -Force
-Import-Module -Name (Join-Path $PSScriptRoot 'KitRuleStatus.psm1') -Force
+Import-Module -Name (Join-Path $PSScriptRoot 'KitRuleStrength.psm1') -Force
 
-# Rule is the rule a problem breaks, whose status decides whether it fails the check (ADR-0089).
+# Rule is the rule a problem breaks, whose strength decides whether it fails the check (ADR-0089, ADR-0090).
 function New-Problem {
     param([string] $Message, [string] $File, [string] $Rule = 'TST-003')
     [pscustomobject]@{ Message = $Message; File = $File; Rule = $Rule }
@@ -127,9 +131,9 @@ function Get-TestMatrixProblem {
 }
 
 # Prints every problem and returns 0 when every production project has its test projects, otherwise 1. While TST-003
-# is proposed, each of its problems is a warning, on the project's file, and doesn't fail the check (ADR-0089).
+# is a should, each of its problems is a warning, on the project's file, and doesn't fail the check (ADR-0089, ADR-0090).
 function Invoke-TestMatrixCheck {
-    param([Parameter(Mandatory)] [string] $Solution, [string] $RuleStatusPath)
+    param([Parameter(Mandatory)] [string] $Solution, [string] $RuleStrengthPath, [string] $ProfilePath)
 
     $problems = @(Get-TestMatrixProblem -Solution $Solution)
     # GitHub reads an annotation's file relative to the repo root, where CI runs the check.
@@ -137,7 +141,7 @@ function Invoke-TestMatrixCheck {
     $counted = @($problems | Where-Object {
             if (-not $_.Rule) { Write-Host $_.Message -ForegroundColor Red; return $true }
             $file = [IO.Path]::GetRelativePath($here, $_.File).Replace('\', '/')
-            Write-RuleFinding -Id $_.Rule -Message $_.Message -Path $RuleStatusPath -File $file
+            Write-RuleFinding -Id $_.Rule -Message $_.Message -Path $RuleStrengthPath -ProfilePath $ProfilePath -File $file
         }).Count
 
     if ($counted) {
@@ -148,8 +152,13 @@ function Invoke-TestMatrixCheck {
         if ($missing) { Write-Host "`n$missing test matrix problem(s) in $Solution. Add the test projects each part needs (TST-003)." -ForegroundColor Red }
         return 1
     }
+    $skip = if ($problems) { Get-RuleSkip -Id 'TST-003' -Path $RuleStrengthPath -ProfilePath $ProfilePath }
+    if ($skip) {
+        Write-Host "`n$($problems.Count) test matrix problem(s) in $Solution not judged: TST-003 doesn't apply to this app ($skip)." -ForegroundColor Yellow
+        return 0
+    }
     if ($problems) {
-        Write-Host "`n$($problems.Count) test matrix problem(s) in $Solution, shown as warnings because TST-003 is proposed; they'll fail the check once it's accepted." -ForegroundColor Yellow
+        Write-Host "`n$($problems.Count) test matrix problem(s) in $Solution, shown as warnings because TST-003 is a should; they'd fail the check at must." -ForegroundColor Yellow
         return 0
     }
 
@@ -160,5 +169,5 @@ function Invoke-TestMatrixCheck {
 # Run when invoked as a script; stay quiet when dot-sourced (the tests do that).
 if ($MyInvocation.InvocationName -ne '.') {
     if (-not $Solution) { throw 'Give the solution file to read, with -Solution.' }
-    exit (Invoke-TestMatrixCheck -Solution $Solution -RuleStatusPath $RuleStatusPath)
+    exit (Invoke-TestMatrixCheck -Solution $Solution -RuleStrengthPath $RuleStrengthPath -ProfilePath $ProfilePath)
 }

@@ -14,6 +14,8 @@ public sealed class InfrastructureRegistrationTests
     private const string UnusedConnectionString = "Server=localhost;Database=Bookmarks";
 
     [Fact]
+    [Trait("Rule", "DAT-007")]
+    [Trait("Rule", "DAT-015")]
     public void TheDatabaseIsSqlServerAndRetriesTransientFailures()
     {
         // DAT-007: a connection to a server database retries transient failures with its provider's execution strategy.
@@ -26,6 +28,8 @@ public sealed class InfrastructureRegistrationTests
     }
 
     [Fact]
+    [Trait("Rule", "DAT-002")]
+    [Trait("Rule", "DAT-017")]
     public void TheModelHasNoChangeThatNoMigrationCovers()
     {
         // DAT-002, DAT-017: a change to the model without its migration fails here, long before a deployment would

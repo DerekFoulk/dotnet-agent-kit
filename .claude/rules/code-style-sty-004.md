@@ -6,4 +6,4 @@ paths:
 
 # Code style
 
-- STY-004: Zero warnings: warnings are errors in every build.
+- STY-004 (must for now, origin not yet traced): Zero warnings: warnings are errors in every build, except the diagnostics only should rules list, which stay warnings so CI shows them without failing (ADR-0090 decision 13); before a pull request is done each one is fixed or labelled where it lives (DOD-001).

@@ -7,6 +7,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-10-27", "ADR-0009", "https://github.com/dotnet/runtime/blob/860eddba936f4a7e8a04cb12ee3bc54385216cab/.editorconfig, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -20,6 +22,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-10-27", "owner, 2026-11-12", "ADR-0009", "https://github.com/dotnet/runtime/blob/860eddba936f4a7e8a04cb12ee3bc54385216cab/.editorconfig, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -33,6 +37,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["ADR-0009", "ADR-0043", "ADR-0049", "owner, 2026-11-16", "https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props#analysislevel, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-regex, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/native-interop/best-practices, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -41,16 +47,18 @@ rules:
     scope: core
     paths: ["**/*.cs", "Directory.Build.props", ".globalconfig"]
   - id: STY-004
-    statement: "Zero warnings: warnings are errors in every build."
+    statement: "Zero warnings: warnings are errors in every build, except the diagnostics only should rules list, which stay warnings so CI shows them without failing (ADR-0090 decision 13); before a pull request is done each one is fixed or labelled where it lives (DOD-001)."
     why: "A warning nobody must fix becomes noise that hides the next real one."
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["ADR-0009", "owner, 2026-11-09"]
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: TreatWarningsAsErrors (compiler and NuGet warnings) and MSBuildTreatWarningsAsErrors (MSBuild task warnings); tools/tests/BuildConfig.Tests.ps1"
+        how: "build: TreatWarningsAsErrors (compiler and NuGet warnings) and MSBuildTreatWarningsAsErrors (MSBuild task warnings), less the generated block in Directory.Build.props that keeps should rules' diagnostics warnings (WarningsNotAsErrors and MSBuildWarningsNotAsErrors, which CI's -warnaserror keeps too); tools/tests/BuildConfig.Tests.ps1"
     scope: core
     paths: ["Directory.Build.props"]
   - id: STY-005
@@ -59,6 +67,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-10-27", "owner, 2026-11-09", "owner, 2026-11-16"]
     enforcement:
       - kind: gate
@@ -75,6 +85,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["ADR-0009"]
     enforcement:
       - kind: advisory
@@ -88,6 +100,8 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
+    diagnostics: [IDE1006, IDE0063, IDE0300, IDE0301, IDE0302, IDE0303, IDE0304, IDE0305, IDE0090, IDE0047, IDE0048, IDE0330]
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/identifier-names, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/task-based-asynchronous-pattern-tap, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/threading/managed-threading-best-practices, retrieved 2026-11-17"]
     quotes:
@@ -187,7 +201,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: .editorconfig's naming rules with IDE1006 at warning (the build reports a naming rule only at IDE1006's own severity), and IDE0063, IDE0300 to IDE0305, IDE0090, IDE0047, IDE0048 and IDE0330 at warning; tools/tests/BuildConfig.Tests.ps1 has a failing fixture for each"
+        how: "build: .editorconfig's naming rules with IDE1006 at warning (the build reports a naming rule only at IDE1006's own severity), and IDE0063, IDE0300 to IDE0305, IDE0090, IDE0047, IDE0048 and IDE0330 at warning; tools/tests/BuildConfig.Tests.ps1 has a failing fixture for each; while this rule is a should, the diagnostics it lists that no must rule lists stay warnings, in the build and in CI (the generated block in Directory.Build.props, ADR-0090 decision 13), and IDE1006, which STY-014 lists too, stays an error"
       - kind: advisory
         in: [kit, app]
         how: "the recommendations no analyzer checks, checked by code review: an Async suffix on a method that returns an awaitable, async or not, except where a framework or the pages say otherwise (STY-014 lists the kit's exceptions); meaningful names, abbreviations only where widely known and accepted and single letters only for simple loop counters, no double underscore, int over unsigned types, string interpolation and StringBuilder in loops, raw string literals, required properties, Func and Action over custom delegates, && and || over & and |, lambdas for event handlers, static members through their declaring type, the LINQ guidance, one statement and one declaration per line, a blank line between members, and comments on their own line, starting with a capital letter and ending with a period"
@@ -199,6 +213,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-12", "ADR-0069"]
     enforcement:
       - kind: gate
@@ -212,6 +228,9 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    diagnostics: [CA1051, CA1002, CA2227, CA1711, CA2225, CA1815, CA1819, IDE0250]
+    ratified: ADR-0090
     sources: ["owner, 2026-11-13", "ADR-0070", "owner, 2026-11-16", "https://learn.microsoft.com/dotnet/standard/design-guidelines/, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/code-quality-rule-options#api_surface, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/collections/thread-safe/, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -228,6 +247,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "owner, 2026-11-13"
     sources: ["https://learn.microsoft.com/dotnet/standard/design-guidelines/, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/design-guidelines/exception-throwing, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/design-guidelines/exceptions-and-performance, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/design-guidelines/guidelines-for-collections, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/design-guidelines/parameter-design, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/design-guidelines/general-naming-conventions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/design-guidelines/property, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/design-guidelines/event, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/design-guidelines/operator-overloads, retrieved 2026-11-17"]
     quotes:
@@ -276,6 +296,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-16", "ADR-0076"]
     enforcement:
       - kind: gate
@@ -295,6 +317,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-16", "owner, 2026-11-12", "https://learn.microsoft.com/dotnet/standard/exceptions/best-practices-for-exceptions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-strings, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-display-data, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-regex, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/core/extensions/best-practices-for-developing-world-ready-apps, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/threading/managed-threading-best-practices, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/task-based-asynchronous-pattern-tap, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/garbage-collection/implementing-dispose, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/garbage-collection/implementing-disposeasync, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/memory-and-spans/memory-t-usage-guidelines, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/datetime/choosing-between-datetime, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/core/extensions/options, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/exceptions/creating-and-throwing-exceptions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/programming-guide/statements-expressions-operators/how-to-define-value-equality-for-a-type, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/types/records, retrieved 2026-11-17"]
     enforcement:
       - kind: advisory
@@ -308,6 +332,11 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
+    # The nullable warnings Microsoft Learn's 'Nullable reference type warnings' page lists, by code, since MSBuild's
+    # MSBuildWarningsNotAsErrors doesn't read the compiler's nullable group (ADR-0090 decision 13):
+    # https://learn.microsoft.com/dotnet/csharp/language-reference/compiler-messages/nullable-warnings retrieved 2026-11-28
+    diagnostics: [CS8597, CS8598, CS8600, CS8601, CS8602, CS8603, CS8604, CS8605, CS8607, CS8608, CS8609, CS8610, CS8611, CS8612, CS8613, CS8614, CS8615, CS8616, CS8617, CS8618, CS8619, CS8620, CS8621, CS8622, CS8623, CS8624, CS8625, CS8628, CS8629, CS8631, CS8632, CS8633, CS8634, CS8636, CS8637, CS8639, CS8643, CS8644, CS8645, CS8650, CS8651, CS8655, CS8667, CS8668, CS8669, CS8670, CS8714, CS8762, CS8763, CS8764, CS8765, CS8766, CS8767, CS8768, CS8769, CS8770, CS8774, CS8775, CS8776, CS8777, CS8819, CS8824, CS8825, CS8847]
     ratified: "owner, 2026-11-16"
     sources: ["https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/nullable-reference-types, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/advanced-topics/update-applications/nullable-migration-strategies, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/null-safety/nullable-reference-types, retrieved 2026-11-17"]
     quotes:
@@ -323,7 +352,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: Nullable enable; tools/tests/BuildConfig.Tests.ps1 (NullableViolation fixture); STY-005 adds the CI checks"
+        how: "build: Nullable enable; tools/tests/BuildConfig.Tests.ps1 (NullableViolation fixture); STY-005 adds the CI checks; while this rule is a should, the nullable warnings it lists stay warnings, in the build and in CI (the generated block in Directory.Build.props, ADR-0090 decision 13), and STY-005's checks, a must, still fail"
     scope: core
     paths: ["**/*.cs", "Directory.Build.props"]
   - id: STY-014
@@ -332,6 +361,9 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    diagnostics: [IDE1006, IDE0290]
+    ratified: ADR-0090
     sources: ["owner, 2026-11-12", "owner, 2026-11-16", "ADR-0076", "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-type-members#names-of-fields, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1707, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -348,6 +380,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["ADR-0069", "owner, 2026-11-12"]
     enforcement:
       - kind: gate
@@ -361,6 +395,8 @@ rules:
     layer: owner
     basis: preference
     status: accepted
+    strength: must
+    ratified: ADR-0090
     sources: ["owner, 2026-11-13"]
     enforcement:
       - kind: advisory
@@ -374,6 +410,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "owner, 2026-11-16"
     sources: ["https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-return-types, retrieved 2026-11-17", "https://github.com/microsoft/vs-threading/blob/main/docfx/analyzers/VSTHRD107.md, retrieved 2026-11-25", "https://github.com/microsoft/vs-threading/blob/main/docfx/analyzers/VSTHRD110.md, retrieved 2026-11-17"]
     quotes:
@@ -431,6 +468,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions, retrieved 2026-11-17"]
     quotes:
