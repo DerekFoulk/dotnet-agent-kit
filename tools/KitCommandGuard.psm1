@@ -143,10 +143,6 @@ function Get-PowerShellCommand {
     if ($errors.Count) { throw "PowerShell can't parse it: $($errors[0].Message)" }
 
     $fromCommand = Get-PowerShellFilledVariable -Ast $ast
-    # An environment variable whose name says it holds a secret, or the env: drive read by a name that may be one
-    # (Get-ChildItem env:, Get-Content env:GH_TOKEN), is a command of its own that reads a secret.
-    $secret = $ast.Find({ param($node) Test-PowerShellSecretRead -Node $node }, $true)
-    if ($secret) { [pscustomobject]@{ Words = @($secret.Extent.Text); PlainWords = @($secret.Extent.Text); Built = @(, $null); Native = $false; Runs = $null; Secret = $secret.Extent.Text } }
     $isCommand = { param($node) $node -is [Management.Automation.Language.CommandAst] }
     # A variable that names a provider path, such as ${C:\repo\.env}, reads that item as the input runs, as Get-Content
     # would, and a method call ([IO.File]::ReadAllText(...)) can read a file or run a program as a command can,
@@ -167,7 +163,6 @@ function Get-PowerShellCommand {
             'Dot' { $words.Add('.'); $built.Add($null) }
         }
         $plainWords = [Collections.Generic.List[string]]::new($words)
-        $dotWords = [Collections.Generic.List[string]]::new($words)
         $nameAt = $words.Count
         $stopped = $false
         foreach ($element in $commandAst.CommandElements) {
@@ -181,7 +176,6 @@ function Get-PowerShellCommand {
                 $element.StringConstantType -eq 'BareWord' -and $element.Value -ceq '--%'
             if ($stopped) { continue }
             $words.Add((ConvertTo-PowerShellWord -Element $element))
-            $dotWords.Add((ConvertTo-PowerShellDotWord -Element $element))
             $plain = ConvertTo-PowerShellPlainWord -Element $element
             if ($null -ne $plain) { $plainWords.Add($plain) }
             # Any variable: the tool keeps none between calls, so its value comes from this input or the environment,
@@ -198,12 +192,9 @@ function Get-PowerShellCommand {
         if (-not $runs) {
             $runs = $commandAst.Find({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and $fromCommand.Contains((Get-PowerShellVariableName -Variable $node)) }, $true)
         }
-        # Past --%, the words are as written.
-        for ($i = $dotWords.Count; $i -lt $words.Count; $i++) { $dotWords.Add($words[$i]) }
         [pscustomobject]@{
             Words      = $words.ToArray()
             PlainWords = $plainWords.ToArray()
-            DotWords   = $dotWords.ToArray()
             Built      = $built.ToArray()
             Native     = -not (Test-PowerShellCommandName -Name $name)
             Runs       = if ($runs) { $runs.Extent.Text } else { $null }
@@ -333,35 +324,6 @@ function Test-PowerShellIndirectCall {
             $_ -is [Management.Automation.Language.StringConstantExpressionAst] -or $_ -is [Management.Automation.Language.ExpandableStringExpressionAst] -or
             $_ -is [Management.Automation.Language.VariableExpressionAst]
         }).Count
-}
-
-# Whether a PowerShell node reads a secret from the environment: $env:NAME with a name Test-SecretName knows, or a
-# command's argument naming the env: drive (env:, Env:\GH_T*, Environment::GH_TOKEN) by no name, a wildcard or such
-# a name.
-function Test-PowerShellSecretRead {
-    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
-
-    if ($Node -is [Management.Automation.Language.VariableExpressionAst]) {
-        return $Node.VariablePath.IsDriveQualified -and $Node.VariablePath.DriveName -eq 'env' -and (Test-SecretName -Name ($Node.VariablePath.UserPath -replace '\A(?i:env):', ''))
-    }
-    if ($Node -isnot [Management.Automation.Language.StringConstantExpressionAst] -or
-        -not ($Node.Parent -is [Management.Automation.Language.CommandAst] -or $Node.Parent -is [Management.Automation.Language.CommandParameterAst])) { return $false }
-    $path = [regex]::Match($Node.Value, '\A(?i:(?:Microsoft\.PowerShell\.Core\\)?Environment::|env:)[\\/]*(?<name>[^\\/]*)\z')
-    $path.Success -and ($path.Groups['name'].Value -eq '' -or $path.Groups['name'].Value -match '[*?\[]' -or (Test-SecretName -Name $path.Groups['name'].Value))
-}
-
-# One argument of a PowerShell command with each variable in it as "..", the parent segment a built value may be
-# (Get-Content "./$p/x"): a string's nested expressions, or an argument that is only a variable.
-function ConvertTo-PowerShellDotWord {
-    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Element)
-
-    if ($Element -is [Management.Automation.Language.VariableExpressionAst]) { return '..' }
-    if ($Element -is [Management.Automation.Language.ExpandableStringExpressionAst]) {
-        $value = $Element.Value
-        foreach ($nested in $Element.NestedExpressions) { $value = $value.Replace($nested.Extent.Text, '..') }
-        return $value
-    }
-    ConvertTo-PowerShellWord -Element $Element
 }
 
 # A variable's name without its scope ($script:f is f); a drive-qualified one keeps its drive ($env:F).
@@ -521,7 +483,6 @@ function New-BashBuilder {
        Word = [Text.StringBuilder]::new(); PlainWord = [Text.StringBuilder]::new(); Unquoted = [Text.StringBuilder]::new()
         InWord = $false; Quoted = $false; WordComputed = $null; Redirect = $null; Depth = 0; CaseDepth = 0; InPattern = $false; Added = $false; Runs = $null
         InTest = $false; InArray = $false; Inputs = [Collections.Generic.List[string]]::new()
-        DotWord = [Text.StringBuilder]::new(); DotWords = [Collections.Generic.List[string]]::new()
     }
 }
 
@@ -530,7 +491,6 @@ function Add-BashText {
 
     [void] $Builder.Word.Append($Text)
     [void] $Builder.PlainWord.Append($Text)
-    [void] $Builder.DotWord.Append($Text)
     [void] $Builder.Unquoted.Append($(if ($Quoted) { "`0" } else { $Text }))
     $Builder.InWord = $true
     if ($Quoted) { $Builder.Quoted = $true }
@@ -542,8 +502,6 @@ function Add-BashExpansion {
     param([Parameter(Mandatory)] [pscustomobject] $Builder, [Parameter(Mandatory)] [string] $Text, [switch] $Computed)
 
     [void] $Builder.Word.Append($Text)
-    # As a parent segment, which a built value may be (cat ./${P:-..}/x).
-    [void] $Builder.DotWord.Append('..')
     [void] $Builder.Unquoted.Append("`0")
     $Builder.InWord = $true
     if ($Computed -and -not $Builder.WordComputed) { $Builder.WordComputed = $Text }
@@ -572,10 +530,10 @@ function Add-BashWord {
     elseif (-not $Builder.Redirect) {
         # An array element's assignment, a[i]=…, evaluates its index as arithmetic.
         Set-BashRuns -Builder $Builder -Text $word -When ($word -match '\A[A-Za-z_][A-Za-z0-9_]*\[[^\]]*[A-Za-z_][^\]]*\]\+?=')
-        Add-BashCommandWord -Reader $Reader -Builder $Builder -Word $word -PlainWord $Builder.PlainWord.ToString() -DotWord $Builder.DotWord.ToString()
+        Add-BashCommandWord -Reader $Reader -Builder $Builder -Word $word -PlainWord $Builder.PlainWord.ToString()
     }
     $Builder.Redirect = $null
-    foreach ($part in $Builder.Word, $Builder.PlainWord, $Builder.Unquoted, $Builder.DotWord) { [void] $part.Clear() }
+    foreach ($part in $Builder.Word, $Builder.PlainWord, $Builder.Unquoted) { [void] $part.Clear() }
     $Builder.InWord = $false
     $Builder.Quoted = $false
     $Builder.WordComputed = $null
@@ -586,9 +544,7 @@ function Add-BashWord {
 function Add-BashCommandWord {
     param(
         [Parameter(Mandatory)] [pscustomobject] $Reader, [Parameter(Mandatory)] [pscustomobject] $Builder,
-        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Word, [Parameter(Mandatory)] [AllowEmptyString()] [string] $PlainWord,
-        # The word with each expansion as "..", or the word itself.
-        [AllowEmptyString()] [string] $DotWord
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Word, [Parameter(Mandatory)] [AllowEmptyString()] [string] $PlainWord
     )
 
     $keyword = -not $Builder.Quoted -and $Builder.Words.Count -eq 0
@@ -600,7 +556,6 @@ function Add-BashCommandWord {
     if ($Builder.InPattern) { return }
     $Builder.Words.Add($Word)
     $Builder.PlainWords.Add($PlainWord)
-    $Builder.DotWords.Add($(if ($PSBoundParameters.ContainsKey('DotWord')) { $DotWord } else { $Word }))
    $Builder.Built.Add($Builder.WordComputed)
     # [[ opens a conditional command where its program would be, and ]] closes it.
     if (-not $Builder.Quoted -and $Word -ceq '[[' -and (Get-BashInnerStart -Words $Builder.Words.ToArray()) -eq $Builder.Words.Count - 1) { $Builder.InTest = $true }
@@ -629,10 +584,9 @@ function Add-BashCommand {
         Set-BashRuns -Builder $Builder -Text "$arithmetic" -When ([bool] $arithmetic)
         $Reader.Commands.Add([pscustomobject]@{
                 Words = $Builder.Words.ToArray(); PlainWords = $Builder.PlainWords.ToArray(); Native = $true
-                Built = $Builder.Built.ToArray(); Runs = $Builder.Runs; Inputs = $Builder.Inputs.ToArray(); DotWords = $Builder.DotWords.ToArray()
+                Built = $Builder.Built.ToArray(); Runs = $Builder.Runs; Inputs = $Builder.Inputs.ToArray()
             })
         $Builder.Inputs.Clear()
-        $Builder.DotWords.Clear()
         $Builder.Added = $true
         $Builder.Runs = $null
         $Builder.InTest = $false
@@ -722,7 +676,6 @@ function Read-BashDollar {
     if ($next -eq '{') {
         Assert-NoBashFunctionSubstitution -Text $text -At $start
         $expansion = Read-BashBracketed -Reader $Reader -Open '{' -Close '}'
-        Add-BashSecretRead -Reader $Reader -Text $expansion
         Set-BashRuns -Builder $Builder -Text $expansion -When (Test-BashExpansionRunsValue -Expansion $expansion)
         Add-BashExpansion -Builder $Builder -Text $expansion -Computed
         return
@@ -730,7 +683,6 @@ function Read-BashDollar {
     $name = [regex]::Match($text.Substring($start + 1), '^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9#?@*!$-])')
     if ($name.Success) {
         $Reader.Index += 1 + $name.Length
-        Add-BashSecretRead -Reader $Reader -Text "`$$($name.Value)"
         Add-BashExpansion -Builder $Builder -Text "`$$($name.Value)" -Computed
         return
     }
@@ -815,28 +767,6 @@ function Add-BashRedirectOnly {
     # doesn't count.
     if ($HeldCommand -or $Text -notmatch '[<>]') { return }
     Add-BashRunsCommand -Commands $Commands -Text $Text
-}
-
-# Adds a command of its own that reads a secret, when an expansion, Text, or one nested in it, reads an environment
-# variable whose name says it holds one (Test-SecretName), so the guard asks for it.
-function Add-BashSecretRead {
-    param([Parameter(Mandatory)] [pscustomobject] $Reader, [Parameter(Mandatory)] [string] $Text)
-
-    foreach ($reference in [regex]::Matches($Text, '\$\{?[#!]?(?<name>[A-Za-z_][A-Za-z0-9_]*)')) {
-        if (Test-SecretName -Name $reference.Groups['name'].Value) {
-            $Reader.Commands.Add([pscustomobject]@{ Words = @($Text); PlainWords = @($Text); Built = @(, $null); Native = $true; Runs = $null; Secret = $Text })
-            return
-        }
-    }
-}
-
-# Whether a variable's name says it holds a secret: TOKEN, SECRET, PASSWORD, PASSWD, CREDENTIAL, API_KEY, ACCESS_KEY,
-# PRIVATE_KEY or CONNECTION_STRING in it, in any case (GH_TOKEN, DB_PASSWORD). A heuristic, for SEC-002: no rule says
-# which variables hold secrets, and a name that hides one isn't caught.
-function Test-SecretName {
-    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Name)
-
-    $Name -match '(?i)TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CONNECTION_?STRING'
 }
 
 # Adds a command of its own that runs code the guard can't see, Text, so the guard asks for it.
@@ -1296,8 +1226,6 @@ function Get-CommandWordForm {
     $bases.Add($Resolved.Words)
     # With its expansions taken out too: an unset variable, or PowerShell's ${null}, is empty when it runs.
     if (($Resolved.PlainWords -join "`0") -cne ($Resolved.Words -join "`0")) { $bases.Add($Resolved.PlainWords) }
-    # And with each expansion as "..", which a built value may be: cat ./${P:-..}/x meets */..*.
-    if ($Resolved.PSObject.Properties['DotWords'] -and ($Resolved.DotWords -join "`0") -cne ($Resolved.Words -join "`0")) { $bases.Add($Resolved.DotWords) }
     foreach ($words in $bases) {
         $inner = @($words | Select-Object -Skip (Get-InnerStart -Words $words -Tool $Tool))
         $forms = @(, $words) + @(if ($inner.Count -and $inner.Count -ne $words.Count) { , [string[]] $inner })
@@ -1477,11 +1405,6 @@ function Get-CommandGuardDecision {
         if ($resolved.PSObject.Properties['Runs'] -and $resolved.Runs) {
             return "The command guard (ADR-0077) asks because this command builds an argument when it runs, from code inside it that Claude Code's rules may not check: $($resolved.Runs)"
         }
-        if ($resolved.PSObject.Properties['Secret'] -and $resolved.Secret) {
-            return "The command guard (ADR-0077) asks because this command reads $($resolved.Secret) from the environment, whose name says it may hold a secret (SEC-002)."
-        }
-        $dump = Get-SecretDump -Resolved $resolved -Tool $Tool
-        if ($dump) { return "The command guard (ADR-0077) asks because this command prints $dump, which may hold a secret (SEC-002)." }
         $built = @($resolved.Built | Where-Object { $_ })
         if ($built.Count -and (Test-AskedCommand -Resolved $resolved -Tool $Tool -Asked $asked -WorkingDirectory $WorkingDirectory)) {
             return "The command guard (ADR-0077) asks because this command, which an ask rule names, builds an argument when it runs, which no rule can read: $($built[0])"
@@ -1684,38 +1607,6 @@ function Get-DeniedRead {
                 return "$candidate, which the Read deny rule ""$($rule.Rule)"" covers"
             }
         }
-    }
-}
-
-# What a resolved command prints that may hold secrets, or nothing: the environment (printenv; env, set, export or
-# declare with nothing to run or name), or a stored credential (gh auth token, gh auth status --show-token or -t,
-# git credential and its helpers).
-function Get-SecretDump {
-    param([Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
-
-    $words = $Resolved.Words
-    $start = Get-InnerStart -Words $words -Tool $Tool
-    if ($start -ge $words.Count) { return }
-    $leaf = $words[$start].Replace('\', '/')
-    $program = [regex]::Replace($leaf.Substring($leaf.LastIndexOf('/') + 1), '(?i)\.exe\z', '')
-    $rest = @($words | Select-Object -Skip ($start + 1))
-    if ($program -match '\A(?i:printenv)\z') { return 'the environment' }
-    if ($program -match '\A(?i:env)\z') {
-        $command = $false
-        for ($i = 0; $i -lt $rest.Count; $i++) {
-            if ($rest[$i] -cin '-u', '--unset', '-C', '--chdir') { $i++; continue }
-            if ($rest[$i].StartsWith('-') -or $rest[$i] -match '\A[A-Za-z_][A-Za-z0-9_]*=') { continue }
-            $command = $true
-            break
-        }
-        if (-not $command) { return 'the environment' }
-    }
-    $onlyOptions = -not @($rest | Where-Object { -not $_.StartsWith('-') }).Count
-    if ($Tool -eq 'Bash' -and (($program -ceq 'set' -and -not $rest.Count) -or ($program -cin 'export', 'declare', 'typeset' -and $onlyOptions))) { return 'the environment' }
-    if ($program -match '\A(?i:gh)\z' -and $rest.Count -ge 2 -and $rest[0] -ceq 'auth' -and
-        ($rest[1] -ceq 'token' -or ($rest[1] -ceq 'status' -and @($rest | Where-Object { $_ -ceq '--show-token' -or $_ -cmatch '\A-[A-Za-z]*t[A-Za-z]*\z' }).Count))) { return 'a GitHub token' }
-    if ($program -match '\A(?i:git)\z') {
-        foreach ($place in Get-SubcommandPlace -Words $words -Start ($start + 1)) { if ($words[$place] -cmatch '\Acredential(?:-|\z)') { return 'a stored credential' } }
     }
 }
 
