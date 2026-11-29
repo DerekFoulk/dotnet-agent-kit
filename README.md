@@ -442,7 +442,7 @@ Ask an agent in the chat for a new app. Its `new-app` skill asks you the intake 
 |---|---|
 | `-Intake` | Required: the intake answers, a JSON file the `new-app` skill writes, checked against `templates/app-intake.json` at `-KitRef`. No release has that file yet, so until one does, pass a `-KitRef` from after it was added |
 | `-RepoName` | The app name. Set it for a repo name a .NET namespace can't have, such as `contoso-orders` (GitHub allows letters, digits, `-`, `_` and `.`) |
-| `-KitRef` | The kit's newest release tag (`vX.Y.Z`). Until one exists, pass a kit commit or tag |
+| `-KitRef` | The kit's newest release tag (`vX.Y.Z`) in this clone, so run `git fetch origin` first to have the latest. Until one exists, pass a kit commit or tag |
 | `-Destination` | A folder named after the repo, next to the kit's folder |
 | `-Private` | Off: the repo is public, so its CI runs free on GitHub's standard runners (ADR-0033). Anyone can read a public app's code, history and PRs; with no license, nobody may reuse them. On GitHub Free, rulesets work only on public repos, so a private repo's ruleset may not hold; and whether a public app's holds isn't verified either, since it's added while the repo is still private. `New-KitApp` may then report success while `main` is unprotected, so on a new account, try a direct push to `main` in its first app (ADR-0033) |
 
