@@ -16,7 +16,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module -Name (Join-Path $PSScriptRoot 'KitSolution.psm1') -Force
-Import-Module -Name (Join-Path $PSScriptRoot 'KitRuleStatus.psm1') -Force
+Import-Module -Name (Join-Path $PSScriptRoot 'KitRuleStrength.psm1') -Force
 
 # Rule is the rule a problem breaks, whose status decides whether it fails the check (ADR-0089).
 function New-Problem {
