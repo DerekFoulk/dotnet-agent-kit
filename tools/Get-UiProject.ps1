@@ -31,14 +31,7 @@ $ErrorActionPreference = 'Stop'
 Import-Module -Name (Join-Path $PSScriptRoot 'KitSolution.psm1') -Force
 Import-Module -Name (Join-Path $PSScriptRoot 'KitRuleStatus.psm1') -Force
 
-# The MSBuild property that makes a project a UI project, its kind, and the GitHub runners that build it.
-$script:UiKinds = @(
-    [pscustomobject]@{ Property = 'UseMaui'; Kind = 'Maui'; Os = @('windows-latest', 'macos-latest') }
-    [pscustomobject]@{ Property = 'UseWPF'; Kind = 'Wpf'; Os = @('windows-latest') }
-    [pscustomobject]@{ Property = 'UseWindowsForms'; Kind = 'WindowsForms'; Os = @('windows-latest') }
-    [pscustomobject]@{ Property = 'UseWinUI'; Kind = 'WinUI'; Os = @('windows-latest') }
-)
-
+# KitSolution.psm1's Get-UiProjectKind says which property makes a project a UI project, and which runners build it.
 function Get-UiProject {
     param([Parameter(Mandatory)] [string] $Solution, [string] $FilterPath, [string] $Runner, [string] $RuleStatusPath)
 
@@ -47,9 +40,7 @@ function Get-UiProject {
         $file = $listed.FullPath
         if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "The solution $Solution lists $path, which doesn't exist." }
         [xml] $xml = Get-Content -LiteralPath $file -Raw
-        $kind = $script:UiKinds | Where-Object {
-            @($xml.SelectNodes("//PropertyGroup/$($_.Property)") | ForEach-Object { $_.InnerText.Trim() }) -contains 'true'
-        } | Select-Object -First 1
+        $kind = Get-UiProjectKind -Xml $xml
         [pscustomobject]@{ Path = $path; File = $file; Xml = $xml; Kind = $kind }
     }
 
