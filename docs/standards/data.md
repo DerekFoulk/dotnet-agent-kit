@@ -114,7 +114,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's integration and functional tests run on SQL Server in a container (Testcontainers.MsSql, the image pinned in sample/tests/SqlServer/Dockerfile), each on a new database with the migrations applied, and fail in CI when Docker is missing; its load test runs on the same image, with the migrations applied first (performance.reusable.yml); while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
+        how: "ci: the sample's integration and functional tests run on SQL Server in a container (Testcontainers.MsSql, the image pinned in sample/tests/SqlServer/Dockerfile), each on a new database with the migrations applied, and fail in CI when Docker is missing; its load test runs on the same image, with the migrations applied first (performance.reusable.yml); the check that a CI run without Docker fails names no rule, so it fails in every run, since the tests it keeps from skipping include must rules' (the owner, 2026-11-28: 'Always fail'; ADR-0090 decision 15)"
       - kind: advisory
         in: [kit, app]
         how: "code review checks the test projects' database setup and the app's local development setup (a container or the emulator, not SQLite or the in-memory provider), as sample/tests/SqlServer and sample/README.md show"
