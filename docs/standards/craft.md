@@ -220,6 +220,7 @@ rules:
     basis: authority
     status: accepted
     strength: should
+    diagnostics: [CA1051, CA1002, CA2227]
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-17"]
     quotes:

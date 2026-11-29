@@ -101,6 +101,7 @@ rules:
     basis: authority
     status: accepted
     strength: should
+    diagnostics: [IDE1006, IDE0063, IDE0300, IDE0301, IDE0302, IDE0303, IDE0304, IDE0305, IDE0090, IDE0047, IDE0048, IDE0330]
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/identifier-names, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/task-based-asynchronous-pattern-tap, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/threading/managed-threading-best-practices, retrieved 2026-11-17"]
     quotes:
@@ -228,6 +229,7 @@ rules:
     basis: preference
     status: accepted
     strength: must
+    diagnostics: [CA1051, CA1002, CA2227, CA1711, CA2225, CA1815, CA1819, IDE0250]
     ratified: ADR-0090
     sources: ["owner, 2026-11-13", "ADR-0070", "owner, 2026-11-16", "https://learn.microsoft.com/dotnet/standard/design-guidelines/, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/code-quality-rule-options#api_surface, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/collections/thread-safe/, retrieved 2026-11-17"]
     enforcement:
@@ -331,6 +333,10 @@ rules:
     basis: authority
     status: accepted
     strength: should
+    # The nullable warnings Microsoft Learn's 'Nullable reference type warnings' page lists, by code, since MSBuild's
+    # MSBuildWarningsNotAsErrors doesn't read the compiler's nullable group (ADR-0090 decision 13):
+    # https://learn.microsoft.com/dotnet/csharp/language-reference/compiler-messages/nullable-warnings retrieved 2026-11-28
+    diagnostics: [CS8597, CS8598, CS8600, CS8601, CS8602, CS8603, CS8604, CS8605, CS8607, CS8608, CS8609, CS8610, CS8611, CS8612, CS8613, CS8614, CS8615, CS8616, CS8617, CS8618, CS8619, CS8620, CS8621, CS8622, CS8623, CS8624, CS8625, CS8628, CS8629, CS8631, CS8632, CS8633, CS8634, CS8636, CS8637, CS8639, CS8643, CS8644, CS8645, CS8650, CS8651, CS8655, CS8667, CS8668, CS8669, CS8670, CS8714, CS8762, CS8763, CS8764, CS8765, CS8766, CS8767, CS8768, CS8769, CS8770, CS8774, CS8775, CS8776, CS8777, CS8819, CS8824, CS8825, CS8847]
     ratified: "owner, 2026-11-16"
     sources: ["https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/nullable-reference-types, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/advanced-topics/update-applications/nullable-migration-strategies, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/null-safety/nullable-reference-types, retrieved 2026-11-17"]
     quotes:
@@ -356,6 +362,7 @@ rules:
     basis: preference
     status: accepted
     strength: must
+    diagnostics: [IDE1006, IDE0290]
     ratified: ADR-0090
     sources: ["owner, 2026-11-12", "owner, 2026-11-16", "ADR-0076", "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-type-members#names-of-fields, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1707, retrieved 2026-11-17"]
     enforcement:

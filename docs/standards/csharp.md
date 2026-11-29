@@ -458,6 +458,7 @@ rules:
     basis: authority
     status: accepted
     strength: should
+    diagnostics: [SYSLIB1045]
     sources: ["https://learn.microsoft.com/dotnet/standard/base-types/regular-expression-source-generators, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/standard/base-types/regular-expression-source-generators"
