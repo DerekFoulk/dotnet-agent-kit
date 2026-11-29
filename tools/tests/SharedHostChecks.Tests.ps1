@@ -178,4 +178,25 @@ Describe 'the kit''s shared authorization checks' {
         $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.TokenTests\.AHostThatSignsNobodyIn'
         $result.Output | Should -Match 'because an authentication scheme signs users in \(HostUnderTest\.SignsUsersIn\), but found .*\{"Bearer"\}'
     }
+
+    # Test drive, 2026-11-29: a failing host check said what it found, not which rule it checks or what to change. The
+    # fixture site keeps the host's and Kestrel's defaults, so each hosting check fails it, and each failure names SEC-011
+    # and the setting to change.
+    It 'fail a site that keeps the hosting defaults, naming SEC-011 and the setting to change in each failure' {
+        $result = Invoke-SiteCheck -Class HostingSecurityTests -MostEndpointsRequireSignIn $false
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.HostingSecurityTests\.ARequestForAnotherHostIsRejectedInProduction'
+        $result.Output | Should -Match 'because SEC-011: set AllowedHosts to the app''s own host names'
+        $result.Output | Should -Match 'because SEC-011: call app\.UseHsts\(\) outside Development'
+        $result.Output | Should -Match 'because SEC-011: set AddServerHeader to false'
+    }
+
+    # The fixture's part of AppHost makes its WebApplicationFactory in Start but doesn't build the host there, so a
+    # registration the container refuses isn't found when the host starts, and the failure says what Start must do.
+    It 'fail a host whose Start doesn''t build it, naming CRF-013 and what Start must do' {
+        $result = Invoke-SiteCheck -Class DependencyInjectionTests -MostEndpointsRequireSignIn $false
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.DependencyInjectionTests\.TheTestsCatchASingletonThatCapturesAScopedServiceInProduction'
+        $result.Output | Should -Match 'because CRF-013: the app''s part of AppHost must build and start the host in Start'
+    }
 }
