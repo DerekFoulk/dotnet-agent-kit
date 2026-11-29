@@ -104,7 +104,7 @@ Each kind of mistake has a place where a tool stops it, as early as it can be se
 ```mermaid
 flowchart TB
     accTitle: Where mistakes are caught
-    accDescr: While writing, the build treats every warning as an error and runs the analyzers. At commit, a git hook rejects a subject that isn't a Conventional Commit. Before the pull request, the agent runs every check and the reviewer agent reviews the branch. On the pull request, CI runs the build, tests, coverage, secret scan, CodeQL and the kit's checks as required checks, and mutation and performance runs that aren't required but are answered before merging. At merge, the ruleset requires the required checks, resolved review threads and clean code scanning. After merge, the nightly mutation and performance runs, OpenSSF Scorecard and Dependabot keep watching.
+    accDescr: While writing, the build treats every warning as an error and runs the analyzers. At commit, a git hook rejects a subject that isn't a Conventional Commit. Before the pull request, the agent runs every check and the reviewer agent reviews the branch. On the pull request, CI runs the build, tests, coverage, secret scan, CodeQL and the kit's checks as required checks, and performance runs that aren't required but are answered before merging, and mutation runs that don't hold a merge: a red one becomes a fix. At merge, the ruleset requires the required checks, resolved review threads and clean code scanning. After merge, the nightly mutation and performance runs, OpenSSF Scorecard and Dependabot keep watching.
     W["While writing<br/>warnings are errors,<br/>analyzers, banned APIs"] --> C["At commit<br/>git hook:<br/>Conventional Commits"]
     C --> B["Before the PR<br/>every check locally,<br/>reviewer agent"]
     B --> PRC["On the PR<br/>required: build, tests, coverage,<br/>secret scan, CodeQL, kit checks<br/>not required: mutation, performance"]
@@ -299,7 +299,7 @@ Agents work in **auto** mode unless you switch to **review** (ADR-0035):
 |---|---|---|
 | Plans | The agent posts its plan and builds it | You approve each non-trivial plan first |
 | Packages | The agent adds one when the kit's sources name it, and says so in the PR | The agent asks you first |
-| CI and repo settings | The agent goes ahead, except for removing or weakening a check, changing a ruleset, branch protection or the merge settings, or turning off Dependabot alerts or security updates | The agent asks you first |
+| CI and repo settings | The agent goes ahead, except for removing or weakening a required check or a secret scan, changing a ruleset, branch protection or the merge settings, or turning off Dependabot alerts or security updates | The agent asks you first |
 | Merging | The agent merges its own PR once CI passes (mutation testing aside) and the reviewer agent's findings are answered, and Dependabot's patch and minor updates of NuGet packages, .NET tools and the SDK (ADR-0041). A PR that changes the hard limits (secrets, main's protection, releases, money and cloud, deletions, installs, making a repo public, and what enforces them) merges on your yes, given in the chat; another guardrail change merges with its undo on the PR; a major, a 0.x package or Actions bump, and a release PR are yours | You merge, or tell the agent to for that PR |
 | "Won't fix" on a review finding | The agent decides, and gives the reason | You decide |
 
@@ -308,7 +308,7 @@ In both modes, the agent asks before:
 - deleting or rewriting anything;
 - creating an app repo, or making something public;
 - adding a connector, or installing software;
-- changing a ruleset, branch protection or merge settings, turning off Dependabot alerts or security updates, or removing or weakening a CI check;
+- changing a ruleset, branch protection or merge settings, turning off Dependabot alerts or security updates, or removing or weakening a required CI check or a secret scan;
 - switching the mode;
 - anything else that can't be undone.
 

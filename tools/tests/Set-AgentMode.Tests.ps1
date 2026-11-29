@@ -2,7 +2,7 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.0.0' }
 
 # Two working modes (ADR-0035). Auto, the default: the agent plans, builds and merges its own PRs, asking only
-# for the hard limits. Review: the owner approves plans and merges, as before. Set-AgentMode.ps1 switches: review
+# for the "Always ask" steps. Review: the owner approves plans and merges, as before. Set-AgentMode.ps1 switches: review
 # mode writes .agent-mode and adds the ask rules to the owner's own .claude/settings.local.json, which Claude Code
 # merges with the project's settings (an ask rule from any file beats an allow rule).
 
