@@ -884,6 +884,21 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'cat .ENV' }
         # A program that reads a whole tree, given a folder above ~/.ssh.
         @{ Tool = 'Bash'; Command = 'grep -r x ~' }
+        # Review round 2: an option's value, a pattern file and find's actions read the file too.
+        @{ Tool = 'Bash'; Command = 'grep -e KEY .env' }
+        @{ Tool = 'Bash'; Command = 'grep -ie KEY .env' }
+        @{ Tool = 'Bash'; Command = 'grep --color KEY .env' }
+        @{ Tool = 'Bash'; Command = 'grep -T KEY .env' }
+        @{ Tool = 'Bash'; Command = 'grep -f .env a.txt' }
+        @{ Tool = 'Bash'; Command = 'grep --file=.env a.txt' }
+        @{ Tool = 'Bash'; Command = 'rg -f .env a.txt' }
+        @{ Tool = 'Bash'; Command = 'rg --ignore-file .env x' }
+        @{ Tool = 'Bash'; Command = 'grep -- -KEY .env' }
+        @{ Tool = 'Bash'; Command = 'find . -name x -exec grep KEY .env \;' }
+        @{ Tool = 'Bash'; Command = 'find .env -exec cat {} +' }
+        @{ Tool = 'PowerShell'; Command = 'find "KEY" .env' }
+        @{ Tool = 'Bash'; Command = './.env' }
+        @{ Tool = 'PowerShell'; Command = '& ./.env' }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeLike '*Read(*'
     }
@@ -904,6 +919,10 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         # gh's -t and -b take a title and a body, and a word with a line break is text.
         @{ Tool = 'Bash'; Command = 'gh pr create -t x -b ./.env' }
         @{ Tool = 'Bash'; Command = "echo `"one`n./.env`"" }
+        @{ Tool = 'Bash'; Command = 'find . -name "?.pem"' }
+        @{ Tool = 'Bash'; Command = 'git log -S.env' }
+        @{ Tool = 'Bash'; Command = 'git status .env' }
+        @{ Tool = 'Bash'; Command = "rg -g '*.env' -n KEY docs" }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeNullOrEmpty
     }
@@ -916,9 +935,11 @@ Describe 'Invoke-CommandGuard for a Read deny rule''s path syntax' {
     BeforeEach {
         $project = Join-Path $TestDrive ([guid]::NewGuid())
         New-Item -ItemType Directory -Path (Join-Path $project '.claude') -Force | Out-Null
-        function Get-ReadDecision([string[]] $Deny, [string] $Command) {
+        New-Item -ItemType Directory -Path (Join-Path $project 'sub') -Force | Out-Null
+        function Get-ReadDecision([string[]] $Deny, [string] $Command, [string] $In = '') {
             @{ permissions = @{ ask = @(); deny = $Deny } } | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $project '.claude' 'settings.json')
-            $json = @{ hook_event_name = 'PreToolUse'; cwd = $project; tool_name = 'Bash'; tool_input = @{ command = $Command } } | ConvertTo-Json
+            $cwd = if ($In) { Join-Path $project $In } else { $project }
+            $json = @{ hook_event_name = 'PreToolUse'; cwd = $cwd; tool_name = 'Bash'; tool_input = @{ command = $Command } } | ConvertTo-Json
             Invoke-CommandGuard -InputJson $json -ProjectDir $project
         }
     }
@@ -932,6 +953,16 @@ Describe 'Invoke-CommandGuard for a Read deny rule''s path syntax' {
         @{ Rule = 'Read(./secrets)'; Command = 'cat secrets/a.txt' }
     ) {
         Get-ReadDecision -Deny @($Rule) -Command $Command | Should -BeLike '*Read(*'
+    }
+
+    It 'anchors a /path rule at the project, not the working directory (review round 2)' {
+        Get-ReadDecision -Deny @('Read(/secrets/**)') -Command 'cat ../secrets/a.txt' -In 'sub' | Should -BeLike '*Read(*'
+        Get-ReadDecision -Deny @('Read(/secrets/**)') -Command 'cat secrets/a.txt' -In 'sub' | Should -BeNullOrEmpty
+    }
+
+    It 'reads [!...] as a character outside the class (review round 2)' {
+        Get-ReadDecision -Deny @('Read(./**/.e[!x]v)') -Command 'cat .env' | Should -BeLike '*Read(*'
+        Get-ReadDecision -Deny @('Read(./**/.e[!x]v)') -Command 'cat .exv' | Should -BeNullOrEmpty
     }
 
     It 'leaves <Command> to the rules under <Rule>' -ForEach @(
