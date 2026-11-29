@@ -83,6 +83,18 @@ Describe 'Test-TestMatrix.ps1' {
             $output | Should -Match '1 test matrix problem.*warning.*TST-003 is proposed'
         }
 
+        # A project the solution lists but that isn't there is a broken solution, not TST-003's concern.
+        It 'fails on a project the solution lists but that isn''t there, while TST-003 is proposed' {
+            $solution = New-Solution (@{ 'App.Domain' = @{}; 'App.Domain.Tests' = @{} } + $script:Architecture)
+            Remove-Item -LiteralPath (Join-Path (Split-Path $solution) 'src' 'App.Domain') -Recurse
+
+            $output = Invoke-Check $solution 'proposed'
+
+            $LASTEXITCODE | Should -Be 1 -Because $output
+            $output | Should -Match 'src/App\.Domain/App\.Domain\.csproj is in the solution but isn''t there'
+            $output | Should -Not -Match '::warning'
+        }
+
         It 'says so and exits 0 when every project has its test projects' {
             $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' }; 'App.Domain.Tests' = @{} } + $script:Architecture)
 
