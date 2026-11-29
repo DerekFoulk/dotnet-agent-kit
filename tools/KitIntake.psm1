@@ -504,4 +504,11 @@ function Get-KitTestToolAnswer {
     $answer
 }
 
-Export-ModuleMember -Function Get-KitIntake, Resolve-KitIntakeAnswer, Get-KitCondition, ConvertTo-KitAppProfile, Test-KitIntakeSource, Get-KitPreferencePath, Read-KitPreference, Get-KitIntakeDefault, Get-KitTestToolAnswer
+# The NuGet package of the assertions tool the answers resolve to, which the export gives the app's tests.
+function Get-KitAssertionsPackage {
+    param([Parameter(Mandatory)] [object] $Resolved)
+
+    $null = $Resolved
+}
+
+Export-ModuleMember -Function Get-KitIntake, Resolve-KitIntakeAnswer, Get-KitCondition, ConvertTo-KitAppProfile, Test-KitIntakeSource, Get-KitPreferencePath, Read-KitPreference, Get-KitIntakeDefault, Get-KitTestToolAnswer, Get-KitAssertionsPackage

@@ -762,6 +762,28 @@ Describe 'Get-KitIntakeDefault' {
     }
 }
 
+# Test drive, 2026-11-29: every app's tests used FluentAssertions 8, whatever its profile chose. The export takes the
+# package of the assertions tool the answers resolve to, so the app's tests use it.
+Describe 'Get-KitAssertionsPackage' {
+    BeforeAll {
+        Import-Module (Join-Path $root 'tools' 'KitIntake.psm1') -Force
+        function New-Answer([string[]] $Unit) {
+            $answers = [ordered]@{ appType = 'web-api-blazor'; data = 'relational'; database = 'azure-sql-free'; signIn = 'entra-external-id'; hosting = 'none' }
+            if ($Unit) { $answers['testTools'] = @{ unit = $Unit } }
+            $answers
+        }
+    }
+
+    It 'gives the package of the assertions tool the answers resolve to, <Case>' -ForEach @(
+        @{ Case = 'the intake''s default'; Unit = $null; Package = 'AwesomeAssertions' }
+        @{ Case = 'or the one the developer picked'; Unit = @('xunit', 'moq', 'fluentassertions', 'bogus', 'fscheck', 'faketimeprovider', 'fakelogger'); Package = 'FluentAssertions' }
+    ) {
+        $resolved = Resolve-KitIntakeAnswer -Intake $intake -Answers (New-Answer -Unit $Unit)
+
+        Get-KitAssertionsPackage -Resolved $resolved | Should -BeExactly $Package
+    }
+}
+
 # Reviewer, round 1, finding 3: New-KitApp doesn't read the preferences file, so the new-app skill writes every kind
 # of test's tools from the defaults it showed, the developer's picks included.
 Describe 'Get-KitTestToolAnswer' {
