@@ -508,7 +508,10 @@ function Get-KitTestToolAnswer {
 function Get-KitAssertionsPackage {
     param([Parameter(Mandatory)] [object] $Resolved)
 
-    $null = $Resolved
+    $unit = @($Resolved.TestKinds | Where-Object { $_.Kind['id'] -ceq 'unit' })
+    $tool = @($unit | ForEach-Object { $_.Tools } | Where-Object { $_['role'] -ceq 'assertions' })
+    if ($tool.Count -ne 1) { throw "The answers resolve to $($tool.Count) assertions tools for unit tests; the export needs exactly one." }
+    $tool[0]['package']
 }
 
 Export-ModuleMember -Function Get-KitIntake, Resolve-KitIntakeAnswer, Get-KitCondition, ConvertTo-KitAppProfile, Test-KitIntakeSource, Get-KitPreferencePath, Read-KitPreference, Get-KitIntakeDefault, Get-KitTestToolAnswer, Get-KitAssertionsPackage
