@@ -326,6 +326,16 @@ Describe 'Export-KitApp' {
         $LASTEXITCODE | Should -Be 0 -Because $output
     }
 
+    # The shared .NET CI runs it on the app's solution from the start, before any project exists (TST-003, GAP-027).
+    It 'gets the test matrix check, which its new solution passes' {
+        $check = Join-Path $app '.kit/tools/Test-TestMatrix.ps1'
+        Test-Path -LiteralPath $check | Should -BeTrue -Because 'the app''s AGENTS.md lists it'
+
+        $output = & pwsh -NoProfile -File $check -Solution (Join-Path $app 'Contoso.Orders.slnx') 2>&1 | Out-String
+
+        $LASTEXITCODE | Should -Be 0 -Because $output
+    }
+
     # GAP-022: an app runs the code shape check (CRF-011) and the duplicate code check (CRF-003) on its own machine, as
     # the shared CI does: the export puts the kit's Kit.CodeShape source in .kit/tools, with the kit's build files in
     # .kit, so the tool builds there as it does from the kit's download. A copy of the app gets a project that nests

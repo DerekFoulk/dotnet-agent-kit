@@ -11,7 +11,7 @@
 # or found compromised in its first days never reaches a PR (the kit's ADR-0041), except the Playwright image below,
 # which Dependabot doesn't hold back (the kit's GAP-046); give an ecosystem you add the
 # same cooldown (github-actions supports only default-days). Security updates, which New-KitApp turns on,
-# don't wait. Shortening or narrowing the wait is a guardrail change: an agent merges it only on the owner's yes.
+# don't wait. Shortening or narrowing the wait is a guardrail change: an agent merges it with its undo posted on the PR.
 version: 2
 updates:
   - package-ecosystem: nuget

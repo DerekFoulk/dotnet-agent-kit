@@ -651,6 +651,17 @@ Describe 'Get-KitIntakeDefault' {
 
         @(Get-KitIntakeDefault -Intake $intake -Preference $plan).Count | Should -Be $kitDefaults.Count
     }
+
+    # Test drive, 2026-11-29: a new kit user has no preferences file, and the new-app skill's step 1 passes
+    # (Read-KitPreference) straight in, which is $null when the file is missing.
+    It 'gives the kit''s defaults, with no error, when the new-app skill reads a missing preferences file' {
+        Mock Get-KitPreferencePath -ModuleName KitIntake { Join-Path $TestDrive 'no-such-folder' 'preferences.json' }
+
+        $read = { @(Get-KitIntakeDefault -Intake $intake -Preference (Read-KitPreference) -ErrorAction Stop) }
+
+        $read | Should -Not -Throw -Because 'a new kit user has no preferences file, and that''s fine'
+        (& $read).Count | Should -Be $kitDefaults.Count
+    }
 }
 
 # Reviewer, round 1, finding 3: New-KitApp doesn't read the preferences file, so the new-app skill writes every kind
