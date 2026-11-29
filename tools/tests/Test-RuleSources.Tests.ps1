@@ -698,6 +698,43 @@ conditions:
         }
     }
 
+    # ADR-0090 decision 13: diagnostics lists the analyzer and compiler IDs whose findings are the rule's own, which
+    # Build-AgentRules keeps as warnings for a should rule; so a rule that lists any has a build gate to report them.
+    Context 'diagnostics' {
+        BeforeAll {
+            $buildGate = @([ordered]@{ kind = 'gate'; in = @('kit', 'app'); how = 'build: IDE0063 at warning' })
+        }
+
+        It 'accepts a rule with a build gate that lists <Case>' -ForEach @(
+            @{ Case = 'an analyzer ID'; Diagnostics = @('IDE0063') }
+            @{ Case = 'compiler and analyzer IDs'; Diagnostics = @('CS8602', 'CA1051', 'SYSLIB1045') }
+        ) {
+            New-StandardsFile -Rules @(New-Rule -Override @{ diagnostics = $Diagnostics; enforcement = $buildGate })
+
+            Get-Problem | Should -BeNullOrEmpty
+        }
+
+        It 'reports diagnostics <Case>' -ForEach @(
+            @{ Case = 'written as one string'; Diagnostics = 'IDE0063'; Expected = '*diagnostics*list*' }
+            @{ Case = 'that are empty'; Diagnostics = @(); Expected = '*diagnostics*empty*leave it out*' }
+            @{ Case = 'with an ID that names no diagnostic'; Diagnostics = @('ide0063'); Expected = "*diagnostic 'ide0063'*CA1051*" }
+            @{ Case = 'with an ID twice'; Diagnostics = @('IDE0063', 'IDE0063'); Expected = "*diagnostic 'IDE0063'*more than once*" }
+        ) {
+            New-StandardsFile -Rules @(New-Rule -Override @{ diagnostics = $Diagnostics; enforcement = $buildGate })
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike $Expected
+        }
+
+        It 'reports diagnostics on a rule with no build gate to report them' {
+            New-StandardsFile -Rules @(New-Rule -Override @{ diagnostics = @('IDE0063') })
+
+            (Get-Problem | ForEach-Object Message) | Should -BeLike '*diagnostics*no build gate*ADR-0090*'
+        }
+    }
+
     # ADR-0063: enforcement is a list of parts, each a gate (a tool fails the change) or advisory (a person or the
     # reviewer agent checks it), in the kit, in apps or both.
     Context 'enforcement parts' {
