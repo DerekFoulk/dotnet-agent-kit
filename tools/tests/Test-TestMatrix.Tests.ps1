@@ -157,6 +157,20 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -BeNullOrEmpty
     }
 
+    # No test project can load a UI project (ARC-010): its logic lives in libraries the matrix judges, and its UI tests
+    # wait for a native UI test tool (GAP-032). Test and benchmarks projects measure production code.
+    It 'judges no <What>' -ForEach @(
+        @{ What = 'MAUI project'; Name = 'App.Mobile'; Files = @{ 'MauiProgram.cs' = 'class MauiProgram { }'; 'csproj' = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><UseMaui>true</UseMaui></PropertyGroup></Project>' } }
+        @{ What = 'WPF project'; Name = 'Desk'; Files = @{ 'App.xaml.cs' = 'class App { }'; 'csproj' = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><UseWPF>true</UseWPF></PropertyGroup></Project>' } }
+        @{ What = 'benchmarks project'; Name = 'App.Benchmarks'; Files = @{ 'Bench.cs' = 'class Bench { }' } }
+        @{ What = 'test project'; Name = 'Other.Tests'; Files = @{ 'Tests.cs' = 'class Tests { }' } }
+        @{ What = 'project that isn''t C#'; Name = 'App.Client'; Files = @{ 'extension' = '.esproj'; 'index.js' = '' } }
+    ) {
+        $messages = Get-Message @{ $Name = $Files }
+
+        $messages | Should -BeNullOrEmpty
+    }
+
     Context 'run as a script' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
