@@ -712,6 +712,31 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -BeLike '*builds an argument*'
     }
 
+    # The GAP-051 follow-up: a variable a top-level statement sets once to a constant is read as it, so these resolve
+    # to their asked form. Every other variable in an asked command still asks: set twice, after its use, inside a
+    # block, by a cmdlet or code the guard can't read, to a list, or alone, which may splat a list into several words.
+    It 'asks for <Command>, whose variable makes an asked form or could' -ForEach @(
+        @{ Command = "`$c = '--force'; git push origin `$c" }
+        @{ Command = "`$b = ':main'; git push origin ""`$b""" }
+        @{ Command = "`$c = 'x'; `$c = '--force'; git push origin `$c" }
+        @{ Command = "git push origin `$c; `$c = 'x'" }
+        @{ Command = "if (`$true) { `$c = 'x' }; git push origin `$c" }
+        @{ Command = "`$c = 'x'; Set-Variable c '--force'; git push origin `$c" }
+        @{ Command = "`$c = 'x'; Write-Output '--force' -OutVariable c; git push origin `$c" }
+        @{ Command = "`$c = 'x'; . ./set.ps1; git push origin `$c" }
+        @{ Command = "`$c = 'x'; Invoke-Expression 'x'; git push origin `$c" }
+        @{ Command = "`$c = 'x'; foreach (`$c in '--force') { }; git push origin `$c" }
+        @{ Command = "`$a = 'repos/o/r','-XPUT'; gh api `$a" }
+        @{ Command = 'gh api $e --jq .name' }
+        @{ Command = 'gh api "$e" --jq .name' }
+        @{ Command = 'gh api "-$e" repos/o/r' }
+        @{ Command = 'git push origin "+$b"' }
+        @{ Command = 'git "pu$s" --force origin main' }
+        @{ Command = 'pwsh -NoProfile -File "./tools/$x"' }
+    ) {
+        Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
     It 'asks for <Command>, which computes a value from a literal in an asked command' -ForEach @(
         # Review of the rebased branch: a method call, an index or a list on a literal is a value known only as it runs.
         @{ Command = "git push origin '--forXe'.Replace('X','c')" }
@@ -1195,6 +1220,12 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'PowerShell'; Command = 'gh release view --json name,publishedAt --jq .name' }
         @{ Tool = 'PowerShell'; Command = 'gh release list --json tagName,isLatest' }
         @{ Tool = 'PowerShell'; Command = 'Set-Location C:\src\dak-guard-rv; pwsh -NoProfile -File ./tools/Invoke-KitTests.ps1 -Path ./tools/tests/KitCommandGuard.Tests.ps1,./tools/tests/AgentConfig.Tests.ps1 2>&1 | Select-Object -Last 25' }
+        # A PowerShell variable a top-level statement sets once to a constant, or one string after fixed text.
+        @{ Tool = 'PowerShell'; Command = "`$S='C:\Users\derek\AppData\Local\Temp\claude\x\scratchpad\fx'; pwsh -NoProfile -File ""`$S\run.ps1"" -Root C:\src\rv 2>&1 | Select-Object -Last 5" }
+        @{ Tool = 'PowerShell'; Command = "`$c = 'C:\src\secret-scan-push'; git -C `$c fetch -q https://github.com/DerekFoulk/dotnet-agent-kit.git main; git -C `$c log --oneline -1" }
+        @{ Tool = 'PowerShell'; Command = "`$S='C:\src\clone'; Set-Location `$S; foreach (`$t in 'Test-CodeShape','SharedHostChecks') { pwsh -NoProfile -File ./tools/Invoke-KitTests.ps1 -Path ""./tools/tests/`$t.Tests.ps1"" 2>&1 | Select-Object -Last 3 }" }
+        @{ Tool = 'PowerShell'; Command = "gh api ""repos/`$r/rulesets"" --jq '.[].name'" }
+        @{ Tool = 'PowerShell'; Command = 'gh api repos/$r/rulesets/$id --jq .name' }
     ) {
         Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $script:KitAskRules -ReadDenyRules $script:KitReadDenyRules -WorkingDirectory $script:KitRoot | Should -BeNullOrEmpty
     }
