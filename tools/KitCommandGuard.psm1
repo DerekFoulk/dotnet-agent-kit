@@ -196,18 +196,29 @@ function Get-PowerShellCommand {
     $ast = [Management.Automation.Language.Parser]::ParseInput($Command, [ref] $tokens, [ref] $errors)
     if ($errors.Count) { throw "PowerShell can't parse it: $($errors[0].Message)" }
 
-    $fromCommand = Get-PowerShellFilledVariable -Ast $ast
     $fixed = Get-PowerShellFixedVariable -Ast $ast
     $isCommand = { param($node) $node -is [Management.Automation.Language.CommandAst] }
     # A variable that names a provider path, such as ${C:\repo\.env}, reads that item as the input runs, as Get-Content
-    # would, and a method call ([IO.File]::ReadAllText(...)) can read a file or run a program as a command can,
-    # wherever either sits: in an argument, in a pipeline's input, in an assignment a later argument uses, or alone, as
-    # the output. Every command the input holds asks for it, and so does an input with no command.
-    # So does a switch -File, which reads its file itself, and ForEach-Object given a method's name (% ReadToEnd).
-    $readsItem = $ast.Find({ param($node) (Test-PowerShellProviderRead -Node $node) -or $node -is [Management.Automation.Language.InvokeMemberExpressionAst] -or (Test-PowerShellIndirectCall -Node $node) }, $true)
+    # would, and a method call can read a file or run a program as a command can, wherever either sits: in an
+    # argument, in a pipeline's input, in an assignment a later argument uses, or alone, as the output. Every command
+    # the input holds asks for it, and so does an input with no command. So does a switch -File, which reads its file
+    # itself, and ForEach-Object given a method's name that opens or reads (% ReadToEnd), or one in a variable. A
+    # method that neither reads a file nor runs a program (Test-PowerShellSafeCall) doesn't ask, and an [IO.File] or
+    # [IO.Directory] method's arguments are checked as the files it reads, as Get-Content's would be.
+    $readsItem = $ast.Find({ param($node) (Test-PowerShellProviderRead -Node $node) -or ($node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and -not (Test-PowerShellSafeCall -Node $node) -and -not (Test-PowerShellFileCall -Node $node)) -or (Test-PowerShellIndirectCall -Node $node) }, $true)
     $commandAsts = @($ast.FindAll($isCommand, $true))
     if ($readsItem -and -not $commandAsts.Count) {
-        return [pscustomobject]@{ Words = @($readsItem.Extent.Text); PlainWords = @($readsItem.Extent.Text); Built = @(, $null); Native = $false; Runs = $readsItem.Extent.Text }
+        return [pscustomobject]@{ Words = @($readsItem.Extent.Text); PlainWords = @($readsItem.Extent.Text); Built = @(, $null); Inert = @($false); Native = $false; Runs = $readsItem.Extent.Text }
+    }
+    foreach ($call in $ast.FindAll({ param($node) Test-PowerShellFileCall -Node $node }, $true)) {
+        $arguments = @($call.Arguments)
+        $words = @('Get-Content') + @($arguments | ForEach-Object { $value = Resolve-PowerShellFixedWord -Element $_ -Fixed $fixed; if ($null -ne $value) { $value } else { ConvertTo-PowerShellWord -Element $_ } })
+        $built = @(, $null) + @($arguments | ForEach-Object {
+                if ($null -ne (Resolve-PowerShellFixedWord -Element $_ -Fixed $fixed)) { $null }
+                elseif ($_.Find({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] }, $true) -or -not (Test-PowerShellLiteral -Element $_)) { $_.Extent.Text }
+                else { $null }
+            })
+        [pscustomobject]@{ Words = [string[]] $words; PlainWords = [string[]] $words; Built = $built; Inert = [bool[]]::new($words.Count); Native = $false; Runs = $null }
     }
 
     foreach ($commandAst in $commandAsts) {
@@ -253,11 +264,12 @@ function Get-PowerShellCommand {
         }
         while ($inert.Count -lt $words.Count) { $inert.Add($false) }
         $name = $words[$nameAt]
-        $runs = $commandAst.Find({ param($node) $node.GetType() -in $script:ComputedArgumentAst }, $true)
+        # Code inside an argument asks when it holds a command that isn't read-only, which a wide allow such as
+        # "git commit *" would let run unchecked. Each command inside it is resolved and checked on its own too, so a
+        # read-only one that reads a denied file asks as that read, and a value built inside one asks in an asked
+        # command as any built value does.
+        $runs = $commandAst.Find({ param($node) $node.GetType() -in $script:ComputedArgumentAst -and $node.Find({ param($inner) $inner -is [Management.Automation.Language.CommandAst] -and -not (Test-PowerShellReadOnlyCommand -CommandAst $inner) }, $true) }, $true)
         if (-not $runs) { $runs = $readsItem }
-        if (-not $runs) {
-            $runs = $commandAst.Find({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and $fromCommand.Contains((Get-PowerShellVariableName -Variable $node)) }, $true)
-        }
         [pscustomobject]@{
             Words      = $words.ToArray()
             PlainWords = $plainWords.ToArray()
@@ -389,58 +401,6 @@ function Test-PowerShellLiteral {
     (Test-PowerShellConstantList -Element $Element)
 }
 
-# The variables a PowerShell input fills from a command's output: an assignment or a foreach over one, and $_ in a
-# switch over one, which walks its output as foreach does; a common parameter such as -OutVariable that names the
-# variable a command fills; and a pipeline's Tee-Object -Variable, or Set-Variable or New-Variable after a "|", where
-# each name it's given counts (its value comes from the pipe). A method call needs none of these: it asks wherever it is.
-function Get-PowerShellFilledVariable {
-    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Ast)
-
-    $filled = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $isCommand = { param($node) $node -is [Management.Automation.Language.CommandAst] }
-    foreach ($commandAst in $Ast.FindAll($isCommand, $true)) {
-        $elements = $commandAst.CommandElements
-        $piped = $commandAst.Parent -is [Management.Automation.Language.PipelineAst] -and $commandAst.Parent.PipelineElements.IndexOf($commandAst) -gt 0
-        $tee = $piped -and $commandAst.GetCommandName() -match '^(?i:Tee-Object|tee)$'
-        $setter = $piped -and $commandAst.GetCommandName() -match '^(?i:Set-Variable|sv|New-Variable|nv)$'
-        for ($i = 1; $i -lt $elements.Count; $i++) {
-            $parameter = if ($elements[$i] -is [Management.Automation.Language.CommandParameterAst]) { $elements[$i].ParameterName }
-            $names = $parameter -and ($parameter -match '^(?i:OutV|ov$|PipelineV|pv$|ErrorV|ev$|WarningV|wv$|InformationV|iv$)' -or ($tee -and 'Variable'.StartsWith($parameter, [StringComparison]::OrdinalIgnoreCase)))
-            $value = $null
-            if ($names) { $value = if ($elements[$i].Argument) { $elements[$i].Argument } elseif ($i + 1 -lt $elements.Count) { $elements[$i + 1] } }
-            elseif ($setter) { $value = if ($parameter) { $elements[$i].Argument } else { $elements[$i] } }
-            if ($value -is [Management.Automation.Language.StringConstantExpressionAst]) { [void] $filled.Add($value.Value.TrimStart('+')) }
-        }
-    }
-    # Then each assignment, foreach and switch whose source holds a command or a variable already filled, until none
-    # adds more, so a copy of a filled variable ($c = $b) is filled too. A foreach also fills $foreach, and a switch $_,
-    # $PSItem, $Matches and $switch, from what it walks (about_Automatic_Variables).
-    # A redirection to the variable: drive (> variable:b) fills that variable with the command's output.
-    foreach ($redirection in $Ast.FindAll({ param($n) $n -is [Management.Automation.Language.FileRedirectionAst] }, $true)) {
-        $location = $redirection.Location
-        if ($location -is [Management.Automation.Language.StringConstantExpressionAst] -and $location.Value -match '\A(?i:variable):(?<name>.+)\z') { [void] $filled.Add($Matches['name']) }
-    }
-    $match = [Management.Automation.Language.TokenKind[]] @('Imatch', 'Cmatch', 'Inotmatch', 'Cnotmatch')
-    $fills = { param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -or $node -is [Management.Automation.Language.ForEachStatementAst] -or $node -is [Management.Automation.Language.SwitchStatementAst] -or ($node -is [Management.Automation.Language.BinaryExpressionAst] -and $node.Operator -in $match) }
-    $fromFilled = { param($n) (& $isCommand $n) -or ($n -is [Management.Automation.Language.VariableExpressionAst] -and $filled.Contains((Get-PowerShellVariableName -Variable $n))) }
-    do {
-        $count = $filled.Count
-        foreach ($node in $Ast.FindAll($fills, $true)) {
-            $source = if ($node -is [Management.Automation.Language.AssignmentStatementAst]) { $node.Right } elseif ($node -is [Management.Automation.Language.BinaryExpressionAst]) { $node.Left } else { $node.Condition }
-            if (-not $source.Find($fromFilled, $true)) { continue }
-            # -match and -notmatch fill $Matches from what they match (about_Comparison_Operators).
-            if ($node -is [Management.Automation.Language.BinaryExpressionAst]) { [void] $filled.Add('Matches'); continue }
-            if ($node -is [Management.Automation.Language.SwitchStatementAst]) { foreach ($name in '_', 'PSItem', 'Matches', 'switch') { [void] $filled.Add($name) }; continue }
-            if ($node -is [Management.Automation.Language.ForEachStatementAst]) { [void] $filled.Add('foreach') }
-            $target = if ($node -is [Management.Automation.Language.ForEachStatementAst]) { $node.Variable } else { $node.Left }
-            foreach ($variable in $target.FindAll({ param($v) $v -is [Management.Automation.Language.VariableExpressionAst] }, $true)) {
-                [void] $filled.Add((Get-PowerShellVariableName -Variable $variable))
-            }
-        }
-    } while ($filled.Count -ne $count)
-    , $filled
-}
-
 # Whether a node is a variable that names a provider path and so reads an item when it runs (about_Variables, "Variable syntax with provider paths"):
 # a drive-qualified name other than env:, such as ${C:\repo\.env} or ${function:x}. A scope ($global:x) or the
 # variable: drive names an ordinary variable, and env: an environment variable, which are values, not reads.
@@ -460,14 +420,112 @@ function Test-PowerShellIndirectCall {
     if ($Node -is [Management.Automation.Language.SwitchStatementAst]) {
         return [bool] ($Node.Flags -band [Management.Automation.Language.SwitchFlags]::File)
     }
-    # By its own name, its module's (Microsoft.PowerShell.Core\ForEach-Object) or an alias.
+    # By its own name, its module's (Microsoft.PowerShell.Core\ForEach-Object) or an alias. A member's name the guard
+    # can read and that opens, reads, runs or writes nothing by its verb (% Line, % Name) is a property or a pure
+    # method, which reads no file and runs nothing.
     if ($Node -isnot [Management.Automation.Language.CommandAst] -or $Node.GetCommandName() -notmatch '(?:\A|\\)(?i:ForEach-Object)\z|\A(?:%|foreach)\z') { return $false }
     $arguments = @($Node.CommandElements | Select-Object -Skip 1)
     [bool] @($arguments | Where-Object {
-            ($_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName.Length -ge 1 -and 'MemberName'.StartsWith($_.ParameterName, [StringComparison]::OrdinalIgnoreCase)) -or
-            $_ -is [Management.Automation.Language.StringConstantExpressionAst] -or $_ -is [Management.Automation.Language.ExpandableStringExpressionAst] -or
-            $_ -is [Management.Automation.Language.VariableExpressionAst]
+            $named = $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName.Length -ge 1 -and 'MemberName'.StartsWith($_.ParameterName, [StringComparison]::OrdinalIgnoreCase)
+            $value = if ($named) { $_.Argument } else { $_ }
+            ($named -and -not $value) -or $value -is [Management.Automation.Language.ExpandableStringExpressionAst] -or
+            $value -is [Management.Automation.Language.VariableExpressionAst] -or
+            ($value -is [Management.Automation.Language.StringConstantExpressionAst] -and $value.Value -match $script:SideEffectMember)
         }).Count
+}
+
+# A member name whose verb opens, reads, copies, moves, deletes, starts, runs, writes, loads or sends something
+# (OpenText, ReadToEnd, Start, Invoke): ForEach-Object given one may read a file or run a program.
+$script:SideEffectMember = '\A(?i:Open|Read|Copy|Move|Replace|Delete|Remove|Start|Invoke|Kill|Create|Write|Append|Set|Execute|Run|Load|Download|Upload|Send|Save|Encrypt|Decrypt)'
+
+# The .NET types whose static members read no file, run no program and change nothing outside the input: text,
+# numbers, dates, paths as text, collections and PowerShell's parser. Without the "System." prefix, ignoring case.
+$script:PureType = @(
+    'regex', 'text.regularexpressions.regex', 'text.regularexpressions.regexoptions', 'math', 'string', 'char', 'convert',
+    'datetime', 'datetimeoffset', 'timespan', 'timezoneinfo', 'guid', 'version', 'uri', 'io.path', 'text.encoding',
+    'text.stringbuilder', 'stringcomparer', 'stringcomparison', 'int', 'int32', 'int64', 'long', 'double', 'decimal', 'bool',
+    'boolean', 'byte', 'bitconverter', 'array', 'collections.arraylist', 'collections.hashtable', 'linq.enumerable',
+    'collections.generic.list', 'collections.generic.dictionary', 'collections.generic.hashset', 'collections.generic.sortedset',
+    'collections.generic.queue', 'collections.generic.stack', 'collections.specialized.ordereddictionary',
+    'globalization.cultureinfo', 'management.automation.language.parser', 'management.automation.wildcardpattern'
+)
+
+# The instance methods of strings, collections, regex matches, dates and encodings, by name, ignoring case, which
+# read no file and run nothing on those types. An object of another type with a method of the same name isn't told
+# apart (ADR-0077's Known limits: FileInfo.Replace replaces a file).
+$script:PureMethod = @(
+    'Contains', 'ContainsKey', 'ContainsValue', 'StartsWith', 'EndsWith', 'IndexOf', 'IndexOfAny', 'LastIndexOf', 'LastIndexOfAny',
+    'Substring', 'Trim', 'TrimStart', 'TrimEnd', 'Split', 'Replace', 'ToLower', 'ToUpper', 'ToLowerInvariant', 'ToUpperInvariant',
+    'ToString', 'Equals', 'CompareTo', 'PadLeft', 'PadRight', 'Insert', 'Remove', 'Normalize', 'Add', 'AddRange', 'Clear', 'ToArray',
+    'ToCharArray', 'GetEnumerator', 'Where', 'ForEach', 'Match', 'Matches', 'IsMatch', 'GetString', 'GetBytes', 'Sort', 'Reverse',
+    'Peek', 'Pop', 'Push', 'Enqueue', 'Dequeue', 'Append', 'AppendLine', 'AddDays', 'AddHours', 'AddMinutes', 'AddSeconds',
+    'ToUniversalTime', 'ToLocalTime', 'GetValue', 'GetHashCode'
+)
+
+# Whether a method call reads no file and runs nothing: a static one of a type in PureType (by name, so not one held in
+# a variable), or an instance one by a name in PureMethod, written out.
+function Test-PowerShellSafeCall {
+    param([Parameter(Mandatory)] [Management.Automation.Language.InvokeMemberExpressionAst] $Node)
+
+    if ($Node.Member -isnot [Management.Automation.Language.StringConstantExpressionAst]) { return $false }
+    if (-not $Node.Static) { return $Node.Member.Value -in $script:PureMethod }
+    (Get-PowerShellTypeName -Node $Node.Expression) -in $script:PureType
+}
+
+# Whether a node is a static method call of [IO.File] or [IO.Directory], whose arguments name the files it reads or
+# writes; the guard checks them as Get-Content's arguments.
+function Test-PowerShellFileCall {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
+
+    $Node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $Node.Static -and
+    $Node.Member -is [Management.Automation.Language.StringConstantExpressionAst] -and
+    (Get-PowerShellTypeName -Node $Node.Expression) -in 'io.file', 'io.directory'
+}
+
+# A type expression's name, lower case, without "System." and a generic's arguments ([List[string]] is
+# collections.generic.list); $null for anything else, such as a variable holding a type.
+function Get-PowerShellTypeName {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
+
+    if ($Node -isnot [Management.Automation.Language.TypeExpressionAst]) { return $null }
+    $type = $Node.TypeName
+    if ($type -is [Management.Automation.Language.GenericTypeName]) { $type = $type.TypeName }
+    ($type.FullName -replace '\A(?i:System\.)', '').ToLowerInvariant()
+}
+
+# The commands that only read: PowerShell's cmdlets that get, test, join, convert, select, sort, measure or print
+# what they're given, by name or alias, and git's and gh's subcommands that only show. A command inside an argument
+# that is one of these can't change anything under a wide allow; it's still checked on its own against the rules.
+$script:ReadOnlyCommand = @(
+    'get-location', 'gl', 'pwd', 'get-content', 'gc', 'cat', 'type', 'get-childitem', 'gci', 'ls', 'dir', 'get-item', 'gi',
+    'get-itemproperty', 'gp', 'test-path', 'resolve-path', 'rvpa', 'join-path', 'split-path', 'convert-path', 'cvpa', 'get-date',
+    'out-string', 'select-object', 'select', 'where-object', 'where', '?', 'foreach-object', 'foreach', '%', 'sort-object', 'sort',
+    'group-object', 'group', 'measure-object', 'measure', 'select-string', 'sls', 'convertfrom-json', 'convertto-json',
+    'convertfrom-csv', 'convertto-csv', 'convertfrom-stringdata', 'format-table', 'ft', 'format-list', 'fl', 'write-output',
+    'echo', 'get-filehash', 'get-command', 'gcm', 'get-member', 'gm', 'get-unique', 'compare-object', 'get-random', 'out-null'
+)
+$script:ReadOnlySubcommand = @{
+    git = @('rev-parse', 'log', 'show', 'status', 'diff', 'ls-files', 'ls-tree', 'merge-base', 'describe', 'cat-file')
+    gh  = @('pr view', 'pr list', 'pr checks', 'pr diff', 'pr status', 'run view', 'run list', 'release view', 'release list', 'repo view', 'issue view', 'issue list', 'api')
+}
+
+# Whether a PowerShell command only reads (ReadOnlyCommand), by its name without a module or ".exe".
+function Test-PowerShellReadOnlyCommand {
+    param([Parameter(Mandatory)] [Management.Automation.Language.CommandAst] $CommandAst)
+
+    $name = $CommandAst.GetCommandName()
+    if (-not $name -or $CommandAst.InvocationOperator -eq 'Dot') { return $false }
+    $name = ($name -replace '\A.*[\\/]', '' -replace '(?i)\.exe\z', '').ToLowerInvariant()
+    if ($name -in $script:ReadOnlyCommand) { return $true }
+    if (-not $script:ReadOnlySubcommand.ContainsKey($name)) { return $false }
+    $words = [string[]] @($CommandAst.CommandElements | ForEach-Object { ConvertTo-PowerShellWord -Element $_ })
+    $places = @(Get-SubcommandPlace -Words $words -Start 1)
+    if (-not $places.Count) { return $false }
+    foreach ($place in $places) {
+        $sub = if ($name -eq 'gh' -and $words[$place] -cne 'api' -and $place + 1 -lt $words.Count) { "$($words[$place]) $($words[$place + 1])" } else { $words[$place] }
+        if ($sub -cnotin $script:ReadOnlySubcommand[$name]) { return $false }
+    }
+    $true
 }
 
 # A variable's name without its scope ($script:f is f); a drive-qualified one keeps its drive ($env:F).
@@ -495,7 +553,8 @@ function ConvertTo-PowerShellPlainWord {
 
 # The parts of a PowerShell command that compute a value when it runs: ( ), @( ), $( ) (in a string too) and { }.
 # Any command can sit inside one, and Claude Code's docs don't say it checks commands there, so a wide allow such as
-# "git commit *" would cover whatever they hold. A value built from expressions ('--for'+'ce') is no easier to read.
+# "git commit *" would cover whatever they hold: one that isn't read-only (Test-PowerShellReadOnlyCommand) asks. A
+# value built from expressions ('--for'+'ce') is no easier to read, and asks in an asked command, as a built value.
 $script:ComputedArgumentAst = @(
     [Management.Automation.Language.ParenExpressionAst], [Management.Automation.Language.ArrayExpressionAst],
     [Management.Automation.Language.SubExpressionAst], [Management.Automation.Language.ScriptBlockExpressionAst]
