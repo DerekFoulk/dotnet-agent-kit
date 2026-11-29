@@ -21,6 +21,7 @@ Agents work in one of two modes (ADR-0035). At the start of each task, check whi
   - **money and cloud**: the asks before spending money or touching cloud resources;
   - **deletions**: the asks before deleting anything on GitHub or unmerged work (`gh repo delete`, `gh api` writes), rewriting history, `git reset --hard` and `git clean`;
   - **installs**: the asks before installing software or modules on the owner's machine;
+  - **visibility**: the asks before making a repo public (`gh repo edit --visibility`, and `gh api` writes to its `visibility` or `private` field; owner, 2026-11-28);
   - **their enforcement**: the command guard (`KitCommandGuard.psm1` and `Invoke-CommandGuard.ps1`, ADR-0077), the `hooks` and `disableAllHooks` keys in `.claude/settings.json`, and the tests that prove each hard-limit step still asks (in `tools/tests/AgentConfig.Tests.ps1` and `tools/tests/KitCommandGuard.Tests.ps1`), wherever a change could let one of these steps run without asking;
   - **this rule**: this list, and every statement that a change to it needs the owner's yes: this paragraph, "Always ask", GIT-003, SEC-003 and `finish-work` step 5.
 

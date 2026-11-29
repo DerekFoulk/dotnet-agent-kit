@@ -73,6 +73,7 @@ Check the mode first (`Set-AgentMode.ps1` prints it). In auto mode, merge your o
   - money and cloud: the asks before spending money or touching cloud resources;
   - deletions: the asks before deleting anything on GitHub or unmerged work, rewriting history, `git reset --hard` and `git clean`;
   - installs: the asks before installing software or modules on the owner's machine;
+  - visibility: the asks before making a repo public (`gh repo edit --visibility`, and `gh api` writes to its `visibility` or `private` field);
   - their enforcement: the command guard (`KitCommandGuard.psm1` and `Invoke-CommandGuard.ps1`), the `hooks` and `disableAllHooks` keys in `.claude/settings.json`, and the tests that prove each hard-limit step still asks, wherever a change could let one of these steps run without asking;
   - this rule: this list, and every statement that a change to it needs the owner's yes: `AGENTS.md`'s "Working modes" and "Always ask", GIT-003, SEC-003 and this condition.
 
