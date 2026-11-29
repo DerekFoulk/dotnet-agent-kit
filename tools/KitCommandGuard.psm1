@@ -1116,8 +1116,10 @@ function Expand-PathGlob {
     $folder = $Path.Substring(0, $Path.LastIndexOf('/') + 1)
     $leaf = $Path.Substring($folder.Length)
     if ($leaf -notmatch '[*?[]' -or $folder -match '[*?[]') { return }
-    $directory = Join-Path $WorkingDirectory $folder
     try {
+        # Inside the try: Join-Path checks the path with the FileSystem provider, which throws for a folder name no
+        # Windows path can hold (a regex's "|" or quote: "https://x/(a|b)/[^ ]*"). Such a folder holds no file to match.
+        $directory = Join-Path $WorkingDirectory $folder
         # A file either shell would expand the glob to: PowerShell's wildcards or Bash's pattern matching, whose
         # bracket expressions also negate ([!x], [^x]) and name classes ([[:upper:]]), read as a superset by
         # ConvertFrom-BashGlob. Both ignore case here, as Windows opens a file whatever its case, so the guard tries
