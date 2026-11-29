@@ -27,7 +27,7 @@ public sealed class HostingSecurityTests
 
         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "SEC-011: set AllowedHosts to the app's own host names in appsettings.json, so host filtering rejects a request for any other host");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "SEC-011: set AllowedHosts to the app's own host names in the configuration Production reads (appsettings.json or appsettings.Production.json), so host filtering rejects a request for any other host");
     }
 
     // UseHsts leaves localhost out, so the request names a host a deployment would allow.
