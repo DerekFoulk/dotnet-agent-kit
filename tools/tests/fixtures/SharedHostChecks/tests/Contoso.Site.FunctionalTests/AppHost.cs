@@ -61,7 +61,8 @@ internal sealed class SiteHost : IAppUnderTest
         {
             host.UseDefaultServiceProvider(options =>
             {
-                options.ValidateScopes = true;
+                // KIT_FIXTURE_NO_SCOPE_VALIDATION starts it as a host that leaves ValidateScopes off would.
+                options.ValidateScopes = Environment.GetEnvironmentVariable("KIT_FIXTURE_NO_SCOPE_VALIDATION") != "true";
                 options.ValidateOnBuild = true;
             });
             host.UseEnvironment(environment);
