@@ -537,6 +537,8 @@ Describe 'Export-KitApp' {
         $kitTests = @($kitProps.SelectNodes('//ItemGroup[not(@Label="Sample app") and not(@Label="Kit tools")]/PackageVersion'))
         $kitTests.Count | Should -BeGreaterThan 3
         foreach ($node in $kitTests) {
+            # The app keeps only its own assertions package; the test of the choice above checks that one.
+            if ($node.Include -in 'FluentAssertions', 'AwesomeAssertions') { continue }
             $versions[$node.Include] | Should -Be $node.Version -Because "$($node.Include) is part of the kit's toolset"
         }
 

@@ -59,7 +59,8 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.12.0" />
   </ItemGroup>
 
-  <!-- Tests: the kit toolset (TST-005) and Microsoft's test pieces (owner approved, 2026-11-04). -->
+  <!-- Tests: the kit toolset (TST-005) and Microsoft's test pieces (owner approved, 2026-11-04). Both assertions packages
+       the intake offers (ADR-0004): the kit's tests use FluentAssertions, and an app keeps the one its profile chose. -->
   <ItemGroup>
     <!-- Benchmarks with a budget (ADR-0003, ADR-0062). A 0.x package, so its updates are the owner's to merge (ADR-0041). -->
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
@@ -67,6 +68,7 @@
          for Playwright (MIT; its axe-core engine, Deque.AxeCore.Commons, is MPL-2.0). -->
     <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.14.0" />
     <PackageVersion Include="FluentAssertions" Version="8.11.0" />
+    <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Playwright" Version="1.64.1" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />

@@ -10,12 +10,19 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
+  <!-- The assertions package, whose namespace is its name (ADR-0004): FluentAssertions in the kit. An app names its
+       profile's choice in its own Directory.Packages.props, which the kit sync never changes; MSBuild reads every
+       property before it evaluates items, so that setting wins. -->
+  <PropertyGroup>
+    <KitAssertionsPackage Condition="'$(KitAssertionsPackage)' == ''">FluentAssertions</KitAssertionsPackage>
+  </PropertyGroup>
+
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
     <PackageReference Include="xunit.v3" />
-    <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="$(KitAssertionsPackage)" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <Using Include="Xunit" />
-    <Using Include="FluentAssertions" />
+    <Using Include="$(KitAssertionsPackage)" />
   </ItemGroup>
 
   <!-- The kit's shared tests (GAP-037, ADR-0081): tools/AppTests in the kit, .kit/tools/AppTests in an app, where this

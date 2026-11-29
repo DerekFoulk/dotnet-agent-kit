@@ -320,6 +320,52 @@ function Remove-KitSamplePackage {
     $text
 }
 
+# The app's assertions package (ADR-0004): its tests use the one its profile chose. The intake at the kit commit lists
+# the assertions tools; the app keeps only the chosen one's version (CRF-004) and names it as KitAssertionsPackage, which
+# tests/Directory.Build.props references and imports. Without a choice, it's tests/Directory.Build.props' own default.
+function Set-KitAssertionsPackage {
+    param(
+        [Parameter(Mandatory)] [string] $PropsText,
+        [Parameter(Mandatory)] [string] $Checkout,
+        [string] $Package
+    )
+
+    $testProps = [IO.File]::ReadAllText((Join-Path $Checkout 'sample' 'Directory.Build.props'))
+    $default = [regex]::Match($testProps, '<KitAssertionsPackage Condition="[^"]*">([^<]+)</KitAssertionsPackage>')
+    if (-not $default.Success) {
+        # A kit commit from before the choice, which the kit sync exports as an app's base version: its tests use
+        # FluentAssertions whatever was chosen, so its props stay as they were.
+        if ($Package) { throw "The kit at this commit has no KitAssertionsPackage in sample/Directory.Build.props, so its apps can't use '$Package'." }
+        return $PropsText
+    }
+    $intake = [IO.File]::ReadAllText((Join-Path $Checkout 'templates' 'app-intake.json')) | ConvertFrom-Json -AsHashtable
+    $unit = @($intake['testKinds'] | Where-Object { $_['id'] -ceq 'unit' })
+    $offered = @($unit | ForEach-Object { $_['tools'] } | Where-Object { $_['role'] -ceq 'assertions' } | ForEach-Object { $_['package'] })
+    if (-not $Package) { $Package = $default.Groups[1].Value }
+    if ($Package -cnotin $offered) { throw "'$Package' isn't an assertions package the intake offers: $($offered -join ', ')." }
+
+    $text = $PropsText
+    foreach ($other in $offered | Where-Object { $_ -cne $Package }) {
+        $text = [regex]::Replace($text, ('(?m)^[ \t]*<PackageVersion Include="{0}" [^>]*/>\r?\n' -f [regex]::Escape($other)), '')
+    }
+    $newline = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $property = @(
+        '  <!-- The assertions package this app''s tests use, its profile''s choice (the kit''s ADR-0004): tests/Directory.Build.props'
+        '       references and imports it. -->'
+        '  <PropertyGroup>'
+        "    <KitAssertionsPackage>$Package</KitAssertionsPackage>"
+        '  </PropertyGroup>'
+        ''
+        ''
+    ) -join $newline
+    # After the central package management settings, the file's first property group.
+    $after = [regex]::Match($text, '</PropertyGroup>\r?\n\r?\n')
+    if (-not $after.Success) { throw "The kit's Directory.Packages.props has no property group to put KitAssertionsPackage after." }
+    $text = $text.Insert($after.Index + $after.Length, $property)
+    [xml] $text | Out-Null # still well-formed
+    $text
+}
+
 # Runs the app's own copy of Build-AgentRules, so its .claude/rules, .github/instructions and
 # copilot-instructions.md exist from the first commit and pass -Check. Returns the rule files as map
 # entries: they come from the kit's standards, so the kit manages them. copilot-instructions.md copies the
@@ -428,7 +474,9 @@ function Export-KitApp {
                 [IO.File]::WriteAllText($target, $text, [Text.UTF8Encoding]::new($false))
             }
             elseif ($entry.Kind -eq 'Packages') {
-                [IO.File]::WriteAllText($target, (Remove-KitSamplePackage -PropsText ([IO.File]::ReadAllText($source))), [Text.UTF8Encoding]::new($false))
+                $props = Remove-KitSamplePackage -PropsText ([IO.File]::ReadAllText($source))
+                $props = Set-KitAssertionsPackage -PropsText $props -Checkout $checkout -Package $AssertionsPackage
+                [IO.File]::WriteAllText($target, $props, [Text.UTF8Encoding]::new($false))
             }
             elseif ($entry.Kind -eq 'Settings') {
                 [IO.File]::WriteAllText($target, (Get-KitAppSettingsText -SettingsText ([IO.File]::ReadAllText($source)) -AppTools $script:KitTools), [Text.UTF8Encoding]::new($false))
