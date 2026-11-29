@@ -47,7 +47,7 @@ rules:
     scope: core
     paths: ["**/*.cs", "Directory.Build.props", ".globalconfig"]
   - id: STY-004
-    statement: "Zero warnings: warnings are errors in every build."
+    statement: "Zero warnings: warnings are errors in every build, except the diagnostics only should rules list, which stay warnings so CI shows them without failing (ADR-0090 decision 13); before a pull request is done each one is fixed or labelled where it lives (DOD-001)."
     why: "A warning nobody must fix becomes noise that hides the next real one."
     layer: owner
     basis: preference
@@ -58,7 +58,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: TreatWarningsAsErrors (compiler and NuGet warnings) and MSBuildTreatWarningsAsErrors (MSBuild task warnings); tools/tests/BuildConfig.Tests.ps1"
+        how: "build: TreatWarningsAsErrors (compiler and NuGet warnings) and MSBuildTreatWarningsAsErrors (MSBuild task warnings), less the generated block in Directory.Build.props that keeps should rules' diagnostics warnings (WarningsNotAsErrors and MSBuildWarningsNotAsErrors, which CI's -warnaserror keeps too); tools/tests/BuildConfig.Tests.ps1"
     scope: core
     paths: ["Directory.Build.props"]
   - id: STY-005
@@ -201,7 +201,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: .editorconfig's naming rules with IDE1006 at warning (the build reports a naming rule only at IDE1006's own severity), and IDE0063, IDE0300 to IDE0305, IDE0090, IDE0047, IDE0048 and IDE0330 at warning; tools/tests/BuildConfig.Tests.ps1 has a failing fixture for each"
+        how: "build: .editorconfig's naming rules with IDE1006 at warning (the build reports a naming rule only at IDE1006's own severity), and IDE0063, IDE0300 to IDE0305, IDE0090, IDE0047, IDE0048 and IDE0330 at warning; tools/tests/BuildConfig.Tests.ps1 has a failing fixture for each; while this rule is a should, the diagnostics it lists that no must rule lists stay warnings, in the build and in CI (the generated block in Directory.Build.props, ADR-0090 decision 13), and IDE1006, which STY-014 lists too, stays an error"
       - kind: advisory
         in: [kit, app]
         how: "the recommendations no analyzer checks, checked by code review: an Async suffix on a method that returns an awaitable, async or not, except where a framework or the pages say otherwise (STY-014 lists the kit's exceptions); meaningful names, abbreviations only where widely known and accepted and single letters only for simple loop counters, no double underscore, int over unsigned types, string interpolation and StringBuilder in loops, raw string literals, required properties, Func and Action over custom delegates, && and || over & and |, lambdas for event handlers, static members through their declaring type, the LINQ guidance, one statement and one declaration per line, a blank line between members, and comments on their own line, starting with a capital letter and ending with a period"
@@ -352,7 +352,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: Nullable enable; tools/tests/BuildConfig.Tests.ps1 (NullableViolation fixture); STY-005 adds the CI checks"
+        how: "build: Nullable enable; tools/tests/BuildConfig.Tests.ps1 (NullableViolation fixture); STY-005 adds the CI checks; while this rule is a should, the nullable warnings it lists stay warnings, in the build and in CI (the generated block in Directory.Build.props, ADR-0090 decision 13), and STY-005's checks, a must, still fail"
     scope: core
     paths: ["**/*.cs", "Directory.Build.props"]
   - id: STY-014

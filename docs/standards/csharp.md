@@ -471,7 +471,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: SYSLIB1045 ([GeneratedRegex]) is on in the root .globalconfig (STY-003)"
+        how: "build: SYSLIB1045 ([GeneratedRegex]) is on in the root .globalconfig (STY-003); while this rule is a should, SYSLIB1045 stays a warning, in the build and in CI (the generated block in Directory.Build.props, ADR-0090 decision 13)"
     paths: ["**/*.cs"]
   - id: CS-024
     statement: "Validate an email address with a small regular expression that checks its structure, never with a regular expression alone, and send a test email to the address a user gives."

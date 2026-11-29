@@ -282,7 +282,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: OPS-002's HealthTests check that /alive stays healthy while a readiness check fails"
+        how: "ci: OPS-002's HealthTests check that /alive stays healthy while a readiness check fails; OPS-002, a must, enforces the same test, so a failure still fails (ADR-0090 decision 13)"
     paths: ["**/Program.cs", "**/*ServiceDefaults*/**"]
   - id: OPS-011
     statement: "Every log call in an app goes through a generated, LoggerMessage-based method, not a logger extension method such as LogInformation."

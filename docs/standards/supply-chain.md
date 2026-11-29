@@ -148,7 +148,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: dotnet-ci.reusable.yml runs the CycloneDX .NET tool at the version .config/dotnet-tools.json pins, on the solution filter tools/New-ShippedSolutionFilter.ps1 writes of the projects MSBuild doesn't mark IsTestProject and whose names don't end in .Benchmarks, and uploads the SBOM, failing when it's missing; tools/tests/SharedCi.Tests.ps1 and New-ShippedSolutionFilter.Tests.ps1 check them"
+        how: "ci: dotnet-ci.reusable.yml runs the CycloneDX .NET tool at the version .config/dotnet-tools.json pins, on the solution filter tools/New-ShippedSolutionFilter.ps1 writes of the projects MSBuild doesn't mark IsTestProject and whose names don't end in .Benchmarks, and uploads the SBOM, failing when it's missing; tools/tests/SharedCi.Tests.ps1 and New-ShippedSolutionFilter.Tests.ps1 check them; while this rule is a should, a failed SBOM step is a warning (the SBOM made (SUP-009) step reports it through Write-RuleFinding), and so is a failed SharedCi.Tests check of it (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13)"
     paths: [".github/workflows/**", ".config/dotnet-tools.json"]
   - id: SUP-010
     statement: "Every public repo runs OpenSSF Scorecard through the kit's scorecard.reusable.yml on each push to main and weekly, publishing its score and uploading its findings to code scanning, with only the security-events and id-token write permissions the action documents; a private repo skips it."
@@ -163,7 +163,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: scorecard.yml in the kit and in the app template call scorecard.reusable.yml, which reads the repo's visibility from the API and skips a private repo; tools/tests/SharedCi.Tests.ps1 checks the triggers, the permissions, the pins, the skip and each publishing restriction"
+        how: "ci: scorecard.yml in the kit and in the app template call scorecard.reusable.yml, which reads the repo's visibility from the API and skips a private repo; tools/tests/SharedCi.Tests.ps1 checks the triggers, the permissions, the pins, the skip and each publishing restriction; while this rule is a should, a failed check is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13), except the pins, which SUP-008, a must, checks too"
       - kind: advisory
         in: [app]
         how: "an app made before it adds the template's scorecard.yml by hand (WorkflowByHand)"
@@ -180,7 +180,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: dotnet-ci.reusable.yml's ui job restores workloads with --version (dotnet --version), and tools/tests/SharedCi.Tests.ps1 fails on an unpinned workload install or update"
+        how: "ci: dotnet-ci.reusable.yml's ui job restores workloads with --version (dotnet --version), and tools/tests/SharedCi.Tests.ps1 fails on an unpinned workload install or update; while this rule is a should, a failed check is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13)"
     paths: [".github/workflows/**", "global.json"]
   - id: SUP-012
     statement: "Every package a restore extracts carries a signature from a trusted signer: nuget.config sets signatureValidationMode to require and trusts only nuget.org's repository certificates, the ones its service index announces, clearing any signer a config above the repo adds. The one exception is a restore on macOS, where .NET doesn't verify signatures and Microsoft advises leaving it off; there, the lock files' hashes hold a restore to the packages verified on Windows and Linux."

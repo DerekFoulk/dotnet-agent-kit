@@ -137,10 +137,10 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests send no token, and an expired, wrong-issuer and wrong-audience one, which only its key can sign, to every bookmarks endpoint and expect a 401 Problem"
+        how: "ci: the sample's FunctionalTests send no token, and an expired, wrong-issuer and wrong-audience one, which only its key can sign, to every bookmarks endpoint and expect a 401 Problem; while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13), except the check of a caller with no valid token at all, which SEC-017, a must, enforces too"
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): for each host that serves an HTTP API, TokenTests sends the host's signed-in route no token, an unsigned token, the signed-in client's token with a claim added and one signed with a new key, each made from that client's own token so none needs the app's key, and expects a 401 Problem naming the Bearer scheme, while the untouched token gets through; OpenApiDocumentTests checks that every protected operation in the OpenAPI document requires the Bearer scheme and declares 401 and 403, and that the document declares the scheme: in a host whose endpoints mostly require sign-in (AppHost's MostEndpointsRequireSignIn) every operation not on an anonymous route is protected, and in a mostly public host the operations whose endpoints require authorization; an app without that project isn't checked until TST-003's check (GAP-027)"
+        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): for each host that serves an HTTP API, TokenTests sends the host's signed-in route no token, an unsigned token, the signed-in client's token with a claim added and one signed with a new key, each made from that client's own token so none needs the app's key, and expects a 401 Problem naming the Bearer scheme, while the untouched token gets through; OpenApiDocumentTests checks that every protected operation in the OpenAPI document requires the Bearer scheme and declares 401 and 403, and that the document declares the scheme: in a host whose endpoints mostly require sign-in (AppHost's MostEndpointsRequireSignIn) every operation not on an anonymous route is protected, and in a mostly public host the operations whose endpoints require authorization; an app without that project isn't checked until TST-003's check (GAP-027); while this rule is a should, a failed TokenTests check or bearer check is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "an expired, wrong-issuer or wrong-audience token, which need the app's key to sign, until the app's own FunctionalTests send them, as the sample's do; the OpenID Connect provider, AddJwtBearer's settings under Authentication:Schemes:Bearer and dotnet user-jwts, which code review checks"
@@ -158,7 +158,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's tests check that a bookmark keeps its owner (Domain.Tests), that the repository finds and lists only the owner's rows (IntegrationTests), and that another user's bookmark is a 404, missing from the list and no conflict for the same URL, while a token whose sub is missing, blank or past 255 characters is a 403 (FunctionalTests)"
+        how: "ci: the sample's tests check that a bookmark keeps its owner (Domain.Tests), that the repository finds and lists only the owner's rows (IntegrationTests), and that another user's bookmark is a 404, missing from the list and no conflict for the same URL, while a token whose sub is missing, blank or past 255 characters is a 403 (FunctionalTests); while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "until the app follows the sample"
@@ -175,7 +175,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests check that a missing, blank or too-long title and a missing or too-long URL are validation problems that name the field without the value, and that a title and URL at their limits are saved; Domain.Tests check the domain's limits"
+        how: "ci: the sample's FunctionalTests check that a missing, blank or too-long title and a missing or too-long URL are validation problems that name the field without the value, and that a title and URL at their limits are saved; Domain.Tests check the domain's limits; while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "until the app follows the sample"

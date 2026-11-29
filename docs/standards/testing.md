@@ -121,7 +121,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "check: tools/tests/KitIntake.Tests.ps1 fails when a tool TST-005 or ADR-0003 names is missing from the list, when a tool has no license or cost label, when a non-Free one has no price, source or date, or when a default is neither Free nor free for a non-commercial app"
+        how: "check: tools/tests/KitIntake.Tests.ps1 fails when a tool TST-005 or ADR-0003 names is missing from the list, when a tool has no license or cost label, when a non-Free one has no price, source or date, or when a default is neither Free nor free for a non-commercial app; while this rule is a should, a failed check of the list is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13), and the check of labels and prices still fails, since ARC-012, a must, enforces it too"
     scope: core
     paths: ["templates/app-intake.json", "docs/standards/testing.md"]
   - id: TST-008

@@ -27,7 +27,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's IntegrationTests fail when its model has a change no migration covers (HasPendingModelChanges), and every test database the sample's tests use is built by its migrations, never EnsureCreated"
+        how: "ci: the sample's IntegrationTests fail when its model has a change no migration covers (HasPendingModelChanges), and every test database the sample's tests use is built by its migrations, never EnsureCreated; while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "code review checks for EnsureCreated and for a HasPendingModelChanges test, which the sample's InfrastructureRegistrationTests show"
@@ -114,7 +114,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's integration and functional tests run on SQL Server in a container (Testcontainers.MsSql, the image pinned in sample/tests/SqlServer/Dockerfile), each on a new database with the migrations applied, and fail in CI when Docker is missing; its load test runs on the same image, with the migrations applied first (performance.reusable.yml)"
+        how: "ci: the sample's integration and functional tests run on SQL Server in a container (Testcontainers.MsSql, the image pinned in sample/tests/SqlServer/Dockerfile), each on a new database with the migrations applied, and fail in CI when Docker is missing; its load test runs on the same image, with the migrations applied first (performance.reusable.yml); while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [kit, app]
         how: "code review checks the test projects' database setup and the app's local development setup (a container or the emulator, not SQLite or the in-memory provider), as sample/tests/SqlServer and sample/README.md show"
@@ -381,7 +381,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's InfrastructureRegistrationTests check that its database is SQL Server with an execution strategy that retries transient failures"
+        how: "ci: the sample's InfrastructureRegistrationTests check that its database is SQL Server with an execution strategy that retries transient failures; DAT-007, a must, enforces the same test, so a failure still fails (ADR-0090 decision 13)"
       - kind: advisory
         in: [kit, app]
         how: "code review checks the provider's registration and any explicit transaction"

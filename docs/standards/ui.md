@@ -37,7 +37,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: the shared .NET CI runs every E2E test an app writes, inside Microsoft's Playwright image pinned by tag and digest in the repo's .config/playwright/Dockerfile (dotnet-ci.reusable.yml, tools/Invoke-WithPlaywrightImage.ps1, ADR-0061), and the kit's web UI fixture proves the pattern in the kit's own CI, where tools/tests/WebUiFixture.Tests.ps1 holds its axe call to the tags named here"
+        how: "ci: the shared .NET CI runs every E2E test an app writes, inside Microsoft's Playwright image pinned by tag and digest in the repo's .config/playwright/Dockerfile (dotnet-ci.reusable.yml, tools/Invoke-WithPlaywrightImage.ps1, ADR-0061), and the kit's web UI fixture proves the pattern in the kit's own CI, where tools/tests/WebUiFixture.Tests.ps1 holds its axe call to the tags named here; while this rule is a should, a failed WebUiFixture.Tests check is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13); the Playwright image runs every test, so it can't warn on its own"
       - kind: advisory
         in: [kit, app]
         how: "no check finds a page without its test, so code review checks that"
@@ -124,7 +124,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the web UI fixture's axe tests run in the kit's CI (ADR-0061) and catch the part of WCAG axe can test"
+        how: "ci: the web UI fixture's axe tests run in the kit's CI (ADR-0061) and catch the part of WCAG axe can test; while this rule is a should, a failed axe test is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "an app's axe tests run in the shared .NET CI only once the app writes them (UI-002)"

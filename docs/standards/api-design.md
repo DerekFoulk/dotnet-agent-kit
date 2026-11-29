@@ -171,7 +171,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests check that an out-of-range limit or offset, and a create request with a missing, blank or too-long field, are validation problems"
+        how: "ci: the sample's FunctionalTests check that an out-of-range limit or offset, and a create request with a missing, blank or too-long field, are validation problems; while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "until the app follows the sample"

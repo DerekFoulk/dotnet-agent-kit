@@ -233,7 +233,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: CA1051 (no visible instance fields) and CA1002 (no List<T> in a member's signature: property, return type or parameter), on internal types too (STY-009), and CA2227 (collection properties are read-only), on public types only, all on through AnalysisLevel latest-all"
+        how: "build: CA1051 (no visible instance fields) and CA1002 (no List<T> in a member's signature: property, return type or parameter), on internal types too (STY-009), and CA2227 (collection properties are read-only), on public types only, all on through AnalysisLevel latest-all; STY-009, a must, lists the same three diagnostics, so they stay errors (ADR-0090 decision 13)"
       - kind: advisory
         in: [kit, app]
         how: "code review checks what the analyzers can't: an outside actor that reaches an object's private state other than through a function or property setter, such as a mutable field or collection handed out by a getter"
@@ -315,7 +315,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), LayerTests and SharedLibraryTests, fail when business code depends on infrastructure, UI or the API (CRF-006, ARC-001, ARC-003)"
+        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), LayerTests and SharedLibraryTests, fail when business code depends on infrastructure, UI or the API (CRF-006, ARC-001, ARC-003); ARC-001, ARC-003, CRF-006 and CRF-021, all musts, enforce the same tests, so a failure still fails (ADR-0090 decision 13)"
     scope: core
     paths: ["**/*.cs"]
   - id: CRF-018
