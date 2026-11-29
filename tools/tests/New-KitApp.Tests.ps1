@@ -326,6 +326,16 @@ Describe 'New-KitApp run' {
             $profileText | Should -Match '(?m)^Conditions: (.+, )?has-database=yes(,|$)' -Because 'it answers the conditions from the kit''s conditions.yml at that commit (ADR-0090)'
         }
 
+        # Test drive, 2026-11-29: the app's tests use the assertions package its answers chose; these answers leave unit
+        # tests on the intake's default, AwesomeAssertions.
+        It 'commits the assertions package the answers chose in the app''s Directory.Packages.props' {
+            $props = git -C $remote show main:Directory.Packages.props 2>$null | Out-String
+
+            $props | Should -Match '<KitAssertionsPackage>AwesomeAssertions</KitAssertionsPackage>'
+            $props | Should -Match '<PackageVersion Include="AwesomeAssertions"'
+            $props | Should -Not -Match '<PackageVersion Include="FluentAssertions"'
+        }
+
         It 'turns the commit hook on in the local copy' {
             (git -C $app config --local --get core.hooksPath) | Should -Be '.githooks'
         }

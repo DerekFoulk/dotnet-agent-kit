@@ -239,6 +239,14 @@ Describe 'New-FreshApp' {
             $versions.ContainsKey('Microsoft.CodeAnalysis.CSharp') | Should -BeFalse -Because 'the kit tools'' packages stay out of an app'
         }
 
+        # Test drive, 2026-11-29: a fresh app's tests use the assertions package of the intake's defaults, AwesomeAssertions,
+        # as a new app's do, so CI builds the probe's tests and the shared ones with it.
+        It 'uses the assertions package of the intake''s defaults' {
+            $props = Get-Content -Raw -LiteralPath (Join-Path $app 'Directory.Packages.props')
+
+            $props | Should -Match '<KitAssertionsPackage>AwesomeAssertions</KitAssertionsPackage>'
+        }
+
         # The web-api probe is the sample, a server app only its owner runs, so it carries the license entries this repo
         # adds for the sample (.config/package-licenses.json: MSAL's broker interop, ADR-0098), as an app on SQL Server
         # adds its own. The web UI fixture needs none.
