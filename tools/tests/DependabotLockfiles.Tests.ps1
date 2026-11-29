@@ -179,7 +179,7 @@ Describe 'dependabot-lockfiles.reusable.yml' {
         }
 
         It "pins GitHub's digest for the release of the pom's version, through KitPmd.psm1, stopping on any failure" {
-            $step = @($pin['steps'] | Where-Object { "$($_['run'])" -match 'Set-PmdPin' })
+            $step = @($pin['steps'] | Where-Object { $_ -and "$($_['run'])" -match 'Set-PmdPin' })
 
             $step | Should -HaveCount 1
             $step[0]['shell'] | Should -Be 'pwsh'
