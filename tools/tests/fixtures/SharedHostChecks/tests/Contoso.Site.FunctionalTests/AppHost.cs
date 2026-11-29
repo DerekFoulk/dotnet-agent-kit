@@ -42,7 +42,8 @@ internal static partial class AppHost
 
 /// <summary>
 /// The fixture site, in memory. When it signs users in, the signed-in client sends a token shaped like a JWT, which the
-/// site doesn't check; otherwise every client is anonymous.
+/// site doesn't check; otherwise every client is anonymous. On purpose, it builds the host only when it's first used,
+/// not in Start as HostUnderTest.Start asks, so the Pester test sees how the dependency injection check fails then.
 /// </summary>
 internal sealed class SiteHost : IAppUnderTest
 {

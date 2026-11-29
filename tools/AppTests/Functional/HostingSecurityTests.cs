@@ -27,7 +27,7 @@ public sealed class HostingSecurityTests
 
         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "SEC-011: set AllowedHosts to the app's own host names in appsettings.json, so host filtering rejects a request for any other host");
     }
 
     // UseHsts leaves localhost out, so the request names a host a deployment would allow.
@@ -41,7 +41,7 @@ public sealed class HostingSecurityTests
 
         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
-        response.Headers.Contains("Strict-Transport-Security").Should().BeTrue();
+        response.Headers.Contains("Strict-Transport-Security").Should().BeTrue("SEC-011: call app.UseHsts() outside Development, so a browser keeps to HTTPS");
     }
 
     [Theory]
@@ -56,7 +56,7 @@ public sealed class HostingSecurityTests
 
         using HttpResponseMessage response = await client.SendAsync(preflight, TestContext.Current.CancellationToken);
 
-        response.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+        response.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse("SEC-011: add CORS only with the origins the app trusts named, never one that allows any origin");
     }
 
     [Theory]
@@ -67,7 +67,7 @@ public sealed class HostingSecurityTests
 
         KestrelServerOptions kestrel = app.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
 
-        kestrel.AddServerHeader.Should().BeFalse();
-        kestrel.Limits.MaxRequestBodySize.Should().BeLessThanOrEqualTo(1024 * 1024);
+        kestrel.AddServerHeader.Should().BeFalse("SEC-011: set AddServerHeader to false in ConfigureKestrel, so responses don't name the server");
+        kestrel.Limits.MaxRequestBodySize.Should().BeLessThanOrEqualTo(1024 * 1024, "SEC-011: set Limits.MaxRequestBodySize to 1 MB or less in ConfigureKestrel, well under the 30 MB default");
     }
 }
