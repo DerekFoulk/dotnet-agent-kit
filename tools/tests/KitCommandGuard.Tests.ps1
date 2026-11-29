@@ -821,6 +821,31 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
     }
 }
 
+Describe 'Get-CommandGuardDecision for gh''s -R or --repo before its subcommand' {
+    # The GAP-051 follow-up (coordinator, 2026-11-29): gh takes its repository before the subcommand too, where the
+    # release and repo rules, which write "gh release" as one phrase, don't meet it.
+    It 'asks in <Tool> for <Command>, which an ask rule covers once its -R or --repo is taken out' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'gh -R o/r release delete v1 --yes' }
+        @{ Tool = 'Bash'; Command = 'gh --repo=o/r release upload v1 f.zip' }
+        @{ Tool = 'Bash'; Command = 'gh --repo o/r release create v1' }
+        @{ Tool = 'Bash'; Command = 'gh -Ro/r repo delete o/r --yes' }
+        @{ Tool = 'Bash'; Command = 'gh -R o/r repo edit --visibility public' }
+        @{ Tool = 'PowerShell'; Command = 'gh -R o/r release delete v1 --yes' }
+        @{ Tool = 'PowerShell'; Command = 'gh --repo=o/r release edit v1 --draft' }
+        @{ Tool = 'PowerShell'; Command = 'gh.exe --repo o/r release delete-asset v1 f.zip' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    It 'leaves <Command> in <Tool> to the rules: with its -R taken out, it''s a read' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'gh -R o/r release view v1' }
+        @{ Tool = 'Bash'; Command = 'gh --repo o/r pr view 8 --json state' }
+        @{ Tool = 'PowerShell'; Command = 'gh -R o/r release list' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Get-CommandGuardDecision for a kit script that runs a command' {
     # Review of the rebased branch: Invoke-WithPlaywrightImage.ps1 runs the words after its own parameters on the host
     # when no project uses Playwright, under the ./tools/* allow.
