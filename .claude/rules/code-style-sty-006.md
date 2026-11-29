@@ -6,4 +6,4 @@ paths:
 
 # Code style
 
-- STY-006 (must): Don't loosen a kit rule in a repo's own .editorconfig; an exception needs an ADR.
+- STY-006 (must for now, origin not yet traced): Don't loosen a kit rule in a repo's own .editorconfig; an exception needs an ADR.

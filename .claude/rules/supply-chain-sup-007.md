@@ -6,5 +6,5 @@ paths:
 
 # Supply chain
 
-- SUP-007 (must): Deprecated packages fail CI; a preview package needs an ADR.
+- SUP-007 (must for now, origin not yet traced): Deprecated packages fail CI; a preview package needs an ADR.
 - SUP-015 (must): Don't use deprecated components, and carefully assess the risks of using preview features.
