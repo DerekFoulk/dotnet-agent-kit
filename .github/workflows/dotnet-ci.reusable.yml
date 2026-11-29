@@ -159,9 +159,12 @@ jobs:
         run: dotnet build $env:FILTER --no-restore --configuration Release -warnaserror
 
       # The Linux job checks every project but the UI ones; these cover the UI projects too.
+      # ADR-0090 decision 13: it leaves out the analyzer and compiler IDs that stay warnings, which the build shows.
       - name: Format check
         if: runner.os == 'Windows'
-        run: dotnet format $env:FILTER --verify-no-changes --no-restore
+        env:
+          KIT: ${{ steps.kit.outputs.path }}
+        run: '& "$env:KIT/tools/Invoke-FormatCheck.ps1" -Path $env:FILTER'
 
       - name: Deprecated packages
         if: runner.os == 'Windows'
@@ -310,9 +313,13 @@ jobs:
         if: steps.projects.outputs.count != '0'
         run: dotnet build "$FILTER" --no-restore --configuration Release -warnaserror
 
+      # ADR-0090 decision 13: it leaves out the analyzer and compiler IDs that stay warnings, which the build shows.
       - name: Format check
         if: steps.projects.outputs.count != '0'
-        run: dotnet format "$FILTER" --verify-no-changes --no-restore
+        shell: pwsh
+        env:
+          KIT: ${{ steps.kit.outputs.path }}
+        run: '& "$env:KIT/tools/Invoke-FormatCheck.ps1" -Path $env:FILTER'
 
       # Microsoft Testing Platform (global.json) runs every test project; each writes a Cobertura report.
       # Browser and accessibility tests (GAP-004, GAP-033, ADR-0061): when a project uses Playwright, the tests run inside
