@@ -1277,6 +1277,65 @@ function ConvertFrom-ReadRule {
 # The programs that read every file under a folder they're given: archivers, copiers and recursive searches.
 $script:TreeReader = @('tar', 'zip', '7z', 'Compress-Archive', 'cp', 'scp', 'rsync', 'Copy-Item', 'copy', 'robocopy', 'xcopy', 'grep', 'egrep', 'rg', 'findstr', 'Select-String', 'sls')
 
+# The places in a command's words that hold no file for its program to read (review round 1): the program itself and
+# what Claude Code strips before it; every word of a command that only lists or tests names (ls, dir, stat, find,
+# Get-ChildItem, Get-Item, Test-Path, git ls-files and git status); and a search's pattern: grep's, rg's and
+# findstr's first operand, or their -e value, and the value of an option that takes a pattern or a type rather than a
+# file (-g, -t, -m, -A, -B, -C, --include and the like); Select-String's -Pattern or first operand; and git's --grep,
+# -S and -G values.
+function Get-NonFileOperand {
+    param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
+
+    $skip = [Collections.Generic.HashSet[int]]::new()
+    $start = Get-InnerStart -Words $Words -Tool $Tool
+    for ($i = 0; $i -le $start -and $i -lt $Words.Count; $i++) { [void] $skip.Add($i) }
+    if ($start -ge $Words.Count) { return , $skip }
+    $leaf = $Words[$start].Replace('\', '/')
+    $program = [regex]::Replace($leaf.Substring($leaf.LastIndexOf('/') + 1), '(?i)\.exe\z', '').ToLowerInvariant()
+    $rest = @(($start + 1)..($Words.Count - 1) | Where-Object { $_ -gt $start -and $_ -lt $Words.Count })
+    $lists = $program -in 'ls', 'dir', 'stat', 'find', 'get-childitem', 'gci', 'get-item', 'gi', 'test-path'
+    if ($program -eq 'git') {
+        $sub = @(Get-SubcommandPlace -Words $Words -Start ($start + 1) | ForEach-Object { $Words[$_] })
+        $lists = [bool] @($sub | Where-Object { $_ -cin 'ls-files', 'status' }).Count
+    }
+    if ($lists) { foreach ($k in $rest) { [void] $skip.Add($k) }; return , $skip }
+    if ($program -in 'grep', 'egrep', 'fgrep', 'rg', 'findstr') {
+        $explicit = $false
+        $positional = $null
+        for ($k = $start + 1; $k -lt $Words.Count; $k++) {
+            $word = $Words[$k]
+            if ($word -cin '-e', '--regexp') { [void] $skip.Add($k + 1); $explicit = $true; $k++ }
+            elseif ($word -cmatch '\A(?:--regexp=|-e.)') { [void] $skip.Add($k); $explicit = $true }
+            elseif ($word -cin '-g', '--glob', '-t', '--type', '-T', '--type-not', '--type-add', '-m', '--max-count', '-A', '-B', '-C', '--context', '--color', '-d', '-D', '--include', '--exclude', '--exclude-dir') { [void] $skip.Add($k + 1); $k++ }
+            elseif ($word.StartsWith('-') -and $word -ne '-') { continue }
+            elseif ($null -eq $positional) { $positional = $k }
+        }
+        if (-not $explicit -and $null -ne $positional) { [void] $skip.Add($positional) }
+    }
+    elseif ($program -in 'select-string', 'sls') {
+        $switches = 'simplematch', 'casesensitive', 'quiet', 'list', 'notmatch', 'allmatches', 'noemphasis', 'raw'
+        $pattern = $false
+        for ($k = $start + 1; $k -lt $Words.Count; $k++) {
+            $option = [regex]::Match($Words[$k], '\A-(?<name>[A-Za-z]+)(?<value>:.*)?\z', 'Singleline')
+            if (-not $option.Success) { if (-not $pattern) { [void] $skip.Add($k); $pattern = $true }; continue }
+            $name = $option.Groups['name'].Value.ToLowerInvariant()
+            if (@($switches | Where-Object { $_.StartsWith($name, [StringComparison]::Ordinal) }).Count) { continue }
+            if ($name.Length -ge 3 -and 'pattern'.StartsWith($name, [StringComparison]::Ordinal)) {
+                $pattern = $true
+                if ($option.Groups['value'].Success) { [void] $skip.Add($k) } else { [void] $skip.Add($k + 1); $k++ }
+            }
+            elseif (-not $option.Groups['value'].Success) { $k++ }
+        }
+    }
+    elseif ($program -eq 'git') {
+        for ($k = $start + 1; $k -lt $Words.Count; $k++) {
+            if ($Words[$k] -cin '--grep', '-S', '-G') { [void] $skip.Add($k + 1); $k++ }
+            elseif ($Words[$k] -cmatch '\A(?:--grep=|-S.|-G.)') { [void] $skip.Add($k) }
+        }
+    }
+    , $skip
+}
+
 # The paths a resolved command may hand a program to read, as it may spell them: each word and each of its plain and
 # expanded forms; the value in --opt=value, -Param:value, key=@file and @file; a Bash < redirection's target; on
 # Windows, each part without the trailing dots and spaces or the ":stream" Windows ignores when it opens a file
@@ -1293,9 +1352,14 @@ function Get-ReadCandidate {
     $gh = $Resolved.Words.Count -and $Resolved.Words[0] -match '(?:\A|[\\/])(?i:gh)(?:\.exe)?\z'
     $forms = @(Get-CommandWordForm -Resolved $Resolved -Tool $Tool -WorkingDirectory $WorkingDirectory)
     $words = foreach ($form in $forms) {
+        $notFile = Get-NonFileOperand -Words $form -Tool $Tool
         for ($i = 0; $i -lt $form.Count; $i++) {
+            if ($notFile.Contains($i)) { continue }
             if ($i -gt 0 -and ($form[$i - 1] -cmatch $message -or ($gh -and $form[$i - 1] -cin '-t', '-b'))) { continue }
             if ($form[$i] -match "`n" -or $form[$i] -cmatch '\A--?(?:message|title|body|notes|subject)[=:]') { continue }
+            # A glob names the files it matches, which its expanded form (Get-CommandWordForm) holds; as written it's a
+            # pattern (find -name, git's pathspecs), not a file.
+            if ($form[$i] -match '[*?]') { continue }
             $form[$i]
         }
     }
