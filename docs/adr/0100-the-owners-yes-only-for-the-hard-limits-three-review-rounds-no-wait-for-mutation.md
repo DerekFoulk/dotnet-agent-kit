@@ -7,9 +7,9 @@
 
 The owner, 2026-11-28: "I feel like the guardrails are the thing that is dragging this development out. Just please make sure we're not adding a bunch of restrictions that are not needed/warranted." An audit measured what each process rule costs, from the PR history:
 
-- **The guardrail-PR yes** (ADR-0035, owner 2026-11-10). A PR that changes any guardrail waits for the owner's yes at its head commit, and a commit pushed after his yes needs a new one. PRs 96, 118, 132, 143 and 146 needed it. Each waited 6 to 40 hours from a clean review to the yes and was open 21 to 67 hours in all; most agent PRs merge in under an hour. PR 146 needed two yeses because a merge from `main` moved its head. The list also catches changes that weaken nothing: PR 118 made gitleaks scan more commits, and PR 96 added an advisory rule to `docs/code-review.md`.
-- **Review rounds** (DOD-003, owner 2026-11-09). Reviews end at the first round with nothing blocking or should-fix, with no cap. PR 143 ran more than 11 rounds over 48 hours and 100 commits; PR 152 has run 8.
-- **Waiting for every check** (`finish-work` step 4). A merge waits for every run on the head, required or not. Mutation testing takes a median 15 minutes on a PR, against CI's 9 (the last 200 pull request runs), and it isn't required.
+- **The guardrail-PR yes** (ADR-0035, owner 2026-11-10). A PR that changes any guardrail waits for the owner's yes at its head commit, and a commit pushed after his yes needs a new one. PRs 96, 118, 132, 143 and 146 needed it. Each waited 6 to 40 hours from a clean review to the yes, and four of them were open 21 to 67 hours in all (PR 96, 6 hours); most agent PRs merge in under an hour. The list also catches changes that weaken nothing: PR 118 made gitleaks scan more commits, and PR 96 added an advisory rule to `docs/code-review.md`.
+- **Review rounds** (DOD-003, owner 2026-11-09). Reviews end at the first round with nothing blocking or should-fix, with no cap. PR 143 ran 18 rounds over 48 hours and 100 commits; PR 152 has posted 11 round reports.
+- **Waiting for every check** (`finish-work` step 4). A merge waits for every run on the head, required or not. Mutation testing isn't required, and it takes far longer: its last 10 successful pull request runs took 49 to 120 minutes (median about 80), against 7 to 13 minutes for CI's last 20 (median about 10), timed from each run's start to its last update (`gh run list --status success`).
 
 On 2026-11-15 the owner had already said, for auto mode: "don't ask for permissions for changing things like guardrail things", and preferred to undo with Git. That never reached the kit's rules.
 
@@ -49,8 +49,8 @@ Accepted by the owner, 2026-11-28, item by item. Item 7, the yes: "Yes only for 
 - DOD-003 ends the reviews at a clean round or after the third.
 - `tools/tests/AgentConfig.Tests.ps1` pins each of these. `tools/tests/RuleDrift.Tests.ps1` checks that both copies of the hard limits name every part. The kit's sync PR tells an app's agent the same (`Sync-KitApp.ps1`).
 - What gets harder: telling a change to the hard limits from another guardrail change is the agent's call, where a file holds both. The hard-limit tests decide it for the settings and the guard. A change to the list itself, or to the rule that it waits for him, is a change to the hard limits.
-- A better design for item 9 waits: `Wait-PullRequest` still waits for every run. A switch to leave out a named workflow would end its wait without mutation testing. Until then, `finish-work` stops waiting once only mutation testing is left.
-- Under these rules, the ADR-0099 PR that narrows the ask rules changes the hard limits (it rewrites the asks for force-pushing, deleting and releases), so it still needs his yes.
+- A better design for item 9 waits: `Wait-PullRequest` still waits for every run. A switch to leave out a named workflow would end its wait without mutation testing. Until then, `finish-work` stops waiting once only mutation testing is left. The switch is planned as a follow-up session, proposed with this PR.
+- Under these rules, the ADR-0101 PR that narrows the ask rules changes the hard limits (it rewrites the asks for force-pushing, deleting and releases), so it still needs his yes.
 
 ## Pillars affected
 

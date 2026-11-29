@@ -65,7 +65,7 @@ Every task runs through the same steps, in order (`AGENTS.md`, "How to work"). T
 ```mermaid
 flowchart TD
     accTitle: How one task flows
-    accDescr: The agent plans the task with a test list, and the reviewer agent reviews a non-trivial plan. In review mode the owner approves a non-trivial plan. Then for each item on the test list the agent commits a failing test, marked red, and the change that makes every test pass, marked green, and refactors. When the list is empty it runs every check, the reviewer agent reviews the branch until a round finds nothing blocking or should-fix, and it opens a pull request. CI runs, and the ruleset holds the merge until CI passes. In auto mode the agent merges; in review mode the owner does. A change to the guardrails needs the owner's yes, and release pull requests are always the owner's.
+    accDescr: The agent plans the task with a test list, and the reviewer agent reviews a non-trivial plan. In review mode the owner approves a non-trivial plan. Then for each item on the test list the agent commits a failing test, marked red, and the change that makes every test pass, marked green, and refactors. When the list is empty it runs every check, the reviewer agent reviews the branch until a round finds nothing blocking or should-fix, or for three rounds, after which the owner decides what's still open, and it opens a pull request. CI runs, and the ruleset holds the merge until CI passes; the agent doesn't wait for mutation testing. In auto mode the agent merges; in review mode the owner does. A change to the hard limits needs the owner's yes, another guardrail change merges with its undo posted on the pull request, and release pull requests are always the owner's.
     P["Plan: goal, files, test list,<br/>the five Well-Architected pillars"] --> PR{"Non-trivial?"}
     PR -- yes --> RV1["Reviewer agent reviews the plan"]
     PR -- no --> RED
@@ -82,6 +82,8 @@ flowchart TD
     RV2 -- "blocking or should-fix" --> FIX["Fix test-first, or answer with a reason"]
     FIX --> CHK
     RV2 -- "clean round" --> OPEN["Open the PR from the template"]
+    RV2 -- "third round" --> OWN["The owner decides what's still open"]
+    OWN --> OPEN
     OPEN --> CI["CI: required checks"]
     CI -- red --> FIX
     CI -- "green: the ruleset lets it merge" --> WHO{"Who merges"}
@@ -298,7 +300,7 @@ Agents work in **auto** mode unless you switch to **review** (ADR-0035):
 | Plans | The agent posts its plan and builds it | You approve each non-trivial plan first |
 | Packages | The agent adds one when the kit's sources name it, and says so in the PR | The agent asks you first |
 | CI and repo settings | The agent goes ahead, except for removing or weakening a check, changing a ruleset, branch protection or the merge settings, or turning off Dependabot alerts or security updates | The agent asks you first |
-| Merging | The agent merges its own PR once CI passes and the reviewer agent's findings are answered, and Dependabot's patch and minor updates of NuGet packages, .NET tools and the SDK (ADR-0041). A PR that changes the hard limits (secrets, main's protection, releases, money and cloud, deletions, installs, making a repo public, and what enforces them) merges on your yes, given in the chat; another guardrail change merges with its undo on the PR; a major, a 0.x package or Actions bump, and a release PR are yours | You merge, or tell the agent to for that PR |
+| Merging | The agent merges its own PR once CI passes (mutation testing aside) and the reviewer agent's findings are answered, and Dependabot's patch and minor updates of NuGet packages, .NET tools and the SDK (ADR-0041). A PR that changes the hard limits (secrets, main's protection, releases, money and cloud, deletions, installs, making a repo public, and what enforces them) merges on your yes, given in the chat; another guardrail change merges with its undo on the PR; a major, a 0.x package or Actions bump, and a release PR are yours | You merge, or tell the agent to for that PR |
 | "Won't fix" on a review finding | The agent decides, and gives the reason | You decide |
 
 In both modes, the agent asks before:

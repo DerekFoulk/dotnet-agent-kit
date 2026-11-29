@@ -14,7 +14,7 @@
 # default is 3 days. The Playwright image's entry has the wait too, but Dependabot applies none to it (GAP-046).
 # Security updates, on since 2026-11-09, don't wait. Shortening any wait here (a semver-minor-days or
 # semver-patch-days below 7 too), or narrowing it with an exclude or include list, is a guardrail change: an agent
-# merges it only on the owner's yes. Agents merge NuGet, .NET tool and SDK patch and minor updates in auto mode; majors,
+# merges it with its undo posted on the PR (AGENTS.md, "Working modes"). Agents merge NuGet, .NET tool and SDK patch and minor updates in auto mode; majors,
 # 0.x packages (BenchmarkDotNet among them), GitHub Actions bumps, and PMD, gitleaks, Playwright image, SQL Server image
 # and Locust (pip) bumps are the owner's, so a Microsoft.Playwright update, which moves with the Playwright image, is too.
 version: 2
