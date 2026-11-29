@@ -82,6 +82,28 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -Be @("App.$Ending needs functional tests, and the solution has no *.FunctionalTests project: add one (TST-003).")
     }
 
+    # The shared architecture tests check the layers' directions, so a solution with layers needs the project they're
+    # compiled into (ADR-0081).
+    It 'reports a solution with a layered project and no Architecture.Tests project, once' {
+        $messages = Get-Message @{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' }; 'App.Domain.Tests' = @{}; 'App.Web' = @{ 'Program.cs' = 'return;' } }
+
+        $messages | Should -Be @('The solution has layered projects (App.Domain, App.Web) and no *.Architecture.Tests project: add one (TST-003).')
+    }
+
+    It 'needs no Architecture.Tests project in a solution without layers' {
+        $messages = Get-Message @{ 'Tool' = @{ 'Program.cs' = 'return;' }; 'Tool.Tests' = @{} }
+
+        $messages | Should -BeNullOrEmpty
+    }
+
+    # Every new app's solution starts with no projects, and CI runs the check on it (ADR-0032).
+    It 'passes a solution with no projects' {
+        $solution = Join-Path $TestDrive "empty-$(New-Guid).slnx"
+        Set-Content -LiteralPath $solution -Value '<Solution />'
+
+        @(Get-TestMatrixProblem -Solution $solution) | Should -BeNullOrEmpty
+    }
+
     Context 'run as a script' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
