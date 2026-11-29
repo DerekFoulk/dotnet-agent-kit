@@ -921,7 +921,7 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'PowerShell'; Command = 'Import-Module ./tools/KitReview.psm1; Wait-PullRequest -Repository DerekFoulk/dotnet-agent-kit -Number 156 -For Checks' }
         @{ Tool = 'PowerShell'; Command = 'dotnet build' }
         @{ Tool = 'PowerShell'; Command = 'dotnet test --coverage --coverage-output-format cobertura --results-directory TestResults' }
-        # String commands: each asks today only through Claude Code's own prompt, which no allow rule covers.
+        # String commands, which the guard leaves to Claude Code's rules (in auto mode, its classifier).
         @{ Tool = 'Bash'; Command = 'pwsh -NoProfile -Command "./tools/Test-Scorecard.ps1"' }
         @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile -Command './tools/Build-AgentRules.ps1 -Check'" }
         @{ Tool = 'Bash'; Command = "bash -c 'git status --short'" }
