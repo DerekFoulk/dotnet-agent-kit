@@ -445,6 +445,19 @@ Describe 'Get-CommandGuardDecision for Bash' {
         Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
     }
 
+    # The GAP-051 follow-up (coordinator, 2026-11-29): env runs the command after its assignments and options, so
+    # "git reset --hard *" and "git clean *", which start at git, must see past it.
+    It 'asks for <Command>, whose command env runs an ask rule covers' -ForEach @(
+        @{ Command = 'env GIT_TRACE=1 git reset --hard HEAD~1' }
+        @{ Command = 'env A=1 B=2 git clean -fdx' }
+        @{ Command = 'env git clean -fd' }
+        @{ Command = 'env -i PATH=/usr/bin git clean -fd' }
+        @{ Command = 'env -u GIT_DIR -C . git reset --hard origin/main' }
+        @{ Command = 'cd x && env LC_ALL=C git clean -n' }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
     It 'doesn''t strip a wrapper Claude Code keeps: <Command>' -ForEach @(
         # "command -v" looks a command up rather than running it, and xargs with options is matched as xargs.
         @{ Command = 'command -v git clean -fd' }
