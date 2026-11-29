@@ -332,11 +332,14 @@ jobs:
         shell: pwsh
         env:
           KIT: ${{ steps.kit.outputs.path }}
-        run: >-
-          & "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION
-          -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP --
-          dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura
-          --results-directory "$env:RUNNER_TEMP/test-results"
+      # ADR-0090 decision 13: every test runs once, and each module ignores only its "a test failed" exit code (2), so a
+      # crash, an aborted run or a bad option still fails here. xUnit writes its XML report, one folder per module, and
+      # Test-TestReport judges each failed test by the rules its Rule traits name: a should rule's is a warning on the
+      # pull request, and every other failure fails the step.
+        run: |
+          & "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP -- dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura --results-directory "$env:RUNNER_TEMP/test-results" --results-directory-layout per-module --report-xunit-xml -- --ignore-exit-code 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:KIT/tools/Test-TestReport.ps1" -Path "$env:RUNNER_TEMP/test-results"
 
       # TST-004: 100% line coverage for *.Domain, 95% for *.Application, 90% overall. It reads the whole solution,
       # to tell a UI project (exempt, ARC-010) from a project no test loads (a failure).
