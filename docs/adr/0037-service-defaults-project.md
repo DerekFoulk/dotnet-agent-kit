@@ -57,7 +57,7 @@ Accepted, in auto mode (ADR-0035). The packages are the ones the template and Mi
 
 ## Consequences
 
-- **The sample** gets `sample/src/Bookmarks.ServiceDefaults`. Its packages join the "Sample app" group in `Directory.Packages.props`, so a new app's copy doesn't get them (ADR-0032):
+- **The sample** gets `sample/src/Bookmarks.ServiceDefaults`. Its packages join the "Sample app" group in `Directory.Packages.props`, so a new app's copy doesn't get them (ADR-0032; changed by the update of 2026-11-29 below):
   - `Microsoft.Extensions.Http.Resilience` 10.11.0;
   - `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` 10.0.14;
   - `OpenTelemetry.Extensions.Hosting` and `OpenTelemetry.Exporter.OpenTelemetryProtocol` 1.20.1;
@@ -83,7 +83,7 @@ Accepted, in auto mode (ADR-0035). The packages are the ones the template and Mi
   - the export ships the sample's project, its `.csproj` and `ServiceDefaultsExtensions.cs`, as `.kit/templates/ServiceDefaults/` in every app, the same files (CRF-003, `tools/tests/Export-KitApp.Tests.ps1` checks it). The code's namespace is `Microsoft.Extensions.Hosting`, as Microsoft's template has it, so it needs no renaming;
   - an app with a web project makes its own `src/<Name>.ServiceDefaults` from that template as one of its first projects: it copies the two files and names the `.csproj` `<Name>.ServiceDefaults.csproj`. The export writes no project itself: an app starts with none (ADR-0032). The fresh web-api app CI exports (ADR-0095) gets these packages from the export, no longer from the "Sample app" group its probe adds back.
 
-  **Known limit, not a gap:** once an app has made `src/<Name>.ServiceDefaults`, that copy is the app's, as a project made from Microsoft's template is. The kit sync keeps `.kit/templates/ServiceDefaults` current but never changes the app's project, so a later kit change to the service defaults reaches an app only when someone applies it to the app's copy.
+  **Known limit, not a gap:** once an app has made `src/<Name>.ServiceDefaults`, that copy is the app's, as a project made from Microsoft's template is. The kit sync keeps `.kit/templates/ServiceDefaults` current but never changes the app's project, so a later kit change to the service defaults reaches an app only when someone applies it to the app's copy. It isn't silent: the kit sync PR's diff of `.kit/templates/ServiceDefaults` shows what changed, and when the change comes with shared host checks that test it, the app's FunctionalTests fail on that PR until the app's copy has it.
 - **Not checked:** the exported telemetry itself isn't asserted, which would need a test collector. (**Update, 2026-11-10:** `TelemetryTests` now sees a trace reach the exporter's documented `OtlpTraceExporter` HttpClient when an endpoint is set, and nothing without one; the payload itself still isn't checked.) Nor is `/health` turning Unhealthy when the database can't be reached: an in-memory SQLite database can't be made unreachable from a test.
 
 ## Pillars affected

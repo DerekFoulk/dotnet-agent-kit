@@ -537,7 +537,8 @@ Describe 'Export-KitApp' {
         }
         # Kit-managed, so the sync keeps the template current; the project an app makes from it is the app's.
         $manifest = Get-Content -Raw (Join-Path $app '.kit/manifest.json') | ConvertFrom-Json -AsHashtable
-        @($manifest['files'] | ForEach-Object { $_['path'] }) | Should -Contain '.kit/templates/ServiceDefaults/ServiceDefaultsExtensions.cs'
+        $managed = @($manifest['files'] | ForEach-Object { $_['path'] })
+        foreach ($file in $files.Keys) { $managed | Should -Contain ".kit/templates/ServiceDefaults/$file" }
     }
 
     # GAP-033 (ADR-0061): the shared CI runs an app's browser tests in the Playwright image its own pin names, and the

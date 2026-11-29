@@ -34,9 +34,9 @@
   </ItemGroup>
 
   <!-- Service defaults (ADR-0037, auto mode): the packages the ServiceDefaults project references, named by Microsoft's
-       health-check and OpenTelemetry docs. Every app keeps them: it makes its ServiceDefaults project from the sample's,
-       which the export ships as .kit/templates/ServiceDefaults, and the shared host checks its FunctionalTests compile
-       test that project (ADR-0081). -->
+       resilience and OpenTelemetry docs. Every app keeps them: it makes its ServiceDefaults project from the sample's,
+       which the export ships as .kit/templates/ServiceDefaults, and its FunctionalTests test that project through the
+       kit's shared host checks (ADR-0081). -->
   <ItemGroup Label="Service defaults">
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
