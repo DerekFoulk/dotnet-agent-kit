@@ -106,6 +106,7 @@ Describe 'the kit''s shared authorization checks' {
         $result.Output | Should -Match '"post /admin/notices"'
         $result.Output | Should -Match '"get /admin/feed"'
         $result.Output | Should -Match '"get /staff"'
+        $result.Output | Should -Match 'because SEC-008, SEC-017: every protected operation needs a bearer token, and says it may answer 401 or 403: '
         $result.Output | Should -Not -Match '"get /"'
         $result.Output | Should -Not -Match '"get /admin/status"'
     }
@@ -169,7 +170,7 @@ Describe 'the kit''s shared authorization checks' {
         $result.Output | Should -Match ($row -f 'an unsigned token')
         $result.Output | Should -Match ($row -f 'a token whose claims changed after it was signed')
         $result.Output | Should -Match ($row -f "a token signed with a key the host doesn't trust")
-        $result.Output | Should -Match 'to be HttpStatusCode\.Unauthorized \{value: 401\} because an unsigned token is no signed-in user, but found HttpStatusCode\.OK'
+        $result.Output | Should -Match 'to be HttpStatusCode\.Unauthorized \{value: 401\} because SEC-008: an unsigned token is no signed-in user, so the host must check each token''s signature, issuer, audience and lifetime'
         $result.Output | Should -Not -Match ($row -f 'no token')
         $result.Output | Should -Not -Match 'failed Kit\.AppTests\.Functional\.TokenTests\.TheSignedInClientsBearerTokenGetsThrough'
         $result.Output | Should -Match 'failed: 3\b'
@@ -184,6 +185,17 @@ Describe 'the kit''s shared authorization checks' {
 
         $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.TokenTests\.AHostThatSignsNobodyIn'
         $result.Output | Should -Match 'because an authentication scheme signs users in \(HostUnderTest\.SignsUsersIn\), but found .*\{"Bearer"\}'
+    }
+
+    # Test drive, 2026-11-29: the health checks fail a site with no health endpoints, the fixture's (it has no
+    # ServiceDefaults project), and say which rule and what to map, even where an endpoint is looked up.
+    It 'fail a site with no health endpoints, naming OPS-002 and what to map' {
+        $result = Invoke-SiteCheck -Class HealthTests -MostEndpointsRequireSignIn $false
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.HealthTests\.AHealthEndpointAnswersAnAnonymousProbeWithTheStatusOnlyInProduction'
+        $result.Output | Should -Match 'because OPS-002: map /health and /alive in every environment, for anonymous callers'
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.HealthTests\.AHealthEndpointIsTimeBoxed'
+        $result.Output | Should -Not -Match 'Sequence contains no matching element'
     }
 
     # Test drive, 2026-11-29: a failing host check said what it found, not which rule it checks or what to change. The
