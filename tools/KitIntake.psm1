@@ -338,10 +338,11 @@ function Get-KitPreferencePath {
 
 # Reads a developer's preferences file and checks each preference: their words, the date, where they said it, and
 # a pick for a preference that answers an intake question. A missing file is no preferences: a new kit user has none.
+# No preferences is no output, which a caller reads as $null: Get-KitIntakeDefault takes that as none.
 function Read-KitPreference {
     param([string] $Path = (Get-KitPreferencePath))
 
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return @() }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return }
     try { $file = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json -AsHashtable }
     catch { throw "The preferences file $Path isn't valid JSON: $($_.Exception.Message)" }
     if ($file -isnot [Collections.IDictionary]) { throw "The preferences file $Path isn't a JSON object." }
