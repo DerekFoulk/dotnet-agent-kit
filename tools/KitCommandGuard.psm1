@@ -62,14 +62,15 @@ function Get-AskedCommand {
         $subcommand = if ($parts.Count -gt 1) { $parts[1].TrimStart('*').Split('*')[0] }
         $subcommand = if ($subcommand -and -not $subcommand.StartsWith('-')) { $subcommand }
         # The rule's fixed text past its program and a subcommand that is a name: an option ("-X", "--force") or a
-        # refspec (":", "+"), maybe quoted, starts its word; anything else ("/..", "create") a built value inside a
-        # word could make, so InWord.
+        # refspec (":", "+"), maybe quoted, starts its word, and a path (./tools/Install-PlaywrightBrowser) is the
+        # script a command runs, in the subcommand's place, which Test-AskedCommand checks; a name ("create",
+        # "install") or a parent segment ("/..") a built value inside a word could make, so InWord.
         $tail = @(($parts | Select-Object -Skip 1) -join ' ' -split '[*\s]' | Where-Object { $_ })
         if ($subcommand -cmatch '\A[A-Za-z][A-Za-z0-9-]*\z' -and $tail.Count -and $tail[0] -ceq $subcommand) { $tail = @($tail | Select-Object -Skip 1) }
         [pscustomobject]@{
             Program    = if ($program.Success) { $program.Value } else { $parts[0] }
             Subcommand = $subcommand
-            InWord     = [bool] @($tail | Where-Object { $_[0] -notin '-', '+', ':', "'", '"' }).Count
+            InWord     = [bool] @($tail | Where-Object { $_[0] -notin '-', '+', ':', "'", '"' -and ($_.Contains('..') -or $_ -notmatch '[\\/]') }).Count
         }
     }
 }
@@ -181,8 +182,10 @@ function Test-PowerShellConstantList {
 }
 
 # Each command in a PowerShell command line, from PowerShell's own parser: Words holds the command as it will run
-# ("&" or "." first when it's invoked with one), and Built, beside each word, the variable that makes it a value known
-# only when the command runs (or $null). Runs names code that runs inside an argument: ( ), @( ), $( ) or { }, or a
+# ("&" or "." first when it's invoked with one), with a variable the input set to a constant read as its value
+# (Get-PowerShellFixedVariable), and Built, beside each word, the variable that makes it a value known only when the
+# command runs (or $null), and Inert whether such a word can't be an option (Test-PowerShellOneString). Runs names
+# code that runs inside an argument: ( ), @( ), $( ) or { }, or a
 # variable the input fills from a command's output. Throws when the text doesn't parse, since PowerShell won't run it
 # either and nothing it holds can be resolved.
 function Get-PowerShellCommand {
@@ -194,6 +197,7 @@ function Get-PowerShellCommand {
     if ($errors.Count) { throw "PowerShell can't parse it: $($errors[0].Message)" }
 
     $fromCommand = Get-PowerShellFilledVariable -Ast $ast
+    $fixed = Get-PowerShellFixedVariable -Ast $ast
     $isCommand = { param($node) $node -is [Management.Automation.Language.CommandAst] }
     # A variable that names a provider path, such as ${C:\repo\.env}, reads that item as the input runs, as Get-Content
     # would, and a method call ([IO.File]::ReadAllText(...)) can read a file or run a program as a command can,
@@ -214,6 +218,8 @@ function Get-PowerShellCommand {
             'Dot' { $words.Add('.'); $built.Add($null) }
         }
         $plainWords = [Collections.Generic.List[string]]::new($words)
+        # Beside each word, whether it's a built one-string word that can't be an option (Test-PowerShellOneString).
+        $inert = [Collections.Generic.List[bool]]::new()
         $nameAt = $words.Count
         $stopped = $false
         foreach ($element in $commandAst.CommandElements) {
@@ -226,6 +232,13 @@ function Get-PowerShellCommand {
             $stopped = $element -is [Management.Automation.Language.StringConstantExpressionAst] -and
                 $element.StringConstantType -eq 'BareWord' -and $element.Value -ceq '--%'
             if ($stopped) { continue }
+            while ($inert.Count -lt $words.Count) { $inert.Add($false) }
+            $value = Resolve-PowerShellFixedWord -Element $element -Fixed $fixed
+            if ($null -ne $value) {
+                # A variable a top-level statement set to a constant (Get-PowerShellFixedVariable), read as its value.
+                $words.Add($value); $plainWords.Add($value); $built.Add($null); $inert.Add($false)
+                continue
+            }
             $words.Add((ConvertTo-PowerShellWord -Element $element))
             $plain = ConvertTo-PowerShellPlainWord -Element $element
             if ($null -ne $plain) { $plainWords.Add($plain) }
@@ -236,7 +249,9 @@ function Get-PowerShellCommand {
             # Assigned first: $( ) of an if that writes nothing would add an empty entry, not $null.
             $builtBy = if ($variable) { $variable.Extent.Text } elseif (-not (Test-PowerShellLiteral -Element $element)) { $element.Extent.Text } else { $null }
             $built.Add($builtBy)
+            $inert.Add([bool] $builtBy -and (Test-PowerShellOneString -Element $element))
         }
+        while ($inert.Count -lt $words.Count) { $inert.Add($false) }
         $name = $words[$nameAt]
         $runs = $commandAst.Find({ param($node) $node.GetType() -in $script:ComputedArgumentAst }, $true)
         if (-not $runs) { $runs = $readsItem }
@@ -247,10 +262,95 @@ function Get-PowerShellCommand {
             Words      = $words.ToArray()
             PlainWords = $plainWords.ToArray()
             Built      = $built.ToArray()
+            Inert      = $inert.ToArray()
             Native     = -not (Test-PowerShellCommandName -Name $name)
             Runs       = if ($runs) { $runs.Extent.Text } else { $null }
         }
     }
+}
+
+# The variables a PowerShell input sets to a constant, by name (ignoring case), with their values: each top-level
+# statement "$name = 'text'" (or a number), which runs before every statement after it. A name counts only when the
+# input assigns it nowhere else (a foreach, another assignment, any scope's), uses it nowhere before that statement,
+# and nothing in the input can set a variable by another route: dot-sourcing, Invoke-Expression, the *-Variable and
+# Tee-Object cmdlets, a -OutVariable-style common parameter, the variable: drive or [ref]. An automatic variable is
+# never read as fixed. A module the input imports that sets one isn't seen (ADR-0077's Known limits).
+function Get-PowerShellFixedVariable {
+    param([Parameter(Mandatory)] [Management.Automation.Language.ScriptBlockAst] $Ast)
+
+    $fixed = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
+    if (-not $Ast.EndBlock -or $Ast.Extent.Text -match '(?i)variable:|\[ref\]') { return $fixed }
+    $setter = '^(?i:Invoke-Expression|iex|Set-Variable|sv|New-Variable|nv|Clear-Variable|clv|Remove-Variable|rv|Tee-Object|tee)$'
+    $common = '^(?i:OutV|ov$|PipelineV|pv$|ErrorV|ev$|WarningV|wv$|InformationV|iv$)'
+    foreach ($commandAst in $Ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true)) {
+        if ($commandAst.InvocationOperator -eq 'Dot' -or $commandAst.GetCommandName() -match $setter) { return $fixed }
+        if (@($commandAst.CommandElements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -match $common }).Count) { return $fixed }
+    }
+    $automatic = '_', 'PSItem', 'args', 'input', 'Matches', 'this', 'foreach', 'switch', 'PSBoundParameters', 'MyInvocation', 'null', 'true', 'false', 'LASTEXITCODE', 'PSCmdlet'
+    $variables = @($Ast.FindAll({ param($n) $n -is [Management.Automation.Language.VariableExpressionAst] }, $true))
+    $assignments = @($Ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] }, $true))
+    $loops = @($Ast.FindAll({ param($n) $n -is [Management.Automation.Language.ForEachStatementAst] -or $n -is [Management.Automation.Language.ParameterAst] }, $true))
+    foreach ($statement in $Ast.EndBlock.Statements) {
+        if ($statement -isnot [Management.Automation.Language.AssignmentStatementAst] -or $statement.Operator -ne 'Equals') { continue }
+        $target = $statement.Left
+        $constant = if ($statement.Right -is [Management.Automation.Language.CommandExpressionAst]) { $statement.Right.Expression }
+        if ($target -isnot [Management.Automation.Language.VariableExpressionAst] -or $target.VariablePath.IsDriveQualified -or
+            $constant -isnot [Management.Automation.Language.ConstantExpressionAst]) { continue }
+        $name = Get-PowerShellVariableName -Variable $target
+        if ($name -in $automatic -or $fixed.ContainsKey($name)) { continue }
+        $named = { param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and (Get-PowerShellVariableName -Variable $node) -eq $name }
+        $setTwice = @($assignments | Where-Object { $_ -ne $statement -and $_.Left.Find($named, $true) }).Count -or
+            @($loops | Where-Object { ($_.PSObject.Properties['Variable'] -and (& $named $_.Variable)) -or ($_.PSObject.Properties['Name'] -and (& $named $_.Name)) }).Count
+        $usedBefore = @($variables | Where-Object { (& $named $_) -and $_.Extent.StartOffset -lt $statement.Extent.StartOffset }).Count
+        if (-not $setTwice -and -not $usedBefore) { $fixed[$name] = [string] $constant.Value }
+    }
+    # A name assigned twice by top-level statements is set twice: drop each one another assignment names.
+    foreach ($name in @($fixed.Keys)) {
+        $named = { param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and (Get-PowerShellVariableName -Variable $node) -eq $name }
+        if (@($assignments | Where-Object { $_.Left.Find($named, $true) }).Count -ne 1) { [void] $fixed.Remove($name) }
+    }
+    $fixed
+}
+
+# The value one PowerShell argument has when every variable in it is one the input set to a constant (Fixed): the
+# variable alone, or a string whose nested expressions are all such variables, with each replaced by its value; or
+# $null when it isn't one of these.
+function Resolve-PowerShellFixedWord {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Element, [Parameter(Mandatory)] [AllowEmptyCollection()] [Collections.Generic.Dictionary[string, string]] $Fixed)
+
+    if (-not $Fixed.Count) { return $null }
+    $isFixed = { param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and -not $node.Splatted -and -not $node.VariablePath.IsDriveQualified -and $Fixed.ContainsKey((Get-PowerShellVariableName -Variable $node)) }
+    if (& $isFixed $Element) { return $Fixed[(Get-PowerShellVariableName -Variable $Element)] }
+    if ($Element -isnot [Management.Automation.Language.ExpandableStringExpressionAst] -or $Element.StringConstantType -notin 'BareWord', 'DoubleQuoted') { return $null }
+    $nested = @($Element.NestedExpressions)
+    if (-not $nested.Count -or @($nested | Where-Object { -not (& $isFixed $_) }).Count) { return $null }
+    # Each nested expression's text by its place in the source, so a literal "`$x" elsewhere in the string stays.
+    $start = $Element.Extent.StartOffset + [int] ($Element.StringConstantType -eq 'DoubleQuoted')
+    $source = $Element.Extent.Text.Substring($start - $Element.Extent.StartOffset, $Element.Extent.Text.Length - [int] ($Element.StringConstantType -eq 'DoubleQuoted') * 2)
+    # Only when the string has no backtick escape, so its text as written is its value but for the variables.
+    if ($source.Contains('`')) { return $null }
+    $text = [Text.StringBuilder]::new()
+    $at = 0
+    foreach ($node in $nested | Sort-Object { $_.Extent.StartOffset }) {
+        $offset = $node.Extent.StartOffset - $start
+        [void] $text.Append($source.Substring($at, $offset - $at)).Append($Fixed[(Get-PowerShellVariableName -Variable $node)])
+        $at = $offset + $node.Extent.Text.Length
+    }
+    [void] $text.Append($source.Substring($at))
+    $text.ToString()
+}
+
+# Whether a PowerShell argument is one string a native program gets as one word, whatever its variables hold, and
+# starts with fixed text other than "-", so it can't be an option or a refspec: a double-quoted or bare string with
+# a variable after its first character ("repos/$r/x", repos/$r/x). A variable alone isn't one: a list in it gives a
+# word per element.
+function Test-PowerShellOneString {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Element)
+
+    if ($Element -isnot [Management.Automation.Language.ExpandableStringExpressionAst] -or $Element.StringConstantType -notin 'BareWord', 'DoubleQuoted') { return $false }
+    $start = $Element.Extent.StartOffset + [int] ($Element.StringConstantType -eq 'DoubleQuoted')
+    if (@($Element.NestedExpressions | Where-Object { $_.Extent.StartOffset -eq $start }).Count) { return $false }
+    $Element.Value.Length -and $Element.Value[0] -ne '-' -and $Element.Extent.Text[$start - $Element.Extent.StartOffset] -ne '`'
 }
 
 # The words a native program receives from the text after PowerShell's stop-parsing token (--%), which PowerShell

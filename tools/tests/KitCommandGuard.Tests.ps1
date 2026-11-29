@@ -700,10 +700,8 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         # Review rounds 1 and 2: a variable's value is known only when the command runs, however it was set.
         @{ Command = "`$f = '--for' + 'ce'; git push origin `$f" }
         @{ Command = "foreach (`$f in '--force') { git push origin `$f }" }
-        @{ Command = "`$F = '-f'; git push origin ""x`$f""" }
         @{ Command = "Set-Variable p --force; git push origin `$p" }
         @{ Command = "Write-Output '--force' -OutVariable p; git push origin `$p" }
-        @{ Command = "`$p = 'push'; git -C . `$p --force origin main" }
         # The program ./*playwright.ps1 names, with a built subcommand that could be "install".
         @{ Command = './fixtures/x/playwright.ps1 $a' }
         # A splat past a one-word rule, *Initialize-DevMachine*-I*: its program is its first literal part.
@@ -717,6 +715,9 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
     # block, by a cmdlet or code the guard can't read, to a list, or alone, which may splat a list into several words.
     It 'asks for <Command>, whose variable makes an asked form or could' -ForEach @(
         @{ Command = "`$c = '--force'; git push origin `$c" }
+        # A variable's name ignores case, and a subcommand can come from one too.
+        @{ Command = "`$F = '-f'; git push origin ""`$f""" }
+        @{ Command = "`$p = 'push'; git -C . `$p --force origin main" }
         @{ Command = "`$b = ':main'; git push origin ""`$b""" }
         @{ Command = "`$c = 'x'; `$c = '--force'; git push origin `$c" }
         @{ Command = "git push origin `$c; `$c = 'x'" }
