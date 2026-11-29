@@ -1634,28 +1634,68 @@ function Get-StringGuardDecision {
     $null
 }
 
-# The rules in force for the project from one of its permission lists, ask or deny: .claude/settings.json's, and
-# .claude/settings.local.json's when it exists (review mode adds its asks there, ADR-0035). A Read rule anchored with
-# one "/" is relative to the settings source, the project (Claude Code's permissions page), so it comes back with that
-# folder as its absolute "//" path. Throws when either file can't be read, since the guard can't check anything
-# without them.
-function Get-ProjectRule {
-    param([Parameter(Mandatory)] [string] $ProjectDir, [Parameter(Mandatory)] [ValidateSet('ask', 'deny')] [string] $List)
+# The ask and Read deny rules in force for one hook call, from every settings file Claude Code combines them from
+# (its settings page: "Claude Code combines the permission rules from every settings level"), as far as they are
+# files: the project's .claude/settings.json and settings.local.json in ProjectDir; the same two of the checkout the
+# input's cwd is in, when that's another (a worktree, whose settings.local.json Set-AgentMode writes); the user's
+# settings.json in UserSettingsDir; and managed-settings.json and managed-settings.d/*.json in ManagedSettingsDir
+# (the managed settings page). Only the project's settings.json must exist. Throws when a file that exists can't be
+# read, since the guard can't check anything without its rules.
+function Get-GuardRule {
+    param([Parameter(Mandatory)] [string] $ProjectDir, [string] $WorkingDirectory, [string] $UserSettingsDir, [string] $ManagedSettingsDir)
 
-    foreach ($name in 'settings.json', 'settings.local.json') {
-        $path = Join-Path $ProjectDir '.claude' $name
-        if ($name -eq 'settings.local.json' -and -not (Test-Path -LiteralPath $path)) { continue }
-        $settings = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
-        # Assigned, not taken from an if expression, which would unwrap a one-rule list into its string.
-        $rules = $null
-        if ($settings -is [Collections.IDictionary] -and $settings['permissions'] -is [Collections.IDictionary]) { $rules = $settings['permissions'][$List] }
-        if ($null -eq $rules) { continue }
-        if ($rules -isnot [Collections.IList] -or @($rules | Where-Object { $_ -isnot [string] }).Count) {
-            throw "permissions.$List in .claude/$name isn't a list of rules."
+    $sources = [Collections.Generic.List[object]]::new()
+    $sources.Add(@{ Path = Join-Path $ProjectDir '.claude' 'settings.json'; Root = $ProjectDir; Optional = $false })
+    $sources.Add(@{ Path = Join-Path $ProjectDir '.claude' 'settings.local.json'; Root = $ProjectDir; Optional = $true })
+    $checkout = if ($WorkingDirectory) { Find-CheckoutRoot -Directory $WorkingDirectory }
+    if ($checkout -and -not [string]::Equals([IO.Path]::GetFullPath($checkout).TrimEnd('\', '/'), [IO.Path]::GetFullPath($ProjectDir).TrimEnd('\', '/'), [StringComparison]::OrdinalIgnoreCase)) {
+        foreach ($name in 'settings.json', 'settings.local.json') { $sources.Add(@{ Path = Join-Path $checkout '.claude' $name; Root = $checkout; Optional = $true }) }
+    }
+    if ($UserSettingsDir) { $sources.Add(@{ Path = Join-Path $UserSettingsDir 'settings.json'; Root = $UserSettingsDir; Optional = $true }) }
+    if ($ManagedSettingsDir) {
+        $sources.Add(@{ Path = Join-Path $ManagedSettingsDir 'managed-settings.json'; Root = $ManagedSettingsDir; Optional = $true })
+        $drop = Join-Path $ManagedSettingsDir 'managed-settings.d'
+        if (Test-Path -LiteralPath $drop -PathType Container) {
+            foreach ($file in Get-ChildItem -LiteralPath $drop -Filter '*.json' -File -ErrorAction Stop | Sort-Object Name) { $sources.Add(@{ Path = $file.FullName; Root = $ManagedSettingsDir; Optional = $true }) }
         }
-        foreach ($rule in $rules) {
-            if ($rule -match '\ARead\(/(?!/)(?<path>.*)\)\z') { "Read(/$(ConvertTo-PosixPath -Path $ProjectDir)/$($Matches['path']))" } else { $rule }
-        }
+    }
+    $ask = [Collections.Generic.List[string]]::new()
+    $deny = [Collections.Generic.List[string]]::new()
+    foreach ($source in $sources) {
+        if ($source.Optional -and -not (Test-Path -LiteralPath $source.Path -PathType Leaf)) { continue }
+        foreach ($rule in Read-SettingsRule -Path $source.Path -Root $source.Root -List ask) { $ask.Add($rule) }
+        foreach ($rule in Read-SettingsRule -Path $source.Path -Root $source.Root -List deny) { if ($rule.StartsWith('Read(', [StringComparison]::Ordinal)) { $deny.Add($rule) } }
+    }
+    [pscustomobject]@{ Ask = $ask.ToArray(); ReadDeny = $deny.ToArray() }
+}
+
+# The folder at or above Directory that holds a .git folder or file (a checkout or a worktree), or nothing.
+function Find-CheckoutRoot {
+    param([Parameter(Mandatory)] [string] $Directory)
+
+    $current = [IO.DirectoryInfo]::new([IO.Path]::GetFullPath($Directory))
+    while ($current) {
+        if (Test-Path -LiteralPath (Join-Path $current.FullName '.git')) { return $current.FullName }
+        $current = $current.Parent
+    }
+}
+
+# The rules of one permission list, ask or deny, in one settings file. A Read rule anchored with one "/" is relative
+# to the settings source (Claude Code's permissions page), the folder Root, so it comes back with that folder as its
+# absolute "//" path. Throws when the file can't be read or the list isn't a list of rules.
+function Read-SettingsRule {
+    param([Parameter(Mandatory)] [string] $Path, [Parameter(Mandatory)] [string] $Root, [Parameter(Mandatory)] [ValidateSet('ask', 'deny')] [string] $List)
+
+    $settings = Get-Content -LiteralPath $Path -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop
+    # Assigned, not taken from an if expression, which would unwrap a one-rule list into its string.
+    $rules = $null
+    if ($settings -is [Collections.IDictionary] -and $settings['permissions'] -is [Collections.IDictionary]) { $rules = $settings['permissions'][$List] }
+    if ($null -eq $rules) { return }
+    if ($rules -isnot [Collections.IList] -or @($rules | Where-Object { $_ -isnot [string] }).Count) {
+        throw "permissions.$List in $Path isn't a list of rules."
+    }
+    foreach ($rule in $rules) {
+        if ($rule -match '\ARead\(/(?!/)(?<path>.*)\)\z') { "Read(/$(ConvertTo-PosixPath -Path $Root)/$($Matches['path']))" } else { $rule }
     }
 }
 
@@ -1856,7 +1896,12 @@ function ConvertTo-AskDecision {
 # permission rules (and any other tool's call alone). ProjectDir is where .claude/ is; when it's empty, the input's
 # cwd. Anything that goes wrong asks, so a failure never lets a command through unchecked.
 function Invoke-CommandGuard {
-    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $InputJson, [Parameter(Mandatory)] [AllowEmptyString()] [string] $ProjectDir)
+    param(
+        [Parameter(Mandatory)] [AllowEmptyString()] [string] $InputJson, [Parameter(Mandatory)] [AllowEmptyString()] [string] $ProjectDir,
+        # The user's settings folder (~/.claude, or CLAUDE_CONFIG_DIR) and the managed settings folder, whose rules
+        # count too (Get-GuardRule); left out, the guard reads the project's alone.
+        [string] $UserSettingsDir, [string] $ManagedSettingsDir
+    )
 
     try {
         $hookInput = $InputJson | ConvertFrom-Json -AsHashtable -ErrorAction Stop
@@ -1868,8 +1913,8 @@ function Invoke-CommandGuard {
         $directory = if ($ProjectDir) { $ProjectDir } else { $cwd }
         # A glob expands where the shell runs the command: the input's cwd, or the project when there's none.
         $workingDirectory = if ($cwd) { $cwd } else { $directory }
-        $deny = @(Get-ProjectRule -ProjectDir $directory -List deny | Where-Object { $_.StartsWith('Read(', [StringComparison]::Ordinal) })
-        $reason = Get-CommandGuardDecision -Tool $tool -Command $command -AskRules @(Get-ProjectRule -ProjectDir $directory -List ask) -ReadDenyRules $deny -WorkingDirectory $workingDirectory
+        $rules = Get-GuardRule -ProjectDir $directory -WorkingDirectory $workingDirectory -UserSettingsDir $UserSettingsDir -ManagedSettingsDir $ManagedSettingsDir
+        $reason = Get-CommandGuardDecision -Tool $tool -Command $command -AskRules $rules.Ask -ReadDenyRules $rules.ReadDeny -WorkingDirectory $workingDirectory
     }
     catch {
         $reason = "The command guard (ADR-0077) failed, so it asks: $($_.Exception.Message)"

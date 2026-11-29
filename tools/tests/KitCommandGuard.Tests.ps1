@@ -67,6 +67,19 @@ Describe 'Invoke-CommandGuard' {
         Invoke-CommandGuard -InputJson $json -ProjectDir $project | Should -BeLike '*gh pr merge*'
     }
 
+    It 'reads the managed settings'' rules, from managed-settings.json and managed-settings.d' {
+        $managed = Join-Path $TestDrive ([guid]::NewGuid())
+        New-Item -ItemType Directory -Path (Join-Path $managed 'managed-settings.d') -Force | Out-Null
+        Set-Content -Path (Join-Path $managed 'managed-settings.d' '10-reads.json') -Value '{"permissions":{"deny":["Read(//**/secret.txt)"]}}'
+        $json = New-HookInput 'Bash' 'gh pr create --title x --body-file ./secret.txt'
+        Invoke-CommandGuard -InputJson $json -ProjectDir $project -ManagedSettingsDir $managed | Should -BeLike '*secret.txt*'
+    }
+
+    It 'reads no rules from a user or managed settings folder with no settings in it' {
+        $none = Join-Path $TestDrive ([guid]::NewGuid())
+        Invoke-CommandGuard -InputJson (New-HookInput 'PowerShell' 'git push origin x') -ProjectDir $project -UserSettingsDir $none -ManagedSettingsDir $none | Should -BeNullOrEmpty
+    }
+
     It 'expands a glob against the input''s cwd, where the shell runs the command' {
         $tools = Join-Path $project 'tools'
         New-Item -ItemType Directory -Path $tools -Force | Out-Null
