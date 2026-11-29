@@ -2,7 +2,7 @@
 topic: definition-of-done
 rules:
   - id: DOD-001
-    statement: "Work is done when it builds with zero warnings, every test passes, every CI gate passes, and docs and ADRs are updated in the same PR; a should rule's finding, which CI shows as a warning, is fixed or labelled where it lives as a reasoned exception (CRF-001) before then (ADR-0090 decision 13)."
+    statement: "Work is done when it builds with zero warnings, every test passes, every CI gate passes, and docs and ADRs are updated in the same PR; a should rule's finding, which CI shows as a warning, is fixed or labelled where it lives as a reasoned exception (CRF-001) before then, and a failed test of a should rule, which has no such label, is fixed or named with its reason in the pull request's For the owner, never skipped to hide it (ADR-0090 decision 13)."
     why: "A shared, checkable meaning of done stops premature done reports."
     layer: owner
     basis: preference

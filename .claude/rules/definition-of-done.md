@@ -2,7 +2,7 @@
 
 # Definition of done
 
-- DOD-001 (must): Work is done when it builds with zero warnings, every test passes, every CI gate passes, and docs and ADRs are updated in the same PR; a should rule's finding, which CI shows as a warning, is fixed or labelled where it lives as a reasoned exception (CRF-001) before then (ADR-0090 decision 13).
+- DOD-001 (must): Work is done when it builds with zero warnings, every test passes, every CI gate passes, and docs and ADRs are updated in the same PR; a should rule's finding, which CI shows as a warning, is fixed or labelled where it lives as a reasoned exception (CRF-001) before then, and a failed test of a should rule, which has no such label, is fixed or named with its reason in the pull request's For the owner, never skipped to hide it (ADR-0090 decision 13).
 - DOD-002 (must): Report done only with evidence (commands run, counts, links), and state "not verified" wherever something wasn't.
 - DOD-003 (must): Before the owner reviews, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews every branch against the kit's code-review instructions (docs/code-review.md) and rule files, before its pull request opens (for a PR a bot opens, before it merges) and again after each round of fixes; the reviewer ranks each finding Blocking, Should fix or Consider, the implementing agent answers it (DOD-005), and reviews end at the first round with nothing blocking or should-fix.
 - DOD-004 (must): Every PR uses the PR template, including the red-to-green evidence table; a PR whose description a bot writes carries the evidence as DOD-006 says, and a release PR is the owner's.

@@ -27,7 +27,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's IntegrationTests fail when its model has a change no migration covers (HasPendingModelChanges), and every test database the sample's tests use is built by its migrations, never EnsureCreated; while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
+        how: "ci: the sample's IntegrationTests fail when its model has a change no migration covers (HasPendingModelChanges), and every test database the sample's tests use is built by its migrations, never EnsureCreated; DAT-017, a must, enforces the HasPendingModelChanges test too, so a failure still fails (its Rule trait, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "code review checks for EnsureCreated and for a HasPendingModelChanges test, which the sample's InfrastructureRegistrationTests show"
@@ -436,7 +436,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that a migration was read and its model snapshot kept; in place of a has-pending-model-changes step, the sample's IntegrationTests run HasPendingModelChanges, the same comparison of the model with the last migration's snapshot (DAT-002), and an app adds that test"
+        how: "code review checks that a migration was read and its model snapshot kept; in place of a has-pending-model-changes step, the sample's IntegrationTests run HasPendingModelChanges, the same comparison of the model with the last migration's snapshot (DAT-002), and an app adds that test; that test names DAT-017 in its Rule trait, so a failure fails though DAT-002 is a should (ADR-0090 decision 13)"
     scope: core
     paths: ["**/Migrations/**", ".github/workflows/**"]
   - id: DAT-018

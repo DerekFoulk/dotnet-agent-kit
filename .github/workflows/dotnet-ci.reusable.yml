@@ -350,15 +350,15 @@ jobs:
       # and digest in the repo's own .config/playwright/Dockerfile (Dependabot moves it; its version must be the repo's
       # Microsoft.Playwright). Docker checks the image against the digest, so no browser is downloaded unchecked. The
       # container runs this runner's SDK, the one global.json names. Without a Playwright project, they run here.
+      # ADR-0090 decision 13: every test runs once, and each module ignores only its "a test failed" exit code (2), so a
+      # crash, an aborted run or a bad option still fails here. xUnit writes its XML report, one folder per module, and
+      # Test-TestReport judges each failed test by the rules its Rule traits name: a should rule's is a warning on the
+      # pull request, and every other failure fails the step.
       - name: Test with coverage
         if: steps.projects.outputs.count != '0'
         shell: pwsh
         env:
           KIT: ${{ steps.kit.outputs.path }}
-      # ADR-0090 decision 13: every test runs once, and each module ignores only its "a test failed" exit code (2), so a
-      # crash, an aborted run or a bad option still fails here. xUnit writes its XML report, one folder per module, and
-      # Test-TestReport judges each failed test by the rules its Rule traits name: a should rule's is a warning on the
-      # pull request, and every other failure fails the step.
         run: |
           & "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP -- dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura --results-directory "$env:RUNNER_TEMP/test-results" --results-directory-layout per-module --report-xunit-xml -- --ignore-exit-code 2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
