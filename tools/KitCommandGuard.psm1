@@ -950,168 +950,6 @@ function Get-RunnerCommand {
     }
 }
 
-# The string a resolved command runs as commands of its own (GAP-051), or nothing: a shell's -c or -Command string,
-# what Invoke-Expression or eval runs, by its program's plain name (C:\Git\bin\bash.exe is bash). It comes back as the
-# Shell that reads it (Bash or PowerShell) and its Text, for the guard to resolve as that shell would; or, where the
-# guard can't read the string, with Asks saying why: a string built as the command runs, commands read from the
-# input or a pipe (bash with no -c and no script, pwsh -Command -, a pipeline into Invoke-Expression), a script that
-# is a process substitution, a -EncodedCommand that isn't base64, or cmd /c, whose own parser the guard lacks.
-function Get-StringCommand {
-    param([Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
-
-    $words = $Resolved.Words
-    $start = Get-InnerStart -Words $words -Tool $Tool
-    if ($start -ge $words.Count) { return }
-    $leaf = $words[$start].Replace('\', '/')
-    $program = [regex]::Replace($leaf.Substring($leaf.LastIndexOf('/') + 1), '(?i)\.exe\z', '')
-    $from = $start + 1
-    $found = if ($program -match '\A(?i:bash|sh|dash|zsh|ksh|ash|mksh)\z') { Get-BashShellString -Words $words -From $from }
-    elseif ($program -match '\A(?i:pwsh|pwsh-preview|powershell)\z') { Get-PwshString -Words $words -From $from -WindowsPowerShell:($program -match '\A(?i:powershell)\z') }
-    elseif ($Tool -eq 'PowerShell' -and $program -match '\A(?i:Invoke-Expression|iex)\z') { Get-InvokeExpressionString -Words $words -From $from }
-    elseif ($Tool -eq 'Bash' -and $program -ceq 'eval') {
-        $first = if ($from -lt $words.Count -and $words[$from] -ceq '--') { $from + 1 } else { $from }
-        if ($first -lt $words.Count) { [pscustomobject]@{ Shell = 'Bash'; Text = $words[$first..($words.Count - 1)] -join ' '; At = @($first..($words.Count - 1)) } }
-    }
-    elseif ($Tool -eq 'Bash' -and $program -cin 'source', '.') {
-        if ($from -lt $words.Count -and (Test-StdinScript -Word $words[$from])) { [pscustomobject]@{ Asks = "$program runs the commands a pipe gives it" } }
-    }
-    elseif ($program -match '\A(?i:cmd)\z' -and @($words | Select-Object -Skip $from | Where-Object { $_ -match '\A(?i)/[ckr]\z' }).Count) {
-        [pscustomobject]@{ Asks = "cmd runs its own command line, which the guard has no parser for" }
-    }
-    foreach ($string in @($found)) {
-        if (-not $string.PSObject.Properties['At']) { $string; continue }
-        $built = @($string.At | Where-Object { $Resolved.Built[$_] } | ForEach-Object { $Resolved.Built[$_] })
-        if ($built.Count) { [pscustomobject]@{ Asks = "$program runs a string built as it runs: $($built[0])" } }
-        else { [pscustomobject]@{ Shell = $string.Shell; Text = $string.Text; Program = $program } }
-    }
-}
-
-# Whether a script operand reads its commands from a pipe: a process substitution, standard input, or "-".
-function Test-StdinScript {
-    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Word)
-
-    $Word -match '\A[<>]\(' -or $Word -in '-', '/dev/stdin', '/dev/fd/0'
-}
-
-# The string a POSIX shell runs (bash's manual, Invoking Bash): with -c (in any cluster of options, -lc), its first
-# operand. Without -c, the first operand is a script file, read by the shell itself; with none, or with -s, it reads
-# its commands from its input, as it does from a process substitution. -o and -O take the next word, as do --rcfile
-# and --init-file, and "--" ends the options.
-function Get-BashShellString {
-    param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [int] $From)
-
-    $command = $false
-    $stdin = $false
-    $info = $false
-    $operand = $null
-    for ($i = $From; $i -lt $Words.Count; $i++) {
-        $word = $Words[$i]
-        if ($word -ceq '--') { if ($i + 1 -lt $Words.Count) { $operand = $i + 1 }; break }
-        if ($word -in '--version', '--help') { $info = $true; continue }
-        if ($word -in '--rcfile', '--init-file') { $i++; continue }
-        if ($word.StartsWith('--')) { continue }
-        if ($word -cmatch '\A[-+][A-Za-z]+\z') {
-            if ($word[0] -eq '-' -and $word.Contains('c')) { $command = $true }
-            if ($word[0] -eq '-' -and $word.Contains('s')) { $stdin = $true }
-            if ($word -cmatch '[oO]') { $i++ }
-            continue
-        }
-        $operand = $i
-        break
-    }
-    if ($command) {
-        if ($null -ne $operand) { [pscustomobject]@{ Shell = 'Bash'; Text = $Words[$operand]; At = @($operand) } }
-        return
-    }
-    if ($stdin -or ($null -eq $operand -and -not $info)) { return [pscustomobject]@{ Asks = 'the shell runs the commands its input gives it' } }
-    if ($null -ne $operand -and (Test-StdinScript -Word $Words[$operand])) { [pscustomobject]@{ Asks = 'the shell runs the commands a pipe gives it' } }
-}
-
-# The string pwsh, or Windows PowerShell, runs (about_Pwsh, about_PowerShell_exe): -Command joins every later word
-# into one string, -CommandWithArgs runs the next word with the rest as its arguments, -EncodedCommand runs the next
-# word decoded from base64 UTF-16, -File runs a script, which PowerShell reads itself. A parameter may be shortened to
-# any prefix pwsh reads as it (-c, -co, -e, -ec, -cwa), with "-", "--" or "/". The first word that isn't a parameter is
-# a script for pwsh, and starts the command for Windows PowerShell, whose default is -Command. "-" as the command or
-# script, or no command and no script, reads the commands from the input.
-function Get-PwshString {
-    param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [int] $From, [switch] $WindowsPowerShell)
-
-    $info = $false
-    for ($i = $From; $i -lt $Words.Count; $i++) {
-        $parameter = [regex]::Match($Words[$i], '\A(?:--?|[\u2013\u2014\u2015]|/)(?<key>[A-Za-z?]+)(?::(?<value>.*))?\z', 'Singleline')
-        if (-not $parameter.Success) {
-            if (Test-StdinScript -Word $Words[$i]) { return [pscustomobject]@{ Asks = 'PowerShell runs the commands its input gives it' } }
-            if ($WindowsPowerShell) { return [pscustomobject]@{ Shell = 'PowerShell'; Text = $Words[$i..($Words.Count - 1)] -join ' '; At = @($i..($Words.Count - 1)) } }
-            return
-        }
-        $attached = $parameter.Groups['value'].Success
-        $valueAt = if ($attached) { $i } else { $i + 1 }
-        $value = if ($attached) { $parameter.Groups['value'].Value } elseif ($valueAt -lt $Words.Count) { $Words[$valueAt] }
-        switch (Get-PwshParameterKind -Key $parameter.Groups['key'].Value -WindowsPowerShell:$WindowsPowerShell) {
-            'Command' {
-                if ($null -eq $value) { return }
-                if ($value -eq '-') { return [pscustomobject]@{ Asks = 'PowerShell runs the commands its input gives it' } }
-                $rest = if ($valueAt + 1 -lt $Words.Count) { @($Words[($valueAt + 1)..($Words.Count - 1)]) } else { @() }
-                return [pscustomobject]@{ Shell = 'PowerShell'; Text = (@($value) + $rest) -join ' '; At = @($i..($Words.Count - 1)) }
-            }
-            'CommandWithArgs' { if ($null -ne $value) { return [pscustomobject]@{ Shell = 'PowerShell'; Text = $value; At = @($valueAt) } }; return }
-            'Encoded' {
-                if ($null -eq $value) { return }
-                try { $text = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($value)) }
-                catch { return [pscustomobject]@{ Asks = "its -EncodedCommand isn't base64 the guard can decode" } }
-                return [pscustomobject]@{ Shell = 'PowerShell'; Text = $text; At = @($valueAt) }
-            }
-            'File' { if ($null -ne $value -and (Test-StdinScript -Word $value)) { return [pscustomobject]@{ Asks = 'PowerShell runs the commands its input gives it' } }; return }
-            'Value' { if (-not $attached) { $i++ } }
-            'Info' { $info = $true }
-        }
-    }
-    if (-not $info) { [pscustomobject]@{ Asks = 'PowerShell runs the commands its input gives it' } }
-}
-
-# What one of pwsh's command-line parameters is, by the shortest prefix pwsh reads as it (about_Pwsh): Command,
-# CommandWithArgs, Encoded (-EncodedCommand), File, Value (one that takes the next word), Info (-Version, -Help) or
-# Switch. Windows PowerShell's -Version takes a value.
-function Get-PwshParameterKind {
-    param([Parameter(Mandatory)] [string] $Key, [switch] $WindowsPowerShell)
-
-    $k = $Key.ToLowerInvariant()
-    $is = { param($full, $shortest) $full.StartsWith($k, [StringComparison]::Ordinal) -and $k.Length -ge $shortest }
-    if ($k -eq 'cwa' -or (& $is 'commandwithargs' 8)) { return 'CommandWithArgs' }
-    if ((& $is 'configurationname' 6) -or (& $is 'configurationfile' 6) -or (& $is 'custompipename' 2)) { return 'Value' }
-    if (& $is 'command' 1) { return 'Command' }
-    if ($k -in 'ex', 'ep' -or (& $is 'executionpolicy' 2) -or $k -eq 'ea' -or (& $is 'encodedarguments' 8)) { return 'Value' }
-    if ($k -eq 'ec' -or (& $is 'encodedcommand' 1)) { return 'Encoded' }
-    if (& $is 'file' 1) { return 'File' }
-    if ($k -in 'if', 'of', 'wd' -or (& $is 'inputformat' 3) -or (& $is 'outputformat' 1) -or (& $is 'settingsfile' 8) -or
-        (& $is 'windowstyle' 1) -or (& $is 'workingdirectory' 2) -or (& $is 'psconsolefile' 3)) { return 'Value' }
-    if (& $is 'version' 1) { if ($WindowsPowerShell) { return 'Value' } else { return 'Info' } }
-    if ($k -in '?', 'h' -or (& $is 'help' 1)) { return 'Info' }
-    'Switch'
-}
-
-# The strings Invoke-Expression runs: its -Command value or, without one, each word that isn't a parameter, since a
-# common parameter's value could come first. With none, it runs what its pipeline gives it.
-function Get-InvokeExpressionString {
-    param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [int] $From)
-
-    $named = $null
-    $candidates = [Collections.Generic.List[int]]::new()
-    for ($i = $From; $i -lt $Words.Count; $i++) {
-        $parameter = [regex]::Match($Words[$i], '\A-(?<key>[A-Za-z]+)(?<attached>:)?', 'Singleline')
-        if (-not $parameter.Success) { $candidates.Add($i); continue }
-        if (-not 'command'.StartsWith($parameter.Groups['key'].Value.ToLowerInvariant(), [StringComparison]::Ordinal)) { continue }
-        $named = if ($parameter.Groups['attached'].Success) { $i } elseif ($i + 1 -lt $Words.Count) { $i + 1 }
-        break
-    }
-    if ($null -ne $named) {
-        $text = if ($named -eq $i) { $Words[$i].Substring($Words[$i].IndexOf(':') + 1) } else { $Words[$named] }
-        return [pscustomobject]@{ Shell = 'PowerShell'; Text = $text; At = @($named) }
-    }
-    if (-not $candidates.Count) { return [pscustomobject]@{ Asks = 'Invoke-Expression runs what its pipeline gives it' } }
-    foreach ($at in $candidates) { [pscustomobject]@{ Shell = 'PowerShell'; Text = $Words[$at]; At = @($at) } }
-}
-
 # Where a Bash command's program is, past what Claude Code's permissions page says it strips before matching a rule:
 # the wrappers timeout, time, nice, nohup, stdbuf, command (not "command -v", a lookup), builtin, noglob and bare xargs
 # (not xargs with options), each with its own options; any leading NAME=value assignment, which an ask rule matches
@@ -1329,9 +1167,7 @@ function Get-CommandGuardDecision {
         [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $AskRules,
         [string] $WorkingDirectory,
         # The Read deny rules, such as Read(./.env): a program that reads a file they cover asks.
-        [AllowEmptyCollection()] [string[]] $ReadDenyRules = @(),
-        # How many strings deep this command is: a command run from a string is checked as a command of its own.
-        [int] $Depth = 0
+        [AllowEmptyCollection()] [string[]] $ReadDenyRules = @()
     )
 
     try { $commands = if ($Tool -eq 'Bash') { @(Get-BashCommand -Command $Command) } else { @(Get-PowerShellCommand -Command $Command) } }
@@ -1357,29 +1193,6 @@ function Get-CommandGuardDecision {
         }
         $read = Get-DeniedRead -Resolved $resolved -Tool $Tool -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory
         if ($read) { return "The command guard (ADR-0077) asks because this command names $read, and the program may read it itself." }
-        $fromString = Get-StringGuardDecision -Resolved $resolved -Tool $Tool -AskRules $AskRules -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory -Depth $Depth
-        if ($fromString) { return $fromString }
-    }
-    $null
-}
-
-# Why the guard asks for the string a resolved command runs as commands (Get-StringCommand), or $null: the string is
-# checked as a command of its own, as its shell reads it, and asks where the guard can't read it, or past 4 strings
-# deep. Each tool's ask rules mirror the other's, so a string is checked against its own shell's rules and, relabelled,
-# the outer tool's.
-function Get-StringGuardDecision {
-    param(
-        [Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool,
-        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $AskRules, [AllowEmptyCollection()] [string[]] $ReadDenyRules = @(),
-        [string] $WorkingDirectory, [int] $Depth
-    )
-
-    foreach ($string in @(Get-StringCommand -Resolved $Resolved -Tool $Tool)) {
-        if ($string.PSObject.Properties['Asks']) { return "The command guard (ADR-0077) asks because this command runs a string as commands, which it can't read: $($string.Asks)." }
-        if ($Depth -ge 4) { return 'The command guard (ADR-0077) asks because this command runs a string that runs a string, more than 4 deep.' }
-        $rules = @($AskRules) + @($AskRules | Where-Object { $_.StartsWith("$Tool(", [StringComparison]::Ordinal) } | ForEach-Object { "$($string.Shell)(" + $_.Substring($Tool.Length + 1) })
-        $inner = Get-CommandGuardDecision -Tool $string.Shell -Command $string.Text -AskRules @($rules | Select-Object -Unique) -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory -Depth ($Depth + 1)
-        if ($inner) { return "$inner (It's in the string $($string.Program) runs.)" }
     }
     $null
 }
