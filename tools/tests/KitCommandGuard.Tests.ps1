@@ -55,6 +55,18 @@ Describe 'Invoke-CommandGuard' {
         Invoke-CommandGuard -InputJson (New-HookInput 'PowerShell' "gh pr mer'ge' 5") -ProjectDir $project | Should -BeLike '*resolved this command to*'
     }
 
+    It 'reads the rules of the checkout the input''s cwd is in too, such as a worktree''s settings.local.json' {
+        # GAP-051: in a worktree session, CLAUDE_PROJECT_DIR may name the main checkout while Set-AgentMode writes
+        # review mode's asks into the worktree's own .claude/settings.local.json.
+        $worktree = Join-Path $TestDrive ([guid]::NewGuid())
+        New-Item -ItemType Directory -Path (Join-Path $worktree '.claude'), (Join-Path $worktree 'sub') -Force | Out-Null
+        Set-Content -Path (Join-Path $worktree '.git') -Value 'gitdir: x'
+        Set-Content -Path (Join-Path $worktree '.claude' 'settings.json') -Value '{}'
+        Set-Content -Path (Join-Path $worktree '.claude' 'settings.local.json') -Value '{"permissions":{"ask":["PowerShell(gh pr merge *)"]}}'
+        $json = @{ hook_event_name = 'PreToolUse'; cwd = (Join-Path $worktree 'sub'); tool_name = 'PowerShell'; tool_input = @{ command = "gh pr mer'ge' 5" } } | ConvertTo-Json
+        Invoke-CommandGuard -InputJson $json -ProjectDir $project | Should -BeLike '*gh pr merge*'
+    }
+
     It 'expands a glob against the input''s cwd, where the shell runs the command' {
         $tools = Join-Path $project 'tools'
         New-Item -ItemType Directory -Path $tools -Force | Out-Null
@@ -97,12 +109,34 @@ Describe 'Invoke-CommandGuard.ps1' {
         $script:GuardProject = Join-Path $TestDrive 'project'
         New-Item -ItemType Directory -Path (Join-Path $script:GuardProject '.claude') -Force | Out-Null
         Set-Content -Path (Join-Path $script:GuardProject '.claude' 'settings.json') -Value '{"permissions":{"ask":["Bash(*git *push*--force*)"]}}'
-        function Invoke-GuardScript([string] $Command) {
+        # The user's settings folder, which Claude Code reads from CLAUDE_CONFIG_DIR when it's set: an empty one by
+        # default, so the machine's own ~/.claude/settings.json can't change a test.
+        $script:EmptyConfig = Join-Path $TestDrive 'empty-config'
+        New-Item -ItemType Directory -Path $script:EmptyConfig -Force | Out-Null
+        function Invoke-GuardScript([string] $Command, [string] $ConfigDir = $script:EmptyConfig) {
             $json = @{ hook_event_name = 'PreToolUse'; cwd = $TestDrive; tool_name = 'Bash'; tool_input = @{ command = $Command } } | ConvertTo-Json -Compress
             $env:CLAUDE_PROJECT_DIR = $script:GuardProject
-            try { $output = $json | pwsh -NoProfile -NonInteractive -File $script:GuardScript } finally { Remove-Item Env:CLAUDE_PROJECT_DIR }
+            $env:CLAUDE_CONFIG_DIR = $ConfigDir
+            try { $output = $json | pwsh -NoProfile -NonInteractive -File $script:GuardScript } finally { Remove-Item Env:CLAUDE_PROJECT_DIR, Env:CLAUDE_CONFIG_DIR }
             [pscustomobject]@{ Output = ($output -join "`n"); ExitCode = $LASTEXITCODE }
         }
+    }
+
+    It 'reads the ask rules of the user''s settings too, from CLAUDE_CONFIG_DIR' {
+        # GAP-051: Claude Code combines the permission rules of every settings level (its settings page).
+        $config = Join-Path $TestDrive 'user-config'
+        New-Item -ItemType Directory -Path $config -Force | Out-Null
+        Set-Content -Path (Join-Path $config 'settings.json') -Value '{"permissions":{"ask":["Bash(gh pr merge *)"]}}'
+        $result = Invoke-GuardScript "gh pr mer'ge' 5" -ConfigDir $config
+        ($result.Output | ConvertFrom-Json).hookSpecificOutput.permissionDecisionReason | Should -BeLike '*gh pr merge*'
+    }
+
+    It 'asks when the user''s settings can''t be read' {
+        $config = Join-Path $TestDrive 'broken-config'
+        New-Item -ItemType Directory -Path $config -Force | Out-Null
+        Set-Content -Path (Join-Path $config 'settings.json') -Value '{'
+        $result = Invoke-GuardScript 'git status' -ConfigDir $config
+        ($result.Output | ConvertFrom-Json).hookSpecificOutput.permissionDecision | Should -Be 'ask'
     }
 
     It 'asks on stdout for a command an ask rule covers once resolved, taking the project from CLAUDE_PROJECT_DIR' {
