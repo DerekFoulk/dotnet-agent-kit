@@ -47,6 +47,15 @@ Describe 'Test-TestMatrix.ps1' {
         $messages[0] | Should -BeLike '*App.Domain*App.Domain.Tests*'
     }
 
+    # The brief's matrix: application code gets unit tests, and functional tests through the API.
+    It 'reports an Application project without its unit test project and a FunctionalTests project' {
+        $messages = Get-Message (@{ 'App.Application' = @{ 'Handler.cs' = 'class Handler { }' } } + $script:Architecture)
+
+        $messages | Should -HaveCount 2
+        $messages | Should -Contain 'App.Application has no unit test project: add App.Application.Tests (TST-003).'
+        $messages | Should -Contain 'App.Application needs functional tests, and the solution has no *.FunctionalTests project: add one (TST-003).'
+    }
+
     Context 'run as a script' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
