@@ -42,7 +42,8 @@
 param(
     [string[]] $Path,
     [string[]] $FullNameFilter,
-    [ValidateSet('None', 'Normal', 'Detailed', 'Diagnostic')] [string] $Output = 'Normal'
+    [ValidateSet('None', 'Normal', 'Detailed', 'Diagnostic')] [string] $Output = 'Normal',
+    [string] $StrengthPath
 )
 
 # First, before strict mode or a preference changes the caller's session: dot-sourced, every variable below would
