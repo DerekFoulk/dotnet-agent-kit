@@ -516,6 +516,30 @@ Describe 'Export-KitApp' {
         @($manifest['files'] | ForEach-Object { $_['path'] }) | Should -Not -Contain 'Directory.Packages.props'
     }
 
+    # Test drive, 2026-11-29: the shared host checks an app's FunctionalTests compile test its ServiceDefaults project
+    # (OPS-001, ADR-0081), but the app had neither the project's code nor its packages' versions, which sat in the
+    # "Sample app" group the export drops. The app gets the sample's project as a kit-managed template to make its own
+    # from (ADR-0037), the same files (CRF-003), and a version for every package the project references.
+    It 'gives the app the sample''s ServiceDefaults project as a template, with a version for every package it references' {
+        $template = Join-Path $app '.kit' 'templates' 'ServiceDefaults'
+        $sample = Join-Path $checkout 'sample' 'src' 'Bookmarks.ServiceDefaults'
+        $files = [ordered]@{ 'ServiceDefaults.csproj' = 'Bookmarks.ServiceDefaults.csproj'; 'ServiceDefaultsExtensions.cs' = 'ServiceDefaultsExtensions.cs' }
+
+        foreach ($file in $files.Keys) {
+            Test-Path -LiteralPath (Join-Path $template $file) | Should -BeTrue -Because "an app makes its ServiceDefaults project from $file"
+            [IO.File]::ReadAllText((Join-Path $template $file)) | Should -BeExactly ([IO.File]::ReadAllText((Join-Path $sample $files[$file])))
+        }
+        $props = [xml](Get-Content -Raw (Join-Path $app 'Directory.Packages.props'))
+        $references = @(([xml](Get-Content -Raw (Join-Path $template 'ServiceDefaults.csproj'))).SelectNodes('//PackageReference') | ForEach-Object Include)
+        $references.Count | Should -BeGreaterThan 0
+        foreach ($package in $references) {
+            $props.SelectSingleNode("//PackageVersion[@Include='$package']") | Should -Not -BeNullOrEmpty -Because "the ServiceDefaults project references $package"
+        }
+        # Kit-managed, so the sync keeps the template current; the project an app makes from it is the app's.
+        $manifest = Get-Content -Raw (Join-Path $app '.kit/manifest.json') | ConvertFrom-Json -AsHashtable
+        @($manifest['files'] | ForEach-Object { $_['path'] }) | Should -Contain '.kit/templates/ServiceDefaults/ServiceDefaultsExtensions.cs'
+    }
+
     # GAP-033 (ADR-0061): the shared CI runs an app's browser tests in the Playwright image its own pin names, and the
     # pin follows the app's own Microsoft.Playwright version, so the app starts with the kit's pin and owns it.
     It 'gives the app the kit''s Playwright image pin, as a file of its own' {
