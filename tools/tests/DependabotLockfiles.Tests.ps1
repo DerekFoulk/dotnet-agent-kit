@@ -6,12 +6,14 @@
 # (dependabot-core#13950), so locked restore fails in CI. The workflow refreshes them on Dependabot's
 # NuGet PRs (research notes §3, checkpoint §1). Restore runs code from the PR, so it runs in a job with
 # a read-only token; a second job that never runs restored code validates and pushes the lock files
-# (Copilot review, PR 12).
+# (Copilot review, PR 12). Apps restore in locked mode too, and their test projects reference their production
+# projects, so the refresh is a shared workflow: the kit's dependabot-lockfiles.yml and every app's call it
+# (ADR-0032, test drive 2026-11-29).
 
-Describe 'dependabot-lockfiles.yml' {
+Describe 'dependabot-lockfiles.reusable.yml' {
     BeforeAll {
         Import-Module powershell-yaml
-        $path = Join-Path $PSScriptRoot '..' '..' '.github' 'workflows' 'dependabot-lockfiles.yml'
+        $path = Join-Path $PSScriptRoot '..' '..' '.github' 'workflows' 'dependabot-lockfiles.reusable.yml'
         $text = if (Test-Path $path) { Get-Content -Raw $path } else { '' }
         $workflow = if ($text) { ConvertFrom-Yaml $text } else { @{} }
         $jobs = if ($workflow.ContainsKey('jobs')) { $workflow['jobs'] } else { @{} }
@@ -27,11 +29,18 @@ Describe 'dependabot-lockfiles.yml' {
         $pinRun = Get-RunText $pin
     }
 
-    It 'runs on pull requests only' {
+    It 'is called by another workflow only, with the solution to restore and whether to pin PMD' {
         $on = if ($workflow.ContainsKey('on')) { $workflow['on'] } elseif ($workflow.ContainsKey($true)) { $workflow[$true] } else { $null }
 
         $on | Should -Not -BeNullOrEmpty
-        @($on.Keys) | Should -Be @('pull_request')
+        @($on.Keys) | Should -Be @('workflow_call')
+        $inputs = $on['workflow_call']['inputs']
+        $inputs['solution']['type'] | Should -Be 'string'
+        $inputs['solution']['required'] | Should -BeTrue
+        # PMD's pin is the kit's own: only the kit has .config/pmd and tools/KitPmd.psm1 (ADR-0060).
+        $inputs['pin-pmd']['type'] | Should -Be 'boolean'
+        $inputs['pin-pmd']['default'] | Should -BeFalse
+        @($inputs.Keys | Sort-Object) | Should -Be @('pin-pmd', 'solution')
     }
 
     It "only acts on Dependabot's own NuGet PRs in this repo (every condition must hold)" {
@@ -42,13 +51,6 @@ Describe 'dependabot-lockfiles.yml' {
         $conditions | Should -Contain "github.event.pull_request.user.login == 'dependabot[bot]'"
         $conditions | Should -Contain 'github.event.pull_request.head.repo.full_name == github.repository'
         $conditions | Should -Contain "startsWith(github.head_ref, 'dependabot/nuget/')"
-    }
-
-    It "lets a newer Dependabot run for the same PR replace an older one, and nothing else" {
-        $workflow.ContainsKey('concurrency') | Should -BeTrue
-        $workflow['concurrency']['group'] | Should -Match 'github\.head_ref'
-        $workflow['concurrency']['group'] | Should -Match 'github\.actor'
-        $workflow['concurrency']['cancel-in-progress'] | Should -BeTrue
     }
 
     It 'gives the workflow a read-only token by default' {
@@ -65,15 +67,18 @@ Describe 'dependabot-lockfiles.yml' {
         }
 
         It 'checks out the exact commit the run was for, without keeping the token' {
-            $checkout = @($refresh['steps'] | Where-Object { "$($_['uses'])" -like 'actions/checkout@*' })[0]
+            $checkout = @($refresh['steps'] | Where-Object { $_ -and "$($_['uses'])" -like 'actions/checkout@*' })[0]
 
+            $checkout | Should -Not -BeNullOrEmpty -Because 'the job checks out the PR'
             $checkout['with']['ref'] | Should -Be '${{ github.event.pull_request.head.sha }}'
             $checkout['with']['persist-credentials'] | Should -BeFalse
         }
 
-        It 'refreshes every lock file, without the NuGet audit, which CI runs anyway' {
-            $refreshRun | Should -Match 'dotnet restore .*--force-evaluate'
+        It 'refreshes every lock file of the solution it was given, without the NuGet audit, which CI runs anyway' {
+            $refreshRun | Should -Match 'dotnet restore "\$SOLUTION" --force-evaluate'
             $refreshRun | Should -Match '-p:NuGetAudit=false'
+            $step = @($refresh['steps'] | Where-Object { "$($_['run'])" -match 'dotnet restore' })[0]
+            $step['env']['SOLUTION'] | Should -Be '${{ inputs.solution }}'
         }
 
         It 'counts root and new lock files as changes, and uploads only lock files' {
@@ -113,7 +118,9 @@ Describe 'dependabot-lockfiles.yml' {
         }
 
         It "commits only lock files and PMD's pin, with a Conventional subject" {
-            $pushRun | Should -Match "(?m)git add -- '\*packages\.lock\.json' \.config/pmd/pmd-dist-bin\.zip\.sha256$"
+            $pushRun | Should -Match "(?m)^git add -- '\*packages\.lock\.json'$"
+            # An app has no .config/pmd, and git add fails on a path that matches nothing.
+            $pushRun | Should -Match '(?m)^if \[ "\$PMD_PIN" = "true" \]; then\s+git add -- \.config/pmd/pmd-dist-bin\.zip\.sha256\s+fi$'
             $pushRun | Should -Match '"chore\(deps\): refresh NuGet lock files"'
             $pushRun | Should -Match '"chore\(deps\): pin the SHA-256 of PMD''s release zip"'
             $pushRun | Should -Match 'git commit --quiet -m "\$subject"'
@@ -151,12 +158,14 @@ Describe 'dependabot-lockfiles.yml' {
             $conditions | Should -Contain "github.event.pull_request.user.login == 'dependabot[bot]'"
             $conditions | Should -Contain 'github.event.pull_request.head.repo.full_name == github.repository'
             $conditions | Should -Contain "startsWith(github.head_ref, 'dependabot/maven/')"
+            $conditions | Should -Contain 'inputs.pin-pmd'
         }
 
         It 'has only read access, and checks out the exact commit without keeping the token' {
             @($pin['permissions'].Keys) | Should -Be @('contents')
             $pin['permissions']['contents'] | Should -Be 'read'
-            $checkout = @($pin['steps'] | Where-Object { "$($_['uses'])" -like 'actions/checkout@*' })[0]
+            $checkout = @($pin['steps'] | Where-Object { $_ -and "$($_['uses'])" -like 'actions/checkout@*' })[0]
+            $checkout | Should -Not -BeNullOrEmpty -Because 'the job checks out the PR'
             $checkout['with']['ref'] | Should -Be '${{ github.event.pull_request.head.sha }}'
             $checkout['with']['persist-credentials'] | Should -BeFalse
         }
@@ -195,10 +204,93 @@ Describe 'dependabot-lockfiles.yml' {
         $text | Should -Not -Match 'secrets\.'
     }
 
+    # A value from the event or an input pasted into a script could inject commands; values come in through env.
+    It 'never puts a ${{ }} value into a script' {
+        $text | Should -Not -BeNullOrEmpty
+        foreach ($job in $jobs.Values) {
+            foreach ($step in @($job['steps'] | Where-Object { $_ -and $_.ContainsKey('run') })) {
+                $step['run'] | Should -Not -Match '\$\{\{' -Because "the step '$($step['name'])' runs a script"
+            }
+        }
+    }
+
     It 'pins every action to a full commit SHA (SUP-008)' {
-        $uses = [regex]::Matches($text, 'uses: (\S+)') | ForEach-Object { $_.Groups[1].Value }
+        # Each step's uses, from the parsed workflow: a comment's example of how an app calls it isn't a step.
+        $uses = @($jobs.Values | ForEach-Object { @($_['steps']) } | Where-Object { $_ -and $_.ContainsKey('uses') } | ForEach-Object { $_['uses'] })
 
         @($uses).Count | Should -BeGreaterThan 0
         $uses | Should -Match '@[0-9a-f]{40}$'
+    }
+}
+
+# The callers: the kit's own, and every app's from templates/app (ADR-0032). Each calls the shared workflow only on
+# Dependabot's own PR, from a branch in the same repo, and grants it no more than its push job needs.
+Describe 'the callers of dependabot-lockfiles.reusable.yml' {
+    BeforeAll {
+        Import-Module powershell-yaml
+        $root = (Resolve-Path (Join-Path $PSScriptRoot '..' '..')).Path
+        function Read-Caller([string] $RelativePath) {
+            $path = Join-Path $root $RelativePath
+            # {{Name}} placeholders aren't YAML; ${{ }} expressions are plain strings.
+            $text = if (Test-Path -LiteralPath $path) { (Get-Content -Raw -LiteralPath $path) -replace '\{\{[A-Za-z]+\}\}', 'X' } else { '' }
+            $yaml = if ($text) { ConvertFrom-Yaml $text } else { @{} }
+            $on = if ($yaml.ContainsKey('on')) { $yaml['on'] } elseif ($yaml.ContainsKey($true)) { $yaml[$true] } else { @{} }
+            $jobs = if ($yaml.ContainsKey('jobs')) { $yaml['jobs'] } else { @{} }
+            $job = if ($jobs.Count -eq 1) { @($jobs.Values)[0] } else { @{} }
+            [pscustomobject]@{ Text = $text; Yaml = $yaml; On = $on; Jobs = $jobs; Job = $job }
+        }
+        # The conditions that make a PR Dependabot's own, from a branch in the caller's repo.
+        $dependabot = @(
+            "github.actor == 'dependabot[bot]'"
+            "github.event.pull_request.user.login == 'dependabot[bot]'"
+            'github.event.pull_request.head.repo.full_name == github.repository'
+        )
+    }
+
+    Context '<Name>' -ForEach @(
+        @{ Name = 'the app''s caller'; File = 'templates/app/.github/workflows/dependabot-lockfiles.yml'
+            Uses = 'DerekFoulk/dotnet-agent-kit/.github/workflows/dependabot-lockfiles.reusable.yml@X # X'
+            Branches = "startsWith(github.head_ref, 'dependabot/nuget/')"; Solution = 'X.slnx'; PinPmd = $null }
+        @{ Name = 'the kit''s caller'; File = '.github/workflows/dependabot-lockfiles.yml'
+            Uses = './.github/workflows/dependabot-lockfiles.reusable.yml'
+            Branches = "(startsWith(github.head_ref, 'dependabot/nuget/') || startsWith(github.head_ref, 'dependabot/maven/'))"
+            Solution = 'dotnet-agent-kit.slnx'; PinPmd = $true }
+    ) {
+        BeforeAll { $caller = Read-Caller $File }
+
+        It 'runs on pull requests only, with a read-only token by default' {
+            $caller.Text | Should -Not -BeNullOrEmpty -Because "$File refreshes the lock files Dependabot misses"
+            @($caller.On.Keys) | Should -Be @('pull_request')
+            @($caller.Yaml['permissions'].Keys) | Should -Be @('contents')
+            $caller.Yaml['permissions']['contents'] | Should -Be 'read'
+        }
+
+        It 'lets a newer Dependabot run for the same PR replace an older one, and nothing else' {
+            $caller.Yaml.ContainsKey('concurrency') | Should -BeTrue -Because "$File holds the concurrency group"
+            "$($caller.Yaml['concurrency']['group'])" | Should -Match 'github\.head_ref'
+            "$($caller.Yaml['concurrency']['group'])" | Should -Match 'github\.actor'
+            $caller.Yaml['concurrency']['cancel-in-progress'] | Should -BeTrue
+        }
+
+        It 'calls the shared workflow, pinned, with its solution, in one job' {
+            $caller.Jobs.Count | Should -Be 1
+            $caller.Text | Should -Match ([regex]::Escape("uses: $Uses"))
+            $caller.Job['with']['solution'] | Should -Be $Solution
+            $caller.Job['with']['pin-pmd'] | Should -Be $PinPmd
+        }
+
+        It "only calls it on Dependabot's own PRs in this repo (every condition must hold)" {
+            $conditions = @("$($caller.Job['if'])" -split '\s*&&\s*')
+
+            foreach ($condition in $dependabot + $Branches) { $conditions | Should -Contain $condition }
+            $conditions.Count | Should -Be ($dependabot.Count + 1)
+        }
+
+        It 'grants only what the push job needs, pushing the lock files and approving the CI runs, and no secret' {
+            @($caller.Job['permissions'].Keys | Sort-Object) | Should -Be @('actions', 'contents')
+            @($caller.Job['permissions'].Values | Select-Object -Unique) | Should -Be @('write')
+            $caller.Job.ContainsKey('secrets') | Should -BeFalse
+            $caller.Text | Should -Not -Match 'secrets\.'
+        }
     }
 }
