@@ -326,7 +326,7 @@ Describe 'Get-CommandGuardDecision for Bash' {
         @{ Command = 'git push -nuf origin x' }
         @{ Command = 'git push origin x -fd' }
         @{ Command = "pwsh -NoProfile -File ./tools/New-Kit'App'.ps1 -Name X" }
-        @{ Command = "ls ./tools/zz/'..'/x" }
+        @{ Command = "pwsh -NoProfile -File ./tools/zz/'..'/x.ps1" }
         @{ Command = "git status && git cl'ean' -fd" }
         # Claude Code checks the commands inside a substitution against its rules; the guard resolves them first.
         @{ Command = "echo ""`$(git push --for'ce')""" }
@@ -458,13 +458,22 @@ Describe 'Get-CommandGuardDecision for Bash' {
     # Bash passes a '\' as written, and a Windows program reads it as a folder separator, in any name: Windows allows
     # +, (, ), {, } and $ in one, and resolves ".." from the text, whether the folder before it exists or not. A
     # regex's '\' (grep -nE 'v[0-9]+\..') reads the same, so it asks too: a known limit in ADR-0077 (review round 11).
+    # The kit's own rules ask for a parent segment only in a command that runs a kit script (ADR-0101), so the
+    # resolution is pinned here with a rule that meets one anywhere.
     It 'asks for <Command>, a backslash path a Windows program reads as leaving its folder' -ForEach @(
         @{ Command = "git.exe show 'zz\..\..\x'" }
         @{ Command = "cat 'tools\..\..\x'" }
         @{ Command = 'pwsh -NoProfile -File ./tools/+\\..\\..\\x.ps1' }
         @{ Command = "cat 'tools(\..\..\x'" }
     ) {
-        Get-KitDecision -Tool 'Bash' -Command $Command | Should -BeLike '*resolved this command to*the ask rule "Bash(`*/..`*)"*'
+        Get-CommandGuardDecision -Tool 'Bash' -Command $Command -AskRules 'Bash(*/..*)' -WorkingDirectory $script:KitRoot |
+            Should -BeLike '*resolved this command to*the ask rule "Bash(`*/..`*)"*'
+    }
+
+    It 'asks for <Command>, a kit script reached through a backslash parent segment, by the kit''s own rules' -ForEach @(
+        @{ Command = 'pwsh -NoProfile -File ./tools/+\\..\\..\\x.ps1' }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
     }
 
     It 'asks for <Command>, a program named by a Windows path with a pattern character in it' -ForEach @(

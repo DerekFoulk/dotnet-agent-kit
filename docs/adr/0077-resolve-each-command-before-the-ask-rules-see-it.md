@@ -107,6 +107,7 @@ Option 1. GAP-044 planned it, and the owner asked on 2026-11-16 to finish the sc
 - AGENTS.md "Working modes" and the `finish-work` skill list the guard among the guardrails. SEC-003's enforcement names it.
 - GAP-044 is closed, and GAP-051 after it, on the owner's narrowing (above). ADR-0075's Known limits point here.
 - What gets harder: a change to the rule syntax or the stripped wrappers Claude Code documents needs the same change in the guard, and a Bash construct the tokenizer doesn't know asks until it's taught.
+- **Amended by ADR-0101 (2026-11-28):** the kit's parent-segment asks are `pwsh */..*` and its `./`, `.\` and `&` forms, so `pwsh -NoProfile -File ./tools/zz/'..'/x.ps1` meets `pwsh */..*`, while a read such as `ls ./tools/zz/'..'/x` or `grep -nE 'v[0-9]+\..'` no longer asks.
 
 ## Pillars affected
 
