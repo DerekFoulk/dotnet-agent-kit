@@ -862,6 +862,16 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         $output | Should -BeLike '*Read(*'
     }
 
+    It 'still asks in <Tool> for <Command>, whose search reads a file a Read deny rule covers' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'grep -n x .env' }
+        @{ Tool = 'Bash'; Command = 'grep -e .env -n x .env' }
+        @{ Tool = 'Bash'; Command = 'rg x .env.local' }
+        @{ Tool = 'PowerShell'; Command = 'Select-String -Path .env -Pattern x' }
+        @{ Tool = 'Bash'; Command = 'cat .ENV' }
+    ) {
+        Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeLike '*Read(*'
+    }
+
     It 'leaves <Command> in <Tool> to the rules, since it names no file a Read deny rule covers' -ForEach @(
         @{ Tool = 'Bash'; Command = 'gh pr create --title x --body-file ./body.md' }
         @{ Tool = 'Bash'; Command = 'git commit -m "don''t commit .env"' }
@@ -921,6 +931,18 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'PowerShell'; Command = 'Import-Module ./tools/KitReview.psm1; Wait-PullRequest -Repository DerekFoulk/dotnet-agent-kit -Number 156 -For Checks' }
         @{ Tool = 'PowerShell'; Command = 'dotnet build' }
         @{ Tool = 'PowerShell'; Command = 'dotnet test --coverage --coverage-output-format cobertura --results-directory TestResults' }
+        # Searches for the kit's own secret-file names (review round 1): a pattern, a glob or a listing isn't a file read.
+        @{ Tool = 'Bash'; Command = 'grep -rn ".env" docs' }
+        @{ Tool = 'PowerShell'; Command = "Select-String -Path tools/*.ps1 -Pattern '.env'" }
+        @{ Tool = 'Bash'; Command = 'rg -n "Read\(./.env\)" .claude' }
+        @{ Tool = 'Bash'; Command = "cat docs/standards/security.md | grep -n '.pfx'" }
+        @{ Tool = 'Bash'; Command = 'find . -name "*.pem"' }
+        @{ Tool = 'PowerShell'; Command = 'Get-ChildItem -Recurse -Filter *.pem' }
+        @{ Tool = 'Bash'; Command = 'git log --grep=.env' }
+        @{ Tool = 'Bash'; Command = "git log -- '*.pem'" }
+        @{ Tool = 'Bash'; Command = "git diff origin/main...HEAD -- '*.key'" }
+        @{ Tool = 'Bash'; Command = "git ls-files '*.snk'" }
+        @{ Tool = 'Bash'; Command = 'ls -la .env.example' }
         # String commands, which the guard leaves to Claude Code's rules (in auto mode, its classifier).
         @{ Tool = 'Bash'; Command = 'pwsh -NoProfile -Command "./tools/Test-Scorecard.ps1"' }
         @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile -Command './tools/Build-AgentRules.ps1 -Check'" }
