@@ -398,6 +398,7 @@ Describe 'Get-CommandGuardDecision for Bash' {
         @{ Command = 'for id in *.txt; do gh api repos/o/r/rulesets/$id; done' }
         @{ Command = 'IFS=/; for id in $(gh api x); do gh api repos/o/r/rulesets/$id; done' }
         @{ Command = 'for id in $(gh api x); do id=-XPUT; gh api repos/o/r/rulesets/$id; done' }
+        @{ Command = 'for id in $(gh api x); do :; done; for id in "$(gh api y)"; do gh api repos/o/r/rulesets/$id; done' }
         @{ Command = 'pwsh -NoProfile -File "./tools/$x"' }
         @{ Command = 'git push origin "+$b"' }
         @{ Command = 'git "pu$s" --force origin main' }
@@ -1264,6 +1265,7 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'Bash'; Command = "id=`$(gh pr checks 138 --json link --jq '.[0].link' | sed 's|.*/job/||'); gh api ""repos/DerekFoulk/dotnet-agent-kit/actions/jobs/`$id/logs"" | tail -20" }
         @{ Tool = 'Bash'; Command = 'W="C:/x/worktrees/gap-025"; cd C:/src/dak-g25 && git status --porcelain | grep lock.json | while read -r st p; do cp "$p" "$W/$p"; done' }
         @{ Tool = 'Bash'; Command = 'git -C "$W" fetch -q origin' }
+        @{ Tool = 'Bash'; Command = "for r in NuGet/docs microsoft/aspire.dev; do gh api repos/`$r/contents/LICENSE --jq .content | base64 -d | head -2; done; for r in dotnet/docs github/docs; do echo ""== `$r""; gh api repos/`$r/readme --jq .name; done" }
         # A PowerShell list of plain strings, which a native program gets as one word of fixed text.
         @{ Tool = 'PowerShell'; Command = 'gh release view --json name,publishedAt --jq .name' }
         @{ Tool = 'PowerShell'; Command = 'gh release list --json tagName,isLatest' }
