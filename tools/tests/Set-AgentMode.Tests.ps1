@@ -211,5 +211,16 @@ Describe 'Set-AgentMode.ps1' {
             # Review 3 of PR 33: without the scope, an app that adds github-actions could read Actions bumps in.
             $report | Should -Match 'of NuGet packages, \.NET tools and the SDK'
         }
+
+        # ADR-0100 names the owner's "floor" the hard limits, a narrower list than "Always ask", which auto mode still asks
+        # for in full (review round 2 of ADR-0100's PR).
+        It 'says auto mode asks for the "Always ask" steps' {
+            $root = New-Repo
+
+            $report = pwsh -NoProfile -File $script -RepoRoot $root 2>&1 | Out-String
+
+            $report | Should -Match 'asking only for the "Always ask" steps'
+            $report | Should -Not -Match 'hard limits'
+        }
     }
 }

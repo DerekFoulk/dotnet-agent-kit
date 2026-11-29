@@ -47,7 +47,8 @@ Describe 'Rules stated in several places agree' {
         @{ Item = 'releases' }, @{ Item = '"release tags" ruleset' }, @{ Item = 'release PRs are the owner''s' }
         @{ Item = 'money and cloud' }, @{ Item = 'deletions' }, @{ Item = 'rewriting history' }, @{ Item = 'git reset --hard' }
         @{ Item = 'git clean' }, @{ Item = 'installs' }, @{ Item = 'visibility' }, @{ Item = 'making a repo public' }, @{ Item = 'their enforcement' }, @{ Item = 'command guard' }
-        @{ Item = 'disableAllHooks' }, @{ Item = 'this rule' }, @{ Item = '"Always ask"' }, @{ Item = 'GIT-003' }, @{ Item = 'SEC-003' }
+        @{ Item = 'disableAllHooks' }, @{ Item = 'tests that prove each hard-limit step still asks' }, @{ Item = 'where those tests exist' }
+        @{ Item = '\.gitleaksignore' }, @{ Item = 'this rule' }, @{ Item = '"Always ask"' }, @{ Item = 'GIT-003' }, @{ Item = 'SEC-003' }
     ) {
         foreach ($copy in $hardLimitCopies.GetEnumerator()) {
             $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item' in the hard limits"
@@ -60,7 +61,7 @@ Describe 'Rules stated in several places agree' {
         @{ Item = 'public' }, @{ Item = 'connector' }, @{ Item = 'install' }, @{ Item = 'ruleset' }
         @{ Item = 'branch protection' }, @{ Item = 'merge settings' }, @{ Item = 'Dependabot alerts' }
         @{ Item = 'security updates' }, @{ Item = 'CI check' }, @{ Item = 'switch\w* the (working )?mode' }
-        @{ Item = 'undone' }
+        @{ Item = 'undone' }, @{ Item = 'secret scan' }
     ) {
         foreach ($copy in $askCopies.GetEnumerator()) {
             $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item'"
@@ -115,7 +116,7 @@ Describe 'Rules stated in several places agree' {
         @{ Item = '"Working modes"' }, @{ Item = '"Always ask"' }, @{ Item = 'SEC-003' }, @{ Item = '\.claude/settings\.json' }
         @{ Item = 'Set-AgentMode\.ps1' }, @{ Item = '`reviewer` agent' }, @{ Item = 'code-review\.instructions\.md' }, @{ Item = 'ruleset' }, @{ Item = 'branch protection' }
         @{ Item = 'merge settings' }, @{ Item = 'CI check' }, @{ Item = 'cooldown' }, @{ Item = 'New-KitApp' }
-        @{ Item = 'Dependabot alerts and security updates' }
+        @{ Item = 'Dependabot alerts and security updates' }, @{ Item = 'other than a secret scan' }
     ) {
         foreach ($copy in $guardrailCopies.GetEnumerator()) {
             $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item'"

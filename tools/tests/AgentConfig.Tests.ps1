@@ -799,6 +799,7 @@ Describe 'Agent configuration' {
             $ask = [regex]::Match($agents, '(?s)## Always ask(.*?)(?=\r?\n## )').Groups[1].Value
 
             $ask | Should -Match '(?m)^- switch the working mode, or merge a change to the hard limits \(see "Working modes"'
+            $ask | Should -Match 'remove or weaken a required CI check or a secret scan'
         }
 
         It 'finish-work step 5 holds a change to the hard limits for the owner''s yes, compared mechanically, and logs every other guardrail change with its undo' {
@@ -808,6 +809,11 @@ Describe 'Agent configuration' {
             $merge | Should -Match '\*\*If it changes the hard limits, the owner has said yes for it\.\*\*'
             $merge | Should -Match ([regex]::Escape('git diff origin/main...HEAD -- <files>'))
             $merge | Should -Match 'a conflict resolved in a hard limit''s text needs a new yes'
+            $merge | Should -Match 'Before you merge, run it again and compare: where a hard limit''s part differs, ask again\.'
+            $files = [regex]::Match($merge, 'for the files that hold them \((.*?)\)\. Before you merge').Groups[1].Value
+            foreach ($file in '`AGENTS.md`', '`.claude/settings.json`', 'command guard', '`AgentConfig.Tests.ps1`', '`KitCommandGuard.Tests.ps1`', '`.gitleaksignore`', '`docs/standards/security.md`', 'secret scans') {
+                $files | Should -Match ([regex]::Escape($file)) -Because "his yes is compared over $file"
+            }
             $merge | Should -Match 'Guardrail change, merged in auto mode'
             $merge | Should -Match 'git revert -m 1 <merge commit>'
             $merge | Should -Not -Match 'A commit pushed after his yes needs a new yes'
@@ -816,7 +822,7 @@ Describe 'Agent configuration' {
 
         It '<Id> holds only a change to the hard limits for the owner''s yes' -ForEach @(
             @{ Id = 'GIT-003'; File = 'git.md'; Holds = 'holds while the PR''s own change to them stays as he saw it' }
-            @{ Id = 'SEC-003'; File = 'security.md'; Holds = 'merging a change to the hard limits' }
+            @{ Id = 'SEC-003'; File = 'security.md'; Holds = 'removing or weakening a required CI check or a secret scan' }
         ) {
             $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)
             $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq $Id })[0])['statement'])"
