@@ -92,7 +92,7 @@ Describe 'Rule traits and tags' {
                     $body = $text -replace '\[Trait\("Rule", "[^"]*"\)\]', ''
                     $cited = @(@([regex]::Matches($body, "\b$id\b") | ForEach-Object Value) + @($implied.Keys | Where-Object { $body -match $implied[$_] }) | Select-Object -Unique)
                     $name = [regex]::Match($text, '\b(?:public|internal)\s+(?:async\s+)?\S+\s+(?<name>\w+)\s*\(').Groups['name'].Value
-                    [pscustomobject]@{ File = $file.Name; Name = $name; Rules = @(@($classTraits) + @($own) | Select-Object -Unique); Cited = $cited }
+                    [pscustomobject]@{ File = $file.Name; Path = [IO.Path]::GetRelativePath($root, $file.FullName) -replace '\\', '/'; Name = $name; Rules = @(@($classTraits) + @($own) | Select-Object -Unique); Cited = $cited }
                 }
             })
     }
@@ -137,12 +137,14 @@ Describe 'Rule traits and tags' {
     # scope is web-api) or a should rule turn them into warnings, so they name no rule, and a test that names no rule
     # always fails (Test-TestReport.ps1; review round 11 of PR 152).
     It 'leaves the checks that must fail everywhere with no Rule trait: <File> <Name>' -ForEach @(
-        @{ File = 'TokenTests.cs'; Name = '*' }
-        @{ File = 'OpenApiDocumentTests.cs'; Name = 'TheDocumentSaysEveryProtectedOperationNeedsABearerTokenAndMayAnswer401Or403' }
+        @{ File = 'tools/AppTests/Functional/TokenTests.cs'; Name = '*' }
+        # SEC-017's fallback policy checks, which the same ruling covers (review round 12 of PR 152).
+        @{ File = 'tools/AppTests/Functional/AuthorizationTests.cs'; Name = '*' }
+        @{ File = 'tools/AppTests/Functional/OpenApiDocumentTests.cs'; Name = 'TheDocumentSaysEveryProtectedOperationNeedsABearerTokenAndMayAnswer401Or403' }
         # The owner, 2026-11-28 ("Always fail"): it makes CI fail, not skip, the SQL Server tests, some of must rules (ADR-0090 decision 15).
-        @{ File = 'SqlServerTestDatabaseTests.cs'; Name = 'WithoutDockerACiRunFails' }
+        @{ File = 'sample/tests/Bookmarks.IntegrationTests/SqlServerTestDatabaseTests.cs'; Name = 'WithoutDockerACiRunFails' }
     ) {
-        $checks = @($tests | Where-Object { $_.File -eq $File -and $_.Name -like $Name })
+        $checks = @($tests | Where-Object { $_.Path -eq $File -and $_.Name -like $Name })
 
         $checks | Should -Not -BeNullOrEmpty
         @($checks | Where-Object { $_.Rules } | ForEach-Object { "$($_.Name): $($_.Rules -join ', ')" }) | Should -BeNullOrEmpty
