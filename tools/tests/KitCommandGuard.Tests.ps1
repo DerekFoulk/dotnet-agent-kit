@@ -912,6 +912,13 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'grep --context=3 KEY .env' }
         @{ Tool = 'Bash'; Command = 'find . -name .env -exec cat {} \;' }
         @{ Tool = 'Bash'; Command = 'find . -path ./.env -exec cat {} +' }
+        # Review round 4: an exact long option wins over a longer one it begins, and --include names the files read.
+        @{ Tool = 'Bash'; Command = 'grep --binary KEY .env' }
+        @{ Tool = 'Bash'; Command = 'grep --include .env -r KEY .' }
+        @{ Tool = 'Bash'; Command = 'grep --include=.env -r KEY .' }
+        @{ Tool = 'Bash'; Command = 'find . -name .env -execdir cat {} \;' }
+        @{ Tool = 'Bash'; Command = 'find . -name .env -ok cat {} \;' }
+        @{ Tool = 'Bash'; Command = 'find . -name .env -okdir cat {} \;' }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeLike '*Read(*'
     }
@@ -942,6 +949,8 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'grep -d skip .env.local docs' }
         @{ Tool = 'Bash'; Command = 'grep --exclude-dir .env -rn KEY docs' }
         @{ Tool = 'Bash'; Command = 'grep --exclude-dir=.env -rn KEY docs' }
+        @{ Tool = 'Bash'; Command = 'grep --exclude .env -rn KEY docs' }
+        @{ Tool = 'Bash'; Command = 'grep --exclude=.env -rn KEY docs' }
         @{ Tool = 'Bash'; Command = 'grep --regexp=.env -rn docs' }
         @{ Tool = 'Bash'; Command = 'find . -path ./.env' }
         @{ Tool = 'PowerShell'; Command = 'findstr .env docs\*.md' }
