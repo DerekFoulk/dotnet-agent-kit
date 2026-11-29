@@ -24,6 +24,18 @@ function New-Problem {
     [pscustomobject]@{ Message = $Message; File = $File; Rule = $Rule }
 }
 
+# The brief's test matrix (§6.7) as a tool can read it: the test kinds each part of an app needs, by the last segment
+# of the project's name. Unit means the project's own <name>.Tests; the other kinds are shared test projects.
+$script:Parts = @(
+    [pscustomobject]@{ Ending = '.Domain'; Needs = @('Unit') }
+    [pscustomobject]@{ Ending = '.Application'; Needs = @('Unit', 'Functional') }
+)
+
+# Each shared kind of test project, by its name's ending, and what the message calls the tests it holds.
+$script:SharedKinds = @{
+    Functional = [pscustomobject]@{ Pattern = '*.FunctionalTests'; Tests = 'functional tests' }
+}
+
 function Get-TestMatrixProblem {
     param([Parameter(Mandatory)] [string] $Solution)
 
@@ -41,9 +53,20 @@ function Get-TestMatrixProblem {
             New-Problem -File $Solution -Rule '' -Message "$($project.Path) is in the solution but isn't there; fix the solution file."
             continue
         }
-        $unit = "$($project.Name).Tests"
-        if ($project.Name -like '*.Domain' -and $unit -notin $names) {
-            New-Problem -File $project.FullPath -Message "$($project.Name) has no unit test project: add $unit (TST-003)."
+        $needs = @($script:Parts | Where-Object { $project.Name.EndsWith($_.Ending, [StringComparison]::OrdinalIgnoreCase) } |
+                ForEach-Object Needs | Select-Object -Unique)
+        foreach ($kind in $needs) {
+            if ($kind -eq 'Unit') {
+                $unit = "$($project.Name).Tests"
+                if ($unit -notin $names) {
+                    New-Problem -File $project.FullPath -Message "$($project.Name) has no unit test project: add $unit (TST-003)."
+                }
+                continue
+            }
+            $shared = $script:SharedKinds[$kind]
+            if (-not ($names | Where-Object { $_ -like $shared.Pattern })) {
+                New-Problem -File $project.FullPath -Message "$($project.Name) needs $($shared.Tests), and the solution has no $($shared.Pattern) project: add one (TST-003)."
+            }
         }
     }
 }
