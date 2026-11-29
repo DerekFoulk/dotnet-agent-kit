@@ -1253,7 +1253,9 @@ function ConvertFrom-ReadRule {
         $base = ConvertTo-PosixPath -Path $WorkingDirectory
         $outside = $false
         if ($path.StartsWith('./')) { $path = $path.Substring(2) }
-        $path = if ($path.TrimEnd('/') -match '\A[^/]+(?:/[^/]+)?\z') { "/**/$path" } else { "/$path" }
+        # A path with one part, or one folder part and a name (secrets/**, config/keys.json), matches at any depth; a
+        # path that starts with a glob (**/.env) already does.
+        $path = if ($path.TrimEnd('/') -match '\A[^/*?\[]+(?:/[^/]+)?\z') { "/**/$path" } else { "/$path" }
     }
     $regex = [Text.StringBuilder]::new('\A' + [regex]::Escape($base))
     for ($i = 0; $i -lt $path.Length; $i++) {
@@ -1287,40 +1289,87 @@ function ConvertFrom-ReadRule {
 # The programs that read every file under a folder they're given: archivers, copiers and recursive searches.
 $script:TreeReader = @('tar', 'zip', '7z', 'Compress-Archive', 'cp', 'scp', 'rsync', 'Copy-Item', 'copy', 'robocopy', 'xcopy', 'grep', 'egrep', 'rg', 'findstr', 'Select-String', 'sls')
 
-# The places in a command's words that hold no file for its program to read (review round 1): the program itself and
-# what Claude Code strips before it; every word of a command that only lists or tests names (ls, dir, stat, find,
-# Get-ChildItem, Get-Item, Test-Path, git ls-files and git status); and a search's pattern: grep's, rg's and
-# findstr's first operand, or their -e value, and the value of an option that takes a pattern or a type rather than a
-# file (-g, -t, -m, -A, -B, -C, --include and the like); Select-String's -Pattern or first operand; and git's --grep,
-# -S and -G values.
+# The places in a command's words that hold no file for its program to read (review rounds 1 and 2): what Claude Code
+# strips before the program, and the program itself unless it names a file (./.env runs it); every word of a command
+# that only lists or tests names (ls, dir, stat, Get-ChildItem, Get-Item, Test-Path, git ls-files and git status);
+# find's name, path and regex tests and its other values that aren't files; and a search's pattern: grep's, rg's and
+# findstr's first operand unless an -e or -f gives the patterns, an -e value, and the value of an option that takes a
+# number, a glob, a type or the like (each program's own options: rg's -T takes a type, grep's takes none); a file
+# such as -f's, --ignore-file's or --exclude-from's is a file. Select-String's -Pattern or first operand; and git's
+# --grep, -S and -G values.
 function Get-NonFileOperand {
     param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
 
     $skip = [Collections.Generic.HashSet[int]]::new()
     $start = Get-InnerStart -Words $Words -Tool $Tool
-    for ($i = 0; $i -le $start -and $i -lt $Words.Count; $i++) { [void] $skip.Add($i) }
+    for ($i = 0; $i -lt $start -and $i -lt $Words.Count; $i++) { [void] $skip.Add($i) }
     if ($start -ge $Words.Count) { return , $skip }
+    if ($Words[$start] -notmatch '[\\/]') { [void] $skip.Add($start) }
     $leaf = $Words[$start].Replace('\', '/')
     $program = [regex]::Replace($leaf.Substring($leaf.LastIndexOf('/') + 1), '(?i)\.exe\z', '').ToLowerInvariant()
     $rest = @(($start + 1)..($Words.Count - 1) | Where-Object { $_ -gt $start -and $_ -lt $Words.Count })
-    $lists = $program -in 'ls', 'dir', 'stat', 'find', 'get-childitem', 'gci', 'get-item', 'gi', 'test-path'
+    $lists = $program -in 'ls', 'dir', 'stat', 'get-childitem', 'gci', 'get-item', 'gi', 'test-path'
     if ($program -eq 'git') {
         $sub = @(Get-SubcommandPlace -Words $Words -Start ($start + 1) | ForEach-Object { $Words[$_] })
         $lists = [bool] @($sub | Where-Object { $_ -cin 'ls-files', 'status' }).Count
     }
     if ($lists) { foreach ($k in $rest) { [void] $skip.Add($k) }; return , $skip }
-    if ($program -in 'grep', 'egrep', 'fgrep', 'rg', 'findstr') {
+    if ($program -eq 'find') {
+        # Windows' find.exe is a text search, whose operands are files, so only these tests' values are skipped.
+        $tests = '-name', '-iname', '-path', '-ipath', '-wholename', '-iwholename', '-regex', '-iregex', '-lname', '-ilname',
+        '-type', '-xtype', '-maxdepth', '-mindepth', '-printf', '-size', '-perm', '-user', '-group', '-mtime', '-mmin',
+        '-atime', '-amin', '-ctime', '-cmin', '-regextype'
+        for ($k = $start + 1; $k -lt $Words.Count - 1; $k++) { if ($Words[$k] -cin $tests) { [void] $skip.Add($k + 1); $k++ } }
+    }
+    elseif ($program -in 'grep', 'egrep', 'fgrep', 'rg') {
+        $rg = $program -eq 'rg'
+        # Each program's options that take a value (GNU grep's manual, rg --help); -e's is a pattern, -f's a file.
+        $short = if ($rg) { 'efgtTmABCEjMrd' } else { 'efmABCdD' }
+        $long = if ($rg) {
+            'regexp', 'file', 'glob', 'iglob', 'type', 'type-not', 'type-add', 'type-clear', 'max-count', 'after-context',
+            'before-context', 'context', 'encoding', 'threads', 'max-columns', 'replace', 'max-depth', 'ignore-file', 'pre',
+            'pre-glob', 'sort', 'sortr', 'color', 'colors', 'context-separator', 'field-match-separator',
+            'field-context-separator', 'path-separator', 'max-filesize', 'dfa-size-limit', 'regex-size-limit', 'engine'
+        }
+        else { 'regexp', 'file', 'max-count', 'after-context', 'before-context', 'context', 'directories', 'devices', 'label', 'include', 'exclude', 'exclude-dir', 'exclude-from', 'binary-files' }
+        $files = 'file', 'ignore-file', 'exclude-from', 'pre'
         $explicit = $false
         $positional = $null
+        $operands = $false
         for ($k = $start + 1; $k -lt $Words.Count; $k++) {
             $word = $Words[$k]
-            if ($word -cin '-e', '--regexp') { [void] $skip.Add($k + 1); $explicit = $true; $k++ }
-            elseif ($word -cmatch '\A(?:--regexp=|-e.)') { [void] $skip.Add($k); $explicit = $true }
-            elseif ($word -cin '-g', '--glob', '-t', '--type', '-T', '--type-not', '--type-add', '-m', '--max-count', '-A', '-B', '-C', '--context', '--color', '-d', '-D', '--include', '--exclude', '--exclude-dir') { [void] $skip.Add($k + 1); $k++ }
-            elseif ($word.StartsWith('-') -and $word -ne '-') { continue }
-            elseif ($null -eq $positional) { $positional = $k }
+            if ($operands -or -not $word.StartsWith('-') -or $word -eq '-') { if ($null -eq $positional) { $positional = $k }; continue }
+            if ($word -ceq '--') { $operands = $true; continue }
+            if ($word.StartsWith('--')) {
+                $name = $word.Substring(2).Split('=')[0]
+                $valued = $word.Contains('=')
+                if ($name -cin 'regexp', 'file') { $explicit = $true }
+                if ($name -cin $files) { if (-not $valued) { $k++ } }
+                elseif ($name -cin $long -and -not $valued) { [void] $skip.Add($k + 1); $k++ }
+                elseif ($name -ceq 'regexp') { [void] $skip.Add($k) }
+                continue
+            }
+            # A cluster of short options (-rn, -ie KEY, -A3): the first that takes a value takes the rest of the word,
+            # or the next word.
+            for ($c = 1; $c -lt $word.Length; $c++) {
+                $letter = $word[$c]
+                if (-not $short.Contains($letter)) { continue }
+                $attached = $c + 1 -lt $word.Length
+                if ($letter -ceq 'f') { $explicit = $true; if (-not $attached) { $k++ } }
+                else {
+                    if ($letter -ceq 'e') { $explicit = $true }
+                    if ($attached) { if ($letter -ceq 'e') { [void] $skip.Add($k) } } else { [void] $skip.Add($k + 1); $k++ }
+                }
+                break
+            }
         }
         if (-not $explicit -and $null -ne $positional) { [void] $skip.Add($positional) }
+    }
+    elseif ($program -eq 'findstr') {
+        # findstr's strings come first unless /c: or /g: gives them; its options start with "/".
+        $explicit = [bool] @($rest | Where-Object { $Words[$_] -match '\A/(?i:c|g):' }).Count
+        $first = @($rest | Where-Object { -not $Words[$_].StartsWith('/') } | Select-Object -First 1)
+        if (-not $explicit -and $first.Count) { [void] $skip.Add($first[0]) }
     }
     elseif ($program -in 'select-string', 'sls') {
         $switches = 'simplematch', 'casesensitive', 'quiet', 'list', 'notmatch', 'allmatches', 'noemphasis', 'raw'
