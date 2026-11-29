@@ -57,6 +57,20 @@ Describe 'Invoke-CommandGuard' {
         Invoke-CommandGuard -InputJson (New-HookInput 'PowerShell' "gh pr mer'ge' 5") -ProjectDir $project | Should -BeLike '*resolved this command to*'
     }
 
+    It 'reads the Read deny rules of .claude/settings.local.json too' {
+        Set-Content -Path (Join-Path $project '.claude' 'settings.local.json') -Value '{"permissions":{"deny":["Read(./x.secret)"]}}'
+        Invoke-CommandGuard -InputJson (New-HookInput 'Bash' 'gh pr create --body-file x.secret') -ProjectDir $project | Should -BeLike '*Read(./x.secret)*'
+    }
+
+    It 'asks when a deny list isn''t a list of rules: <Case>' -ForEach @(
+        @{ Case = 'a string'; File = 'settings.json'; Value = '{"permissions":{"deny":"x"}}' }
+        @{ Case = 'a number in it'; File = 'settings.json'; Value = '{"permissions":{"deny":[5]}}' }
+        @{ Case = 'in settings.local.json'; File = 'settings.local.json'; Value = '{"permissions":{"deny":"x"}}' }
+    ) {
+        Set-Content -Path (Join-Path $project '.claude' $File) -Value $Value
+        Invoke-CommandGuard -InputJson (New-HookInput 'Bash' 'git status') -ProjectDir $project | Should -BeLike '*failed, so it asks*'
+    }
+
     It 'expands a glob against the input''s cwd, where the shell runs the command' {
         $tools = Join-Path $project 'tools'
         New-Item -ItemType Directory -Path $tools -Force | Out-Null
@@ -868,6 +882,8 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'rg x .env.local' }
         @{ Tool = 'PowerShell'; Command = 'Select-String -Path .env -Pattern x' }
         @{ Tool = 'Bash'; Command = 'cat .ENV' }
+        # A program that reads a whole tree, given a folder above ~/.ssh.
+        @{ Tool = 'Bash'; Command = 'grep -r x ~' }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeLike '*Read(*'
     }
@@ -884,6 +900,10 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'git commit -m "fix: ask for --body-file ./.env"' }
         @{ Tool = 'PowerShell'; Command = 'gh pr create --title "x" --body "Reads ./.env no more"' }
         @{ Tool = 'Bash'; Command = 'cat "$f"' }
+        @{ Tool = 'Bash'; Command = 'grep -r x ~/source' }
+        # gh's -t and -b take a title and a body, and a word with a line break is text.
+        @{ Tool = 'Bash'; Command = 'gh pr create -t x -b ./.env' }
+        @{ Tool = 'Bash'; Command = "echo `"one`n./.env`"" }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeNullOrEmpty
     }
@@ -908,6 +928,8 @@ Describe 'Invoke-CommandGuard for a Read deny rule''s path syntax' {
         @{ Rule = 'Read(secrets/**)'; Command = 'cat vendor/pkg/secrets/a.txt' }
         @{ Rule = 'Read(./secrets/**)'; Command = 'cat vendor/pkg/secrets/a.txt' }
         @{ Rule = 'Read(./**/*.[pk]em)'; Command = 'cat a/b.pem' }
+        # A rule that names a folder covers what is in it.
+        @{ Rule = 'Read(./secrets)'; Command = 'cat secrets/a.txt' }
     ) {
         Get-ReadDecision -Deny @($Rule) -Command $Command | Should -BeLike '*Read(*'
     }
