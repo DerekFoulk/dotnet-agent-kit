@@ -23,6 +23,10 @@ BeforeAll {
     function Get-KitDecision([string] $Tool, [string] $Command) {
         Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $script:KitAskRules -WorkingDirectory $script:KitRoot
     }
+    # With the kit's Read deny rules too, as the hook reads them.
+    function Get-KitReadDecision([string] $Tool, [string] $Command) {
+        Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $script:KitAskRules -ReadDenyRules $script:KitReadDenyRules -WorkingDirectory $script:KitRoot
+    }
 }
 
 Describe 'Invoke-CommandGuard' {
@@ -683,17 +687,27 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
     }
 
     It 'asks for <Command>, which computes an argument inside ( ), @( ), $( ) or { }' -ForEach @(
-        # Each would run inside a wide allow such as "Add-ReviewReply *" or "git commit *", whatever the inner part does.
-        @{ Command = 'Add-ReviewReply -Body (Get-Content ./.env -Raw)' }
-        @{ Command = 'git commit -m "$(Get-Content ./.env -Raw)"' }
-        @{ Command = 'Wait-PullRequest -Number @(gh pr list)' }
+        # Each would run inside a wide allow such as "Add-ReviewReply *" or "git commit *": a command that isn't
+        # read-only inside one asks.
         @{ Command = './tools/Build-AgentRules.ps1 -Check:$(Remove-Item x)' }
         @{ Command = 'git commit -m { Remove-Item x }' }
-        # Not a command, but a value built at run time, which no rule can read: here, "--force".
-        @{ Command = "git push origin ('--for'+'ce')" }
+        @{ Command = 'Add-ReviewReply -Body (Invoke-WebRequest https://example.com/x).Content' }
     ) {
         $reason = Get-CommandGuardDecision -Tool 'PowerShell' -Command $Command -AskRules @()
         $reason | Should -BeLike '*builds an argument*'
+    }
+
+    # The GAP-051 follow-up: a read-only command inside an argument is checked on its own, against the ask rules and
+    # the Read deny rules, so one that reads a denied file still asks, and a value built inside one still asks in an
+    # asked command.
+    It 'asks for <Command>, whose code inside an argument reads a denied file or makes an asked form' -ForEach @(
+        @{ Command = 'Add-ReviewReply -Body (Get-Content ./.env -Raw)' }
+        @{ Command = 'git commit -m "$(Get-Content ./.env -Raw)"' }
+        @{ Command = "git commit -m (git push --for'ce' origin main)" }
+        # Not a command, but a value built at run time, which no rule can read: here, "--force".
+        @{ Command = "git push origin ('--for'+'ce')" }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
 
     It 'asks for <Command>, which uses a variable in an asked command' -ForEach @(
@@ -789,44 +803,69 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         Get-CommandGuardDecision -Tool 'PowerShell' -Command $Command -AskRules @() | Should -BeLike '*builds an argument when it runs, from code inside it*${C:\repo\.env}*'
     }
 
-    # A method can read a file or run a program as a command can, so a variable it fills is one a command fills
-    # (review round 11).
-    It 'asks for <Command>, whose variable a method call fills' -ForEach @(
-        @{ Command = "`$b = [IO.File]::ReadAllText('C:\repo\.env'); Add-ReviewReply -Body `$b" }
-        @{ Command = "foreach (`$b in [IO.File]::ReadAllLines('.env')) { Add-ReviewReply -Body `$b }" }
+    # A method can read a file or run a program as a command can (review rounds 11 to 14). The GAP-051 follow-up
+    # reads an [IO.File] method's path as a file the input reads, which the Read deny rules check, and lets through a
+    # method that does neither (ADR-0077); one the guard can't read still asks: a type held in a variable, a method by a
+    # name that opens or reads, a switch that reads its file, or ForEach-Object given such a name, or one in a variable.
+    It 'asks for <Command>, which calls a method the guard can''t read' -ForEach @(
+        @{ Command = "`$f = [IO.File]; Add-ReviewReply -Body `$f::ReadAllText('C:\repo\.env')" }
+        @{ Command = 'switch -File ./.env { default { Add-ReviewReply -Body $_ } }' }
+        @{ Command = 'Get-Item ./.env | ForEach-Object OpenText | % ReadToEnd | gh pr create --title x --body-file -' }
+        @{ Command = 'Get-Item ./.env | ForEach-Object -MemberName OpenText | gh pr create --title x --body-file -' }
+        @{ Command = "`$o = 'OpenText'; `$r = 'ReadToEnd'; Get-Item ./.env | % `$o | % `$r | gh pr create --title x --body-file -" }
+        @{ Command = 'Get-Item ./.env | Microsoft.PowerShell.Core\ForEach-Object OpenText | gh pr create --title x --body-file -' }
+        @{ Command = "(Get-Item ./.env).OpenText().ReadToEnd() | gh pr create --title x --body-file -" }
+        @{ Command = "[Diagnostics.Process]::Start('git', 'push --force origin main')" }
+        @{ Command = "[scriptblock]::Create('git push --force').Invoke()" }
+        @{ Command = "`$x.`$m('a')" }
     ) {
         Get-CommandGuardDecision -Tool 'PowerShell' -Command $Command -AskRules @() | Should -BeLike '*builds an argument when it runs, from code inside it*'
     }
 
-    # A method call anywhere in the input, as a statement, a pipeline's input or an argument, can read a file or run a
-    # program as a command can; and switch walks its condition's output as foreach does (review round 12).
-    It 'asks for <Command>, which calls a method, or switches over a command''s output' -ForEach @(
-        @{ Command = "[IO.File]::ReadAllText('C:\repo\.env')" }
-        @{ Command = "`$b = [IO.File]::ReadAllText('C:\repo\.env'); `$b" }
-        @{ Command = "[IO.File]::ReadAllText('C:\repo\.env') | gh pr create --title x --body-file -" }
-        @{ Command = "`$f = [IO.File]; Add-ReviewReply -Body `$f::ReadAllText('C:\repo\.env')" }
+    # A secret read through a method, a switch or foreach over a command's output, a variable copied from one a
+    # command filled, -match's $Matches or a redirection to variable: still asks, as the read of a denied file it is
+    # (review rounds 11 to 14).
+    It 'asks for <Command>, which reads a denied file through a method or a command''s output' -ForEach @(
+        @{ Command = "`$b = [IO.File]::ReadAllText('./.env'); Add-ReviewReply -Body `$b" }
+        @{ Command = "foreach (`$b in [IO.File]::ReadAllLines('.env')) { Add-ReviewReply -Body `$b }" }
+        @{ Command = "[IO.File]::ReadAllText('./.env')" }
+        @{ Command = "`$b = [System.IO.File]::ReadAllText('./.env'); `$b" }
+        @{ Command = "[IO.File]::ReadAllText('./.env') | gh pr create --title x --body-file -" }
+        @{ Command = "[IO.File]::Copy('./.env', 'x.txt')" }
         @{ Command = 'switch (Get-Content ./.env) { default { Add-ReviewReply -Body $_ } }' }
-        @{ Command = "switch ([IO.File]::ReadAllLines('C:\repo\.env')) { default { Add-ReviewReply -Body `$_ } }" }
-        # The other automatic variables a switch or foreach fills from what it walks (about_Automatic_Variables), a
-        # switch that reads a file itself, ForEach-Object calling a method by its name, and a variable copied from one
-        # a command filled (review round 13).
+        @{ Command = "switch ([IO.File]::ReadAllLines('./.env')) { default { Add-ReviewReply -Body `$_ } }" }
         @{ Command = 'switch (Get-Content ./.env) { default { Add-ReviewReply -Body $PSItem } }' }
         @{ Command = "switch -Regex (Get-Content ./.env) { '(.*)' { Add-ReviewReply -Body `$Matches[1] } }" }
         @{ Command = 'switch (Get-Content ./.env) { default { Add-ReviewReply -Body $switch.Current } }' }
         @{ Command = 'foreach ($l in Get-Content ./.env) { Add-ReviewReply -Body $foreach.Current }' }
-        @{ Command = 'switch -File ./.env { default { Add-ReviewReply -Body $_ } }' }
-        @{ Command = 'Get-Item ./.env | ForEach-Object OpenText | % ReadToEnd | gh pr create --title x --body-file -' }
-        @{ Command = 'Get-Item ./.env | ForEach-Object -MemberName OpenText | gh pr create --title x --body-file -' }
         @{ Command = '$b = Get-Content ./.env -Raw; $c = $b; Add-ReviewReply -Body $c' }
         @{ Command = '$b = Get-Content ./.env -Raw; foreach ($l in $b) { Add-ReviewReply -Body $l }' }
-        # -match fills $Matches, a redirection to variable: fills that variable, and ForEach-Object by its module's
-        # name or with the member's name in a variable still calls it (review round 14).
         @{ Command = "(Get-Content ./.env -Raw) -match '(.+)' | Out-Null; Add-ReviewReply -Body `$Matches[1]" }
         @{ Command = 'Get-Content ./.env -Raw > variable:b; Add-ReviewReply -Body $b' }
-        @{ Command = "`$o = 'OpenText'; `$r = 'ReadToEnd'; Get-Item ./.env | % `$o | % `$r | gh pr create --title x --body-file -" }
-        @{ Command = 'Get-Item ./.env | Microsoft.PowerShell.Core\ForEach-Object OpenText | gh pr create --title x --body-file -' }
     ) {
-        Get-CommandGuardDecision -Tool 'PowerShell' -Command $Command -AskRules @() | Should -BeLike '*builds an argument when it runs, from code inside it*'
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # The GAP-051 follow-up: code that can't change an asked command's words or read a denied file is left to the
+    # rules: a method on a string or a collection, a static one of a type that reads no file and runs nothing, an
+    # [IO.File] read of a file no Read deny rule covers, a read-only command inside an argument, a script block for
+    # ForEach-Object or Where-Object with no command in it, and a variable a command filled used outside an asked
+    # command.
+    It 'leaves <Command> to the rules: its code can''t change an asked command or read a denied file' -ForEach @(
+        @{ Command = "`$t = [IO.File]::ReadAllText('docs/adr/0077-x.md'); `$t.Contains(""``r``n"")" }
+        @{ Command = "`$p = 'tools/KitCommandGuard.psm1'; `$t = [IO.File]::ReadAllText(`$p); `$t.Replace('a', 'b').Substring(0, 2)" }
+        @{ Command = "[regex]::Matches(`$o, '(?m)^\[-\] .*$') | ForEach-Object Value" }
+        @{ Command = "[math]::Round(205/293*100,1)" }
+        @{ Command = "[TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Pacific Standard Time')" }
+        @{ Command = "`$l = [System.Collections.Generic.List[string]]::new(); `$l.Add('x')" }
+        @{ Command = 'Join-Path (Get-Location) docs' }
+        @{ Command = 'Wait-PullRequest -Number @(gh pr list --json number --jq ''.[0].number'')' }
+        @{ Command = "Select-String -Path docs/adr/*.md -Pattern 'ADR-0077' -Context 0,2 | ForEach-Object { `$_.Line; `$_.Context.PostContext }" }
+        @{ Command = "`$r = gh pr view 167 --json headRefOid | ConvertFrom-Json; `$r.headRefOid.Substring(0,7)" }
+        @{ Command = "`$d = Get-Content docs/authorities.yml -Raw; `$d | Where-Object { `$_.Length -gt 0 } | Select-Object -First 1" }
+        @{ Command = '$b = Get-Content docs/x.md -Raw; Add-ReviewReply -Body $b' }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
     }
 
     It 'leaves <Command> to the rules: a variable set to text is no command''s output' -ForEach @(
@@ -847,18 +886,26 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
     }
 
-    It 'asks for <Command>, which passes a command''s output through a variable, whatever the command it reaches' -ForEach @(
-        # Review round 1: the nested-command ask, moved one statement earlier.
+    # Review round 1 and the rebased branch's review: a command's output passed through a variable, by an assignment, a
+    # common parameter or a pipeline. Since the GAP-051 follow-up it asks as the denied read the command makes.
+    It 'asks for <Command>, which passes a denied file''s text through a variable, whatever the command it reaches' -ForEach @(
         @{ Command = "`$b = Get-Content ./.env -Raw; Add-ReviewReply -Body `$b" }
         @{ Command = "Get-Content ./.env -Raw -OutVariable b; Add-ReviewReply -Body `$b" }
         @{ Command = "Get-Content ./.env -Raw -ov:+b; Add-ReviewReply -Body `$b" }
-        # Review of the rebased branch: a pipeline fills a variable too.
         @{ Command = "Get-Content ./.env -Raw | Tee-Object -Variable b; Add-ReviewReply -Body `$b" }
         @{ Command = "Get-Content ./.env -Raw | Set-Variable b; Add-ReviewReply -Body `$b" }
         @{ Command = "Get-Content ./.env -Raw | sv -Name b; Add-ReviewReply -Body `$b" }
         @{ Command = "foreach (`$line in (Get-Content ./.env)) { Add-ReviewReply -Body `$line }" }
     ) {
-        Get-CommandGuardDecision -Tool 'PowerShell' -Command $Command -AskRules @() | Should -BeLike '*builds an argument*'
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # A command's output in a variable still asks wherever a built value does: in an asked command.
+    It 'asks for <Command>, which passes a command''s output into an asked command' -ForEach @(
+        @{ Command = "`$f = git config x; git push origin `$f" }
+        @{ Command = "`$r = gh api repos/o/r --jq .x; gh api repos/o/r `$r" }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -BeLike '*builds an argument*'
     }
 
     It 'leaves <Command> to the rules: its variable holds a value the input chose, and no ask rule names its command' -ForEach @(
