@@ -537,7 +537,7 @@ Describe 'Shared CI for app repos' {
         # So with UI projects the Windows leg writes it, after restoring the whole solution; the steps are the Linux
         # job's, word for word, so the SBOM is made one way.
         It 'writes the SBOM on Windows over the whole solution when there are UI projects, with the Linux job''s steps' {
-            foreach ($name in 'Install CycloneDX', 'Write the SBOM', 'Upload the SBOM') {
+            foreach ($name in 'Install CycloneDX', 'Write the SBOM', 'Upload the SBOM', 'SBOM made (SUP-009)') {
                 $linux = Get-JobStep $jobs['dotnet'] $name
                 $windows = Get-JobStep $jobs['ui'] $name
                 $windows['if'] | Should -Be "runner.os == 'Windows'" -Because "'$name' runs on the Windows leg only"
@@ -545,7 +545,7 @@ Describe 'Shared CI for app repos' {
                 $names = @($jobs['ui']['steps'] | ForEach-Object { $_['name'] })
                 $names.IndexOf('Restore (locked)') | Should -BeGreaterOrEqual 0 -Because 'the ui job restores locked'
                 $names.IndexOf($name) | Should -BeGreaterThan $names.IndexOf('Restore (locked)') -Because "'$name' needs the restore's assets"
-                foreach ($key in 'shell', 'env', 'run', 'uses', 'with') {
+                foreach ($key in 'id', 'continue-on-error', 'shell', 'env', 'run', 'uses', 'with') {
                     ($windows[$key] | ConvertTo-Json -Depth 5) | Should -Be ($linux[$key] | ConvertTo-Json -Depth 5) -Because "'$name' has the Linux job's $key"
                 }
             }
@@ -638,6 +638,49 @@ Describe 'Shared CI for app repos' {
             $sbomRun | Should -Match '--disable-package-restore'
             $sbomRun | Should -Match '--output-format Json'
             $sbomRun | Should -Match '--filename sbom\.cdx\.json'
+        }
+
+        # ADR-0090 decision 13: SUP-009 is a should rule, so a failed SBOM step is a warning on the pull request, not a
+        # failed job. Each step continues on error, and the last one reports their outcomes through Write-RuleFinding,
+        # which fails it again if SUP-009 becomes a must.
+        It 'lets each SBOM step fail without failing the job, and reports their outcomes through SUP-009''s strength' {
+            $names = @($steps | ForEach-Object { $_['name'] })
+            foreach ($pair in @(@('Install CycloneDX', 'sbom-install'), @('Write the SBOM', 'sbom-write'), @('Upload the SBOM', 'sbom-upload'))) {
+                $step = @($steps | Where-Object { $_['name'] -eq $pair[0] })
+                $step | Should -HaveCount 1
+                $step[0]['id'] | Should -Be $pair[1]
+                $step[0]['continue-on-error'] | Should -BeTrue
+            }
+            $made = @($steps | Where-Object { $_['name'] -eq 'SBOM made (SUP-009)' })
+            $made | Should -HaveCount 1
+            $names.IndexOf('SBOM made (SUP-009)') | Should -Be ($names.IndexOf('Upload the SBOM') + 1)
+            $made[0]['shell'] | Should -Be 'pwsh'
+            $made[0]['env']['KIT'] | Should -Be '${{ steps.kit.outputs.path }}'
+            $made[0]['env']['INSTALL'] | Should -Be '${{ steps.sbom-install.outcome }}'
+            $made[0]['env']['WRITE'] | Should -Be '${{ steps.sbom-write.outcome }}'
+            $made[0]['env']['UPLOAD'] | Should -Be '${{ steps.sbom-upload.outcome }}'
+        }
+
+        It 'reports the SBOM steps'' outcomes: <Case>' -ForEach @(
+            @{ Case = 'passes when every step succeeded'; Write = 'success'; Strength = 'should'; Exit = 0; Expected = 'SBOM' }
+            @{ Case = 'warns, and passes, when a step failed and SUP-009 is a should'; Write = 'failure'; Strength = 'should'; Exit = 0; Expected = "::warning::SUP-009: .*Write the SBOM ended with 'failure'" }
+            @{ Case = 'fails when a step failed and SUP-009 is a must'; Write = 'failure'; Strength = 'must'; Exit = 1; Expected = "Write the SBOM ended with 'failure'" }
+        ) {
+            $made = @($steps | Where-Object { $_['name'] -eq 'SBOM made (SUP-009)' })
+            $made | Should -HaveCount 1
+            # A kit of its own: the strength module, and a strengths file that gives SUP-009 the case's strength.
+            $kit = Join-Path $TestDrive "kit-$(New-Guid)"
+            New-Item -ItemType Directory -Path (Join-Path $kit 'tools') | Out-Null
+            Copy-Item -LiteralPath (Join-Path $root 'tools' 'KitRuleStrength.psm1') -Destination (Join-Path $kit 'tools')
+            @{ 'SUP-009' = @{ strength = $Strength; scope = @('core'); when = @() } } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $kit 'tools' 'rule-strength.json')
+            $script = Join-Path $kit 'step.ps1'
+            Set-Content -LiteralPath $script -Value $made[0]['run'], 'exit $LASTEXITCODE'
+            $env:KIT = $kit; $env:INSTALL = 'success'; $env:WRITE = $Write; $env:UPLOAD = 'success'; $env:GITHUB_WORKSPACE = $kit
+            try { $output = & pwsh -NoProfile -File $script 2>&1 | Out-String }
+            finally { Remove-Item Env:KIT, Env:INSTALL, Env:WRITE, Env:UPLOAD, Env:GITHUB_WORKSPACE -ErrorAction SilentlyContinue }
+
+            $LASTEXITCODE | Should -Be $Exit -Because $output
+            $output | Should -Match $Expected
         }
 
         It 'runs every SBOM step only once the solution has projects, and on Linux only without UI projects' {
