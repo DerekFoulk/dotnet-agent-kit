@@ -171,6 +171,23 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -BeNullOrEmpty
     }
 
+    # CRF-003: the shared architecture tests' C# list is the source of which name endings are layers.
+    It 'reads the same layer endings as the shared architecture tests' {
+        $text = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..' 'AppTests' 'Architecture' 'DeclarationTests.cs')
+        $declared = [regex]::Match($text, 's_layerEndings\s*=\s*\[(?<list>[^\]]*)\]').Groups['list'].Value
+
+        $endings = @([regex]::Matches($declared, '"(?<ending>[^"]+)"') | ForEach-Object { $_.Groups['ending'].Value })
+
+        $endings | Should -Not -BeNullOrEmpty
+        $script:LayerEndings | Should -Be $endings
+    }
+
+    # The shared .NET CI runs the check on the kit's own solution too, and the fresh apps' probes are its sample and its
+    # web UI fixture (ADR-0095).
+    It 'passes the kit''s own solution' {
+        @(Get-TestMatrixProblem -Solution (Join-Path $PSScriptRoot '..' '..' 'dotnet-agent-kit.slnx')) | Should -BeNullOrEmpty
+    }
+
     Context 'run as a script' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
