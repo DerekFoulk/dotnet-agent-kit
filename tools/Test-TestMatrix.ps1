@@ -29,11 +29,13 @@ function New-Problem {
 $script:Parts = @(
     [pscustomobject]@{ Ending = '.Domain'; Needs = @('Unit') }
     [pscustomobject]@{ Ending = '.Application'; Needs = @('Unit', 'Functional') }
+    [pscustomobject]@{ Ending = '.Infrastructure'; Needs = @('Integration') }
 )
 
 # Each shared kind of test project, by its name's ending, and what the message calls the tests it holds.
 $script:SharedKinds = @{
     Functional = [pscustomobject]@{ Pattern = '*.FunctionalTests'; Tests = 'functional tests' }
+    Integration = [pscustomobject]@{ Pattern = '*.IntegrationTests'; Tests = 'integration tests' }
 }
 
 function Get-TestMatrixProblem {
