@@ -137,10 +137,10 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests send no token, and an expired, wrong-issuer and wrong-audience one, which only its key can sign, to every bookmarks endpoint and expect a 401 Problem; while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13), except the check of a caller with no valid token at all, which SEC-017, a must, enforces too"
+        how: "ci: the sample's FunctionalTests send no token, and an expired, wrong-issuer and wrong-audience one, which only its key can sign, to every bookmarks endpoint and expect a 401 Problem; SEC-018, a must, hands its check of the sample's bearer handling to these tests, so they name it in their Rule traits and a failure still fails, and the no-token check names SEC-017 and API-002 too (ADR-0090 decision 13)"
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): for each host that serves an HTTP API, TokenTests sends the host's signed-in route no token, an unsigned token, the signed-in client's token with a claim added and one signed with a new key, each made from that client's own token so none needs the app's key, and expects a 401 Problem naming the Bearer scheme, while the untouched token gets through; OpenApiDocumentTests checks that every protected operation in the OpenAPI document requires the Bearer scheme and declares 401 and 403, and that the document declares the scheme: in a host whose endpoints mostly require sign-in (AppHost's MostEndpointsRequireSignIn) every operation not on an anonymous route is protected, and in a mostly public host the operations whose endpoints require authorization; an app without that project isn't checked until TST-003's check (GAP-027); while this rule is a should, a failed control check (the signed-in token gets through) is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13), while the 401 Problem check still fails, since API-002 enforces its Problem Details, and so does the OpenAPI document's bearer check, since SEC-017 enforces it"
+        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): for each host that serves an HTTP API, TokenTests sends the host's signed-in route no token, an unsigned token, the signed-in client's token with a claim added and one signed with a new key, each made from that client's own token so none needs the app's key, and expects a 401 Problem naming the Bearer scheme, while the untouched token gets through; OpenApiDocumentTests checks that every protected operation in the OpenAPI document requires the Bearer scheme and declares 401 and 403, and that the document declares the scheme: in a host whose endpoints mostly require sign-in (AppHost's MostEndpointsRequireSignIn) every operation not on an anonymous route is protected, and in a mostly public host the operations whose endpoints require authorization; an app without that project isn't checked until TST-003's check (GAP-027); SEC-018, a must, hands its check of bearer handling to these tests, so they name it in their Rule traits and a failure still fails, the 401 check names API-002 too, and the OpenAPI document's bearer check SEC-017 (ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "an expired, wrong-issuer or wrong-audience token, which need the app's key to sign, until the app's own FunctionalTests send them, as the sample's do; the OpenID Connect provider, AddJwtBearer's settings under Authentication:Schemes:Bearer and dotnet user-jwts, which code review checks"
@@ -158,7 +158,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's tests check that a bookmark keeps its owner (Domain.Tests), that the repository finds and lists only the owner's rows (IntegrationTests), and that another user's bookmark is a 404, missing from the list and no conflict for the same URL, while a token whose sub is missing, blank or past 255 characters is a 403 (FunctionalTests); while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13), except the 403 Problem check, which API-002, a must, enforces too"
+        how: "ci: the sample's tests check that a bookmark keeps its owner (Domain.Tests), that the repository finds and lists only the owner's rows (IntegrationTests), and that another user's bookmark is a 404, missing from the list and no conflict for the same URL, while a token whose sub is missing, blank or past 255 characters is a 403 (FunctionalTests); SEC-019, a must, hands its check of the sample to these tests, so they name it in their Rule traits and a failure still fails, and the 403 Problem check names API-002 too (ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "until the app follows the sample"
@@ -175,7 +175,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests check that a missing, blank or too-long title and a missing or too-long URL are validation problems that name the field without the value, and that a title and URL at their limits are saved; Domain.Tests check the domain's limits; while this rule is a should, a failed one is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13)"
+        how: "ci: the sample's FunctionalTests check that a missing, blank or too-long title and a missing or too-long URL are validation problems that name the field without the value, and that a title and URL at their limits are saved; Domain.Tests check the domain's limits; SEC-020 and CRF-006, musts, hand their checks of the sample to these tests, so they name both in their Rule traits and a failure still fails, and the body validation check names API-002 too (ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "until the app follows the sample"
@@ -382,7 +382,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks token creation and validation against this rule; SEC-008's gate covers the sample's bearer handling"
+        how: "code review checks token creation and validation against this rule; SEC-008's gate covers the sample's bearer handling; those tests name SEC-018 in their Rule traits, so a failure fails though SEC-008 is a should (ADR-0090 decision 13)"
     paths: ["**/Program.cs", "**/appsettings*.json", "**/*.csproj", "**/*Security*.cs"]
   - id: SEC-019
     statement: "Every API endpoint that receives an ID of an object and performs any action on the object should implement object-level authorization checks. Use the authorization mechanism to check that the logged-in user has access to perform the requested action on the record in every function that uses an input from the client to access a record in the database. ASVS 8.2.2 and 8.3.1: data-specific access is restricted to consumers with explicit permissions to specific data items, and authorization rules are enforced at a trusted service layer. To store information per user, use the sub or oid claim alone (with tid for routing or sharding if needed), and don't identify a user by human-readable data."
@@ -416,7 +416,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that each endpoint taking an object id checks the caller's access to it; SEC-009's gates check the sample"
+        how: "code review checks that each endpoint taking an object id checks the caller's access to it; SEC-009's gates check the sample; those tests name SEC-019 in their Rule traits, so a failure fails though SEC-009 is a should (ADR-0090 decision 13)"
     paths: ["**/*Endpoints*.cs", "**/*Repository*.cs", "**/Features/**", "**/*Domain*/**"]
   - id: SEC-020
     statement: "Define and enforce a maximum size of data on all incoming parameters and payloads, such as maximum length for strings, maximum number of elements in arrays and maximum upload file size. Add server-side validation for query string and request body parameters, especially the one that controls the number of records returned. ASVS 2.2.1 and 2.2.2: input is validated to enforce business or functional expectations for that input, which should either use positive validation against an allow list of values, patterns and ranges or compare the input to an expected structure and logical limits, and input validation is enforced at a trusted service layer."
@@ -443,7 +443,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that each request type bounds every string, collection and number; SEC-010's gates check the sample"
+        how: "code review checks that each request type bounds every string, collection and number; SEC-010's gates check the sample; those tests name SEC-020 in their Rule traits, so a failure fails though SEC-010 is a should (ADR-0090 decision 13)"
     paths: ["**/*Contracts*/**", "**/*Endpoints*.cs", "**/*Domain*/**"]
   - id: SEC-021
     statement: "Where Kestrel is an edge server, with no reverse proxy: use host-filtering middleware, enable HTTPS redirection, rate limiting must be handled by the application, don't enable the Forwarded Headers middleware, and verify ASPNETCORE_FORWARDEDHEADERS_ENABLED isn't set in edge deployments. Behind a reverse proxy, the Forwarded Headers middleware is required; configure KnownProxies or KnownIPNetworks explicitly. For an API that doesn't accept large uploads, consider lowering the request body limit significantly. Disable Kestrel's Server header (AddServerHeader) to prevent server identification. OWASP API4: limit how often a client can interact with the API within a defined timeframe (rate limiting)."

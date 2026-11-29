@@ -16,6 +16,7 @@ namespace Kit.AppTests.Functional;
 /// those, as the sample's do.
 /// </summary>
 [Trait("Rule", "SEC-008")]
+[Trait("Rule", "SEC-018")]
 public sealed class TokenTests
 {
     private const string NoToken = "no token";

@@ -37,6 +37,7 @@ public sealed partial class OpenApiDocumentTests
     [Theory]
     [EachHost]
     [Trait("Rule", "SEC-008")]
+    [Trait("Rule", "SEC-018")]
     [Trait("Rule", "SEC-017")]
     public async Task TheDocumentSaysEveryProtectedOperationNeedsABearerTokenAndMayAnswer401Or403(string host)
     {

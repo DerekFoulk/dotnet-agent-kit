@@ -165,6 +165,8 @@ public sealed class BookmarksApiTests : IDisposable
     [MemberData(nameof(InvalidBodies))]
     [Trait("Rule", "API-006")]
     [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     [Trait("Rule", "API-002")]
     public async Task AnInvalidBodyIsAValidationProblemThatNamesTheFieldButNotTheValue(string what, string field, string json)
     {
@@ -187,6 +189,8 @@ public sealed class BookmarksApiTests : IDisposable
 
     [Fact]
     [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     public async Task AUrlPastTheLimitIsRefusedWithTheLimitInTheMessage()
     {
         // Mutation testing on PR for GAP-006: an empty UriLength message survived, so this pins what the client reads.
@@ -201,6 +205,8 @@ public sealed class BookmarksApiTests : IDisposable
 
     [Fact]
     [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     public async Task ATitleAndAUrlAtTheirLongestAreSaved()
     {
         // SEC-010: the contract's limits are the domain's (Bookmark.MaxTitleLength and MaxUrlLength), checked here at

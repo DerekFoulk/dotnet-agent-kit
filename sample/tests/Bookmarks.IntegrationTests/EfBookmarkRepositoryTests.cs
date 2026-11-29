@@ -91,6 +91,7 @@ public sealed class EfBookmarkRepositoryTests
 
     [Fact]
     [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "SEC-019")]
     public async Task EveryReadSeesOnlyTheOwnersBookmarks()
     {
         // SEC-009: the filter is in the query, so no caller reaches another user's bookmark by its id or its URL, and
@@ -114,6 +115,7 @@ public sealed class EfBookmarkRepositoryTests
 
     [Fact]
     [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "SEC-019")]
     public async Task OwnerIdsThatDifferOnlyByCaseAreDifferentOwners()
     {
         // SEC-009: a user's id (the token's sub) is compared exactly, so "Alice" never reads alice's bookmarks. SQL
