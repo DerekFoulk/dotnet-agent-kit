@@ -316,7 +316,7 @@
           "name": "Assertions",
           "recommendation": {
             "authority": { "by": "Microsoft", "pick": null, "says": "No Microsoft Learn page found that names an assertion library; its pages show each test framework's own Assert.", "searched": "fluent assertion library for .NET unit tests recommended", "read": "2026-11-15" },
-            "agent": { "pick": "awesomeassertions", "reason": "Free for any app (Apache-2.0), with FluentAssertions' API and namespace; FluentAssertions 8 needs a paid license once an app is sold (ADR-0004)." }
+            "agent": { "pick": "awesomeassertions", "reason": "Free for any app (Apache-2.0), with FluentAssertions' API under its own AwesomeAssertions namespace; FluentAssertions 8 needs a paid license once an app is sold (ADR-0004)." }
           }
         },
         {
@@ -356,7 +356,7 @@
         { "id": "xunit", "role": "framework", "name": "xUnit v3", "package": "xunit.v3", "license": "Apache-2.0", "cost": { "label": "Free" } },
         { "id": "moq", "role": "mocking", "name": "Moq", "package": "Moq", "license": "BSD-3-Clause", "cost": { "label": "Free" } },
         { "id": "fluentassertions", "role": "assertions", "name": "FluentAssertions 8", "package": "FluentAssertions", "license": "Xceed Community License", "cost": { "label": "Free tier", "free": "Non-commercial use: free while the app isn't sold or paid for", "price": "A commercial app needs an Xceed license, reported at $129.95 per developer a year at launch (not verified on xceed.com), or swaps to AwesomeAssertions, which is free (ADR-0004)", "source": "https://www.infoq.com/news/2025/01/fluent-assertions-v8-license", "checked": "2026-11-11" }, "note": "Free for a non-commercial app only; a commercial one uses AwesomeAssertions instead (ADR-0004)" },
-        { "id": "awesomeassertions", "role": "assertions", "name": "AwesomeAssertions", "package": "AwesomeAssertions", "license": "Apache-2.0", "cost": { "label": "Free" }, "note": "FluentAssertions' API and namespace under Apache-2.0, free for any app (ADR-0004)" },
+        { "id": "awesomeassertions", "role": "assertions", "name": "AwesomeAssertions", "package": "AwesomeAssertions", "license": "Apache-2.0", "cost": { "label": "Free" }, "note": "FluentAssertions' API under Apache-2.0, in its own AwesomeAssertions namespace since 9.0, free for any app (ADR-0004)" },
         { "id": "bogus", "role": "fake-data", "name": "Bogus", "package": "Bogus", "license": "MIT", "cost": { "label": "Free" } },
         { "id": "fscheck", "role": "properties", "name": "FsCheck", "package": "FsCheck", "license": "BSD-3-Clause", "cost": { "label": "Free" } },
         { "id": "faketimeprovider", "role": "time", "name": "FakeTimeProvider", "package": "Microsoft.Extensions.TimeProvider.Testing", "license": "MIT", "cost": { "label": "Free" } },

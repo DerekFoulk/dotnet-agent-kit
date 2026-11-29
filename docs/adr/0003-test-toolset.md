@@ -12,7 +12,7 @@ The owner prefers the industry-standard tool while it is free for the project's 
 ### Option 1: The owner's name-brand set, with a swap plan for commercial work
 
 - **Trade-offs:** The tools he knows and named. FluentAssertions 8 is free only for non-commercial use, so commercial repos need a swap.
-- **Reversibility:** Easy for FluentAssertions: AwesomeAssertions keeps the same API and namespace. Moq is BSD-licensed and never needs a swap.
+- **Reversibility:** Easy for FluentAssertions: AwesomeAssertions keeps the same API, under its own `AwesomeAssertions` namespace since its 9.0 (its upgrade guide: replace `FluentAssertions` with `AwesomeAssertions`). Moq is BSD-licensed and never needs a swap. **Update (2026-11-29):** an app's tests use the assertions package its profile chose: the export names it as `KitAssertionsPackage` in the app's `Directory.Packages.props`, and `tests/Directory.Build.props` references and imports it (FluentAssertions in the kit).
 - **Risk:** Low, given the license check for commercial repos (ADR-0004).
 
 ### Option 2: Only permissively licensed tools everywhere (NSubstitute, AwesomeAssertions)
