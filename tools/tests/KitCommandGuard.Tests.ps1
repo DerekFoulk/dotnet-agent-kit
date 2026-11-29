@@ -899,6 +899,19 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'PowerShell'; Command = 'find "KEY" .env' }
         @{ Tool = 'Bash'; Command = './.env' }
         @{ Tool = 'PowerShell'; Command = '& ./.env' }
+        # Review round 3: a value joined to its option, a long option by abbreviation or with "=", and find's tests
+        # when an action reads what they match.
+        @{ Tool = 'Bash'; Command = 'grep -f.env x' }
+        @{ Tool = 'Bash'; Command = 'grep -rf.env x' }
+        @{ Tool = 'PowerShell'; Command = 'findstr /g:.env x.txt' }
+        @{ Tool = 'Bash'; Command = 'grep -f pats .env' }
+        @{ Tool = 'Bash'; Command = 'grep --file pats .env' }
+        @{ Tool = 'Bash'; Command = 'grep --fil .env x' }
+        @{ Tool = 'Bash'; Command = 'grep --exclude-from .env -rn x docs' }
+        @{ Tool = 'Bash'; Command = 'rg --pre .env x docs' }
+        @{ Tool = 'Bash'; Command = 'grep --context=3 KEY .env' }
+        @{ Tool = 'Bash'; Command = 'find . -name .env -exec cat {} \;' }
+        @{ Tool = 'Bash'; Command = 'find . -path ./.env -exec cat {} +' }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeLike '*Read(*'
     }
@@ -923,6 +936,15 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'git log -S.env' }
         @{ Tool = 'Bash'; Command = 'git status .env' }
         @{ Tool = 'Bash'; Command = "rg -g '*.env' -n KEY docs" }
+        # Review round 3: each option that takes a value which isn't a file, by each program's own table.
+        @{ Tool = 'Bash'; Command = 'rg -T x .env.local docs' }
+        @{ Tool = 'Bash'; Command = 'rg -g x .env.local docs' }
+        @{ Tool = 'Bash'; Command = 'grep -d skip .env.local docs' }
+        @{ Tool = 'Bash'; Command = 'grep --exclude-dir .env -rn KEY docs' }
+        @{ Tool = 'Bash'; Command = 'grep --exclude-dir=.env -rn KEY docs' }
+        @{ Tool = 'Bash'; Command = 'grep --regexp=.env -rn docs' }
+        @{ Tool = 'Bash'; Command = 'find . -path ./.env' }
+        @{ Tool = 'PowerShell'; Command = 'findstr .env docs\*.md' }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeNullOrEmpty
     }
@@ -951,6 +973,10 @@ Describe 'Invoke-CommandGuard for a Read deny rule''s path syntax' {
         @{ Rule = 'Read(./**/*.[pk]em)'; Command = 'cat a/b.pem' }
         # A rule that names a folder covers what is in it.
         @{ Rule = 'Read(./secrets)'; Command = 'cat secrets/a.txt' }
+        # Review round 3: a one-part glob rule matches at any depth.
+        @{ Rule = 'Read(*.pem)'; Command = 'cat sub/x.pem' }
+        @{ Rule = 'Read(.env.*)'; Command = 'cat sub/.env.local' }
+        @{ Rule = 'Read(*secret*/**)'; Command = 'cat a/mysecrets/b.txt' }
     ) {
         Get-ReadDecision -Deny @($Rule) -Command $Command | Should -BeLike '*Read(*'
     }
