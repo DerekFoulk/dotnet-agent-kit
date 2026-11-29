@@ -136,6 +136,27 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -Not -Match 'web UI'
     }
 
+    # ARC-009: a console tool, a standalone worker or a library is one project and its tests.
+    It 'reports a project of no part (a tool, a worker, a library) without its unit test project' {
+        $messages = Get-Message @{ 'Tool' = @{ 'Program.cs' = 'return;' } }
+
+        $messages | Should -Be @('Tool has no unit test project: add Tool.Tests (TST-003).')
+    }
+
+    # A .Web host whose components live in another project is a layer, tested through its host (GAP-052), not a part
+    # of its own.
+    It 'needs no unit test project for a .Web project without Razor files' {
+        $messages = Get-Message (@{ 'App.Web' = @{ 'Program.cs' = 'return;' } } + $script:Architecture)
+
+        $messages | Should -BeNullOrEmpty
+    }
+
+    It 'matches a test project''s name without regard to case, as Windows and MSBuild do' {
+        $messages = Get-Message @{ 'Tool' = @{ 'Program.cs' = 'return;' }; 'tool.tests' = @{} }
+
+        $messages | Should -BeNullOrEmpty
+    }
+
     Context 'run as a script' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
