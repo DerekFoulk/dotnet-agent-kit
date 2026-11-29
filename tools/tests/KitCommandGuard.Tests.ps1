@@ -430,9 +430,9 @@ Describe 'Get-CommandGuardDecision for Bash' {
     }
 
     It 'doesn''t strip a wrapper Claude Code keeps: <Command>' -ForEach @(
-        # "command -v" looks a command up rather than running it, and xargs with options is matched as xargs.
+        # "command -v" looks a command up rather than running it. (xargs with options is matched as xargs too, but it
+        # runs the command after it, which GAP-051's wrapped commands resolve: see "a command another program runs".)
         @{ Command = 'command -v git clean -fd' }
-        @{ Command = 'xargs -n1 git clean -fd' }
     ) {
         Get-CommandGuardDecision -Tool 'Bash' -Command $Command -AskRules 'Bash(git clean *)' | Should -BeNullOrEmpty
     }
