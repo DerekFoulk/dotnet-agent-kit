@@ -234,8 +234,8 @@ Describe 'Agent configuration' {
             Test-AskRuleMatch -Tool $Tool -Command $Command | Should -BeTrue -Because "an ask rule should catch $Tool($Command)"
         }
 
-        # The ask rules start at the command they name, with no leading '*' (owner, 2026-11-28: ask only before the floor's
-        # steps, never for routine work). A floor step chained after another command still asks, at two layers. Claude Code's
+        # Ask only before the floor's steps, never for routine work (owner, 2026-11-28). A floor step chained after another
+        # command still asks, at two layers. Claude Code's
         # permissions page (code.claude.com/docs/en/permissions, "Compound commands"): "Deny and ask rules apply when any
         # subcommand matches them, including a command nested inside a subshell, a command substitution, or a control-flow
         # body such as a for loop", with "cd /tmp && git clean -f" as its example; and for PowerShell, it "checks each
@@ -278,19 +278,36 @@ Describe 'Agent configuration' {
                 "bash -c 'git push --force origin x'", 'find . -name x -exec git push --force origin x \;'
                 'env gh release create v1', "bash -c 'gh repo delete o/r --yes'", 'env gh api -X PUT repos/o/r/rulesets/1 --input r.json'
                 'gh release -R o/r create v1', 'gh release --repo o/r delete v1 --yes', 'gh release --repo=o/r upload v1 f.zip'
-                'gh release -Ro/r edit v1 --draft', 'gh release --repo o/r delete-asset v1 f.zip --yes', 'cd x && gh release --repo o/r create v1')) {
+                'gh release -Ro/r edit v1 --draft', 'gh release --repo o/r delete-asset v1 f.zip --yes', 'cd x && gh release --repo o/r create v1'
+                # Review round 2: gh release new is create's alias (gh release create --help, gh 2.83.1).
+                'gh release new v1', 'gh release -R o/r new v1', 'gh release new', 'echo v1 | xargs gh release new')) {
                 @{ Tool = 'Bash'; Command = $line }
             }
             foreach ($line in @(
                 "Invoke-Expression 'git push --force origin x'", "iex 'gh repo delete o/r --yes'"
                 "Start-Process git -ArgumentList 'push','--force','origin','x'", "Start-Process gh 'repo delete o/r --yes'"
-                'cmd /c git push --force origin x', "pwsh -Command 'gh api -X DELETE repos/o/r'", 'gh release -R o/r delete v1 --yes')) {
+                'cmd /c git push --force origin x', "pwsh -Command 'gh api -X DELETE repos/o/r'", 'gh release -R o/r delete v1 --yes'
+                'gh release new v1', 'gh release --repo o/r new v1 --notes x')) {
                 @{ Tool = 'PowerShell'; Command = $line }
             }
         ) {
             $asks = (Test-AskRuleMatch -Tool $Tool -Command $Command -IgnoreCase:($Tool -eq 'PowerShell')) -or
                 [bool] (Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules @(Get-RuleList 'ask') -WorkingDirectory $repoRoot)
             $asks | Should -BeTrue -Because "a rule or the command guard should ask for $Tool($Command)"
+        }
+
+        # Review round 2: a wrapped floor step asks through these rules' leading '*', and the wrapped forms above reach only
+        # some of them, so each rule is checked for its '*' and for matching its own step behind xargs.
+        It 'keeps the leading * on the floor ask <Rule>, so its step still asks behind xargs' -ForEach @(
+            @((Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..' '..' '.claude' 'settings.json') | ConvertFrom-Json -AsHashtable)['permissions']['ask'] |
+                    Where-Object { $_ -match '^(Bash|PowerShell)\(\*?(git \*push|gh repo (edit|delete)|gh release|gh api)' } |
+                    ForEach-Object { @{ Rule = $_ } })
+        ) {
+            $Rule -match '^(\w+)\((.*)\)$' | Should -BeTrue
+            $tool, $pattern = $Matches[1], $Matches[2]
+            $pattern | Should -BeLike '[*]*' -Because "$Rule must start with * to match a step behind a runner"
+            $step = 'xargs -n1 ' + $pattern.TrimStart('*').Replace('*', '')
+            Test-PermissionRuleMatch -Rule $Rule -Tool $tool -Command $step -IgnoreCase:($tool -eq 'PowerShell') | Should -BeTrue -Because "$Rule should match $step"
         }
 
         # The routine commands that prompted in the sessions of 2026-11-20 to 11-28 (63 of 81 prompts), by their shape:
