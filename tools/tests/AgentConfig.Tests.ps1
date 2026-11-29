@@ -707,6 +707,15 @@ Describe 'Agent configuration' {
             $review | Should -Match '(?i)ask the owner in the chat to decide each'
         }
 
+        # Review round 1 of ADR-0100's PR: after the third round, only the fixes the owner asked for may follow it.
+        It 'finish-work step 5 merges after a third round only with the owner''s fixes on top of it' {
+            $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
+            $merge = [regex]::Match($skill, '(?s)## 5\. Merge, in auto mode(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $merge | Should -Match 'that round''s head plus only the commits that make the fixes he asked for here'
+            $merge | Should -Match 'anything else needs his decision'
+        }
+
         It 'DOD-003 ends the reviews at a clean round or after the third' {
             $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' 'definition-of-done.md')
             $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq 'DOD-003' })[0])['statement'])"
@@ -714,17 +723,26 @@ Describe 'Agent configuration' {
             $statement | Should -Match 'or after the third round'
         }
 
-        # Owner, 2026-11-28 ("Don't wait for it"): a merge waits for the required checks and the performance run, not for
-        # mutation testing, whose red run becomes a fix.
-        It 'finish-work merges on the required checks and the performance run, without waiting for mutation testing' {
+        # Owner, 2026-11-28 ("Don't wait for it"): mutation testing holds no merge, and its red run becomes a fix. Every
+        # other check and run still holds it, required or not, as ADR-0062 and ADR-0095 say (review round 1 of ADR-0100's PR).
+        It 'finish-work merges without waiting for mutation testing, and still waits for every other run' {
             $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
             $open = [regex]::Match($skill, '(?s)## 4\. Open the PR(.*?)(?=\r?\n## )').Groups[1].Value
             $merge = [regex]::Match($skill, '(?s)## 5\. Merge, in auto mode(.*?)(?=\r?\n## )').Groups[1].Value
 
+            $open | Should -Match 'CI here is every check and workflow run on the head, required or not'
             $open | Should -Match '(?i)don''t wait for mutation testing'
             $open | Should -Match '(?i)a red mutation run[^.\n]*\bfix\b'
-            $merge | Should -Match 'gh pr checks <n> --required'
-            $merge | Should -Match '(?i)the performance run'
+            $merge | Should -Match '`UNSTABLE` when the only failing or pending runs are mutation testing'
+            $merge | Should -Match '`gh pr checks <n>` passes apart from mutation testing'
+            $merge | Should -Not -Match '--required'
+        }
+
+        It 'AGENTS.md "Working modes" merges once CI has passed, mutation testing aside' {
+            $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
+            $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $modes | Should -Match 'once CI has passed at its head commit \(every check and run, required or not, except mutation testing'
         }
 
         # Each call carries the whole conversation, so a PR's work starts in a session of its own (Claude Code, ADR-0068).
@@ -756,38 +774,56 @@ Describe 'Agent configuration' {
             $modes | Should -Match 'record (it|his yes) on the PR'
         }
 
-        # Owner, 2026-11-28: his yes only for a change to the floor; every other guardrail change merges in auto mode with
-        # its undo on the PR, and a later commit needs a new yes only when it changes the floor again.
-        It 'AGENTS.md "Working modes" asks the owner''s yes only for a change to the floor, and names the floor' {
+        # Owner, 2026-11-28: his yes only for a change to the hard limits (he called them "the floor"); every other
+        # guardrail change merges in auto mode with its undo on the PR. His yes holds while the PR's own change to the hard
+        # limits stays as he saw it. "Floor" already names what's never overridden in "Whose rules win", so the kit says
+        # "hard limits" (review round 1 of ADR-0100's PR).
+        It 'AGENTS.md "Working modes" asks the owner''s yes only for a change to the hard limits, and names them' {
             $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
             $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
 
-            $modes | Should -Match 'changes \*\*the floor\*\* needs the owner''s yes'
-            foreach ($item in 'secrets', 'main''s protection', 'releases', 'money and cloud', 'deletions', 'installs') {
-                $modes | Should -Match "(?m)^  - \*\*$item\*\*:" -Because "the floor names $item"
+            $modes | Should -Match 'changes \*\*the hard limits\*\* needs the owner''s yes'
+            foreach ($item in 'secrets', 'main''s protection', 'releases', 'money and cloud', 'deletions', 'installs', 'their enforcement', 'this rule') {
+                $modes | Should -Match "(?m)^  - \*\*$item\*\*:" -Because "the hard limits name $item"
             }
-            $modes | Should -Match 'how to undo it'
+            $modes | Should -Match 'Guardrail change, merged in auto mode'
+            $modes | Should -Match 'git revert -m 1 <merge commit>'
             $modes | Should -Not -Match 'A commit pushed after his yes needs a new yes'
-            $modes | Should -Match 'needs a new yes only when it changes the floor'
+            $modes | Should -Match 'His yes holds while the PR''s own change to the hard limits stays as he saw it'
+            $modes | Should -Match 'every hard-limit test unchanged or extended and passing'
+            $modes | Should -Not -Match '\bthe floor\b'
         }
 
-        It 'finish-work step 5 holds only a floor change for the owner''s yes, and logs every other guardrail change with its undo' {
+        It 'AGENTS.md "Always ask" asks before merging a change to the hard limits' {
+            $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
+            $ask = [regex]::Match($agents, '(?s)## Always ask(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $ask | Should -Match '(?m)^- switch the working mode, or merge a change to the hard limits \(see "Working modes"'
+        }
+
+        It 'finish-work step 5 holds a change to the hard limits for the owner''s yes, compared mechanically, and logs every other guardrail change with its undo' {
             $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
             $merge = [regex]::Match($skill, '(?s)## 5\. Merge, in auto mode(.*?)(?=\r?\n## )').Groups[1].Value
 
-            $merge | Should -Match '\*\*If it changes the floor, the owner has said yes for it\.\*\*'
+            $merge | Should -Match '\*\*If it changes the hard limits, the owner has said yes for it\.\*\*'
+            $merge | Should -Match ([regex]::Escape('git diff origin/main...HEAD -- <files>'))
+            $merge | Should -Match 'a conflict resolved in a hard limit''s text needs a new yes'
+            $merge | Should -Match 'Guardrail change, merged in auto mode'
             $merge | Should -Match 'git revert -m 1 <merge commit>'
             $merge | Should -Not -Match 'A commit pushed after his yes needs a new yes'
+            $merge | Should -Not -Match '\bthe floor\b'
         }
 
-        It '<Id> holds only a change to the floor for the owner''s yes' -ForEach @(
-            @{ Id = 'GIT-003'; File = 'git.md' }, @{ Id = 'SEC-003'; File = 'security.md' }
+        It '<Id> holds only a change to the hard limits for the owner''s yes' -ForEach @(
+            @{ Id = 'GIT-003'; File = 'git.md'; Holds = 'holds while the PR''s own change to them stays as he saw it' }
+            @{ Id = 'SEC-003'; File = 'security.md'; Holds = 'merging a change to the hard limits' }
         ) {
             $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)
             $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq $Id })[0])['statement'])"
 
-            $statement | Should -Match 'change to the floor'
-            $statement | Should -Not -Match 'change to the guardrails'
+            $statement | Should -Match 'change to the hard limits'
+            $statement | Should -Match $Holds
+            $statement | Should -Not -Match 'change to the (guardrails|floor)'
         }
     }
 

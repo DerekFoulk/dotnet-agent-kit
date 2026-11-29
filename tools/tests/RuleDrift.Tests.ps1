@@ -25,9 +25,32 @@ Describe 'Rules stated in several places agree' {
             'SEC-003'                = Get-Between (Read-Text 'docs/standards/security.md') 'id: SEC-003\s+statement:' '; in review mode'
             'README "both modes"'    = Get-Between (Read-Text 'README.md') 'In both modes, the agent asks before:' '\r?\n\r?\n'
         }
+        # The guardrails, as two lists in each copy: the hard limits, which wait for the owner's yes, then the others,
+        # which merge with their undo on the PR (ADR-0100).
+        $finishWork = Read-Text '.claude/skills/finish-work/SKILL.md'
         $guardrailCopies = [ordered]@{
-            'AGENTS.md "Working modes"' = Get-Between $agents 'That means:' '- \*\*Review\.\*\*'
-            'finish-work step 5'        = Get-Between (Read-Text '.claude/skills/finish-work/SKILL.md') 'The guardrails are:' 'A PR that changes any of them'
+            'AGENTS.md "Working modes"' = Get-Between $agents 'The hard limits are what keeps these safe' '- \*\*Review\.\*\*'
+            'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'Such a PR merges in auto mode'
+        }
+        $hardLimitCopies = [ordered]@{
+            'AGENTS.md "Working modes"' = Get-Between $agents 'The hard limits are what keeps these safe' 'The other guardrails'
+            'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'The other guardrails'
+        }
+    }
+
+    # Owner, 2026-11-28: his yes only for the hard limits (he called them "the floor"), which include what enforces them
+    # and the rule that a change to them waits for him (review round 1 of ADR-0100's PR).
+    It 'every copy of the hard limits names <Item>' -ForEach @(
+        @{ Item = 'secrets' }, @{ Item = 'SEC-001' }, @{ Item = 'deny rules' }, @{ Item = 'secret scan' }
+        @{ Item = 'main''s protection' }, @{ Item = '"main protection" ruleset' }, @{ Item = 'branch protection' }
+        @{ Item = 'merge settings' }, @{ Item = 'checks the ruleset requires' }, @{ Item = 'force-push' }
+        @{ Item = 'releases' }, @{ Item = '"release tags" ruleset' }, @{ Item = 'release PRs are the owner''s' }
+        @{ Item = 'money and cloud' }, @{ Item = 'deletions' }, @{ Item = 'rewriting history' }, @{ Item = 'git reset --hard' }
+        @{ Item = 'git clean' }, @{ Item = 'installs' }, @{ Item = 'their enforcement' }, @{ Item = 'command guard' }
+        @{ Item = 'disableAllHooks' }, @{ Item = 'this rule' }, @{ Item = '"Always ask"' }, @{ Item = 'GIT-003' }, @{ Item = 'SEC-003' }
+    ) {
+        foreach ($copy in $hardLimitCopies.GetEnumerator()) {
+            $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item' in the hard limits"
         }
     }
 
@@ -45,9 +68,9 @@ Describe 'Rules stated in several places agree' {
     }
 
     It 'AGENTS.md and SEC-003 both ask before <Item>' -ForEach @(
-        @{ Item = 'guardrails' }, @{ Item = 'unmerged work|work that isn''t merged' }
+        @{ Item = 'hard limits' }, @{ Item = 'unmerged work|work that isn''t merged' }
     ) {
-        # README says guardrails in "Working modes", and "deleting or rewriting anything" covers unmerged work.
+        # README says hard limits in "Working modes", and "deleting or rewriting anything" covers unmerged work.
         foreach ($name in 'AGENTS.md "Always ask"', 'SEC-003') {
             $askCopies[$name] | Should -Match $Item -Because "$name should name '$Item'"
         }

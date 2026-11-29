@@ -235,6 +235,20 @@ Describe 'Sync-KitApp' {
         [regex]::Match($report, '(?m)^\| `Directory\.Packages\.props` \|.*Kit\.Fixture\.Analyzer.*$').Value | Should -Match 'other form'
     }
 
+    # ADR-0100: only a change to the hard limits waits for the owner; another guardrail change merges with its undo.
+    It 'tells the app''s agent that only a change to the hard limits is the owner''s to merge' {
+        $copy = Join-Path $TestDrive 'hard-limits-note'
+        Copy-Item -LiteralPath $untouched -Destination $copy -Recurse
+
+        $sync = Sync-KitApp -AppRoot $copy -KitRoot $kit -KitRef v0.2.0
+        $report = Format-KitSyncReport -Result $sync
+        $merging = [regex]::Match($report, '(?s)## Before merging(.*)').Groups[1].Value
+
+        $merging | Should -Match 'hard limits \(AGENTS\.md, "Working modes"\) is the owner''s to merge'
+        $merging | Should -Match 'git revert -m 1'
+        $merging | Should -Not -Match 'guardrails \(AGENTS'
+    }
+
     # Review 2 (mutants that survived): each branch of Add-KitAppOwnedFile, on small folders standing in for the
     # app and the two exports.
     Context 'adding the files a release starts every app with' {
