@@ -66,6 +66,11 @@ $marker = 'Invoke-KitTests result: '
 $paths = @($Path | ForEach-Object { ConvertTo-Literal ([WildcardPattern]::Escape((Resolve-Path -LiteralPath $_).Path)) }) -join ', '
 $filters = @($FullNameFilter | Where-Object { $_ } | ForEach-Object { ConvertTo-Literal $_ }) -join ', '
 $filterLine = if ($filters) { "`$c.Filter.FullName = @($filters)" }
+if (-not $StrengthPath) { $StrengthPath = Join-Path $PSScriptRoot 'rule-strength.json' }
+$strengthModule = Join-Path $PSScriptRoot 'KitRuleStrength.psm1'
+# ADR-0090 decision 13: a failed test is judged by the rule IDs its own and its blocks' tags name (a tag such as Build
+# isn't one). When every rule it names is a should rule, Write-RuleFinding writes a warning and the failure doesn't
+# fail the run; a must rule's, one that names no rule, and one whose ID the strengths file doesn't list do.
 $command = @"
 `$ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $(ConvertTo-Literal $repoRoot)
@@ -76,11 +81,30 @@ Import-Module -Name Pester -MinimumVersion 6.0.0
 `$c.Output.Verbosity = $(ConvertTo-Literal $Output)
 $filterLine
 `$r = Invoke-Pester -Configuration `$c
+`$warned = 0
+`$counted = 0
+foreach (`$test in @(`$r.Failed)) {
+    `$tags = @(`$test.Tag)
+    for (`$block = `$test.Block; `$block; `$block = `$block.Parent) { `$tags += @(`$block.Tag) }
+    `$rules = @(`$tags | Where-Object { "`$_" -cmatch '^[A-Z]{2,4}-\d{3}$' } | Select-Object -Unique)
+    if (-not `$rules) { `$counted++; continue }
+    `$reason = "`$(`$test.ErrorRecord | Select-Object -First 1)" -split "``r?``n", 2 | Select-Object -First 1
+    `$fails = `$false
+    foreach (`$rule in `$rules) {
+        try {
+            Import-Module -Name $(ConvertTo-Literal $strengthModule)
+            if (Write-RuleFinding -Id `$rule -Message "`$(`$test.ExpandedPath) failed: `$reason" -Path $(ConvertTo-Literal $StrengthPath)) { `$fails = `$true }
+        }
+        catch { Write-Host "`$(`$test.ExpandedPath) failed, and its tag `$rule can't be judged: `$(`$_.Exception.Message)" -ForegroundColor Red; `$fails = `$true }
+    }
+    if (`$fails) { `$counted++ } else { `$warned++ }
+}
+`$broken = `$r.FailedContainersCount + `$r.FailedBlocksCount
 '$marker' + (ConvertTo-Json -Compress -InputObject @{
-    Total = `$r.TotalCount; Passed = `$r.PassedCount; Failed = `$r.FailedCount; Skipped = `$r.SkippedCount
-    NotRun = `$r.NotRunCount; Broken = `$r.FailedContainersCount + `$r.FailedBlocksCount
+    Total = `$r.TotalCount; Passed = `$r.PassedCount; Failed = `$r.FailedCount; Warned = `$warned; Skipped = `$r.SkippedCount
+    NotRun = `$r.NotRunCount; Broken = `$broken
 })
-exit `$(if (`$r.Result -eq 'Passed' -and `$r.PassedCount + `$r.FailedCount -gt 0) { 0 } else { 1 })
+exit `$(if (`$counted -eq 0 -and `$broken -eq 0 -and `$r.PassedCount + `$r.FailedCount -gt 0) { 0 } else { 1 })
 "@
 $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
 
@@ -100,6 +124,7 @@ if (-not $returned -and $exitCode -eq 0) { $exitCode = 1 }
     Total    = if ($returned) { $run.Total } else { 0 }
     Passed   = if ($returned) { $run.Passed } else { 0 }
     Failed   = if ($returned) { $run.Failed } else { 0 }
+    Warned   = if ($returned) { $run.Warned } else { 0 }
     Skipped  = if ($returned) { $run.Skipped } else { 0 }
     NotRun   = if ($returned) { $run.NotRun } else { 0 }
     Broken   = if ($returned) { $run.Broken } else { 0 }
