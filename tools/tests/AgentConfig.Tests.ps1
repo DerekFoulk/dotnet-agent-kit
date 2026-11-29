@@ -265,6 +265,34 @@ Describe 'Agent configuration' {
                 Should -Not -BeNullOrEmpty -Because "the command guard should ask for $Tool($Command)"
         }
 
+        # Review round 1 of ADR-0101's PR: a floor step behind a runner Claude Code doesn't strip (xargs with options, env,
+        # sudo, eval, a shell's -c string, Invoke-Expression, Start-Process, cmd /c), or gh release with -R before the verb,
+        # asks only through a rule whose '*' starts the line. Claude Code's docs don't say it looks inside these, and the
+        # guard doesn't, so the leading '*' stays on the push, gh repo, gh release and gh api write rules. The owner's
+        # condition (2026-11-28): keep it where a chained floor step can't be proved to ask without it.
+        It 'still asks before the wrapped floor step <Tool>(<Command>)' -ForEach @(
+            foreach ($line in @(
+                "printf 'a\nb\n' | xargs -n1 git push origin --delete", 'cat b.txt | xargs -r git push origin --delete'
+                'echo x | xargs -n1 gh repo delete --yes', 'gh release list -q .[].tagName | xargs -I{} gh release delete {} --yes'
+                'env git push --force origin x', 'sudo git push --force origin x', "eval 'git push --force origin x'"
+                "bash -c 'git push --force origin x'", 'find . -name x -exec git push --force origin x \;'
+                'env gh release create v1', "bash -c 'gh repo delete o/r --yes'", 'env gh api -X PUT repos/o/r/rulesets/1 --input r.json'
+                'gh release -R o/r create v1', 'gh release --repo o/r delete v1 --yes', 'gh release --repo=o/r upload v1 f.zip'
+                'gh release -Ro/r edit v1 --draft', 'gh release --repo o/r delete-asset v1 f.zip --yes', 'cd x && gh release --repo o/r create v1')) {
+                @{ Tool = 'Bash'; Command = $line }
+            }
+            foreach ($line in @(
+                "Invoke-Expression 'git push --force origin x'", "iex 'gh repo delete o/r --yes'"
+                "Start-Process git -ArgumentList 'push','--force','origin','x'", "Start-Process gh 'repo delete o/r --yes'"
+                'cmd /c git push --force origin x', "pwsh -Command 'gh api -X DELETE repos/o/r'", 'gh release -R o/r delete v1 --yes')) {
+                @{ Tool = 'PowerShell'; Command = $line }
+            }
+        ) {
+            $asks = (Test-AskRuleMatch -Tool $Tool -Command $Command -IgnoreCase:($Tool -eq 'PowerShell')) -or
+                [bool] (Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules @(Get-RuleList 'ask') -WorkingDirectory $repoRoot)
+            $asks | Should -BeTrue -Because "a rule or the command guard should ask for $Tool($Command)"
+        }
+
         # The routine commands that prompted in the sessions of 2026-11-20 to 11-28 (63 of 81 prompts), by their shape:
         # reads that an ask rule's words or a span past the end of the command caught. Neither Claude Code's whole-line
         # match nor the command guard may ask for them.
@@ -284,8 +312,6 @@ Describe 'Agent configuration' {
             # a command an ask rule names (gh release); GAP-051 has that.
             @{ Tool = 'Bash'; Command = 'gh release view v1.65.0 --repo microsoft/playwright-dotnet --json name,publishedAt' }
             @{ Tool = 'Bash'; Command = 'gh api repos/o/r/contents/LICENSE --jq .content | base64 -d | grep -i copyright' }
-            @{ Tool = 'Bash'; Command = 'cd /c/src/x && git push -q origin HEAD && git checkout -q --detach FETCH_HEAD' }
-            @{ Tool = 'Bash'; Command = 'cd /c/src/x && git push -q origin HEAD; ls -d /c/src/y' }
             @{ Tool = 'Bash'; Command = 'grep -n "upload\|release\|gh release" templates/app/.github/workflows/release.yml' }
         ) {
             Test-AskRuleMatch -Tool $Tool -Command $Command -IgnoreCase | Should -BeFalse -Because "no ask rule should catch $Tool($Command)"
