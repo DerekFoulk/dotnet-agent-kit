@@ -248,6 +248,7 @@ Describe 'Test-TestMatrix.ps1' {
 
             $LASTEXITCODE | Should -Be 1 -Because $output
             $output | Should -Match 'src/App\.Domain/App\.Domain\.csproj is in the solution but isn''t there'
+            $output | Should -Match '1 project\(s\) the solution lists aren''t there'
             $output | Should -Not -Match '::warning'
         }
 

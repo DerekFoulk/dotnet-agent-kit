@@ -37,6 +37,9 @@ $script:Parts = @(
     [pscustomobject]@{ Ending = '.Contracts'; Needs = @('Functional') }
     # Aspire's service defaults: the host wiring (telemetry, health, resilience) the shared host checks test.
     [pscustomobject]@{ Ending = '.ServiceDefaults'; Needs = @('Functional') }
+    # An Aspire AppHost only starts the app's hosts, which carry the tests: Aspire testing drives it from a functional
+    # or E2E project (templates/app-intake.json), so it needs no test project of its own.
+    [pscustomobject]@{ Ending = '.AppHost'; Needs = @() }
 )
 
 # The name endings that make a project one of an app's layers, as the shared architecture tests read them
@@ -101,12 +104,12 @@ function Get-TestMatrixProblem {
     foreach ($project in $judged) {
         # Rows combine: a layer that is also a web UI needs what each needs. A project of no part, neither a layer nor a
         # web UI (a console tool, a worker, a library), is one project and its tests (ARC-009).
+        $part = @($script:Parts | Where-Object { $project.Name.EndsWith($_.Ending, [StringComparison]::Ordinal) })
         $needs = @(
-            $script:Parts | Where-Object { $project.Name.EndsWith($_.Ending, [StringComparison]::Ordinal) } | ForEach-Object Needs
+            $part | ForEach-Object Needs
             if (Test-WebUiProject -ProjectFile $project.FullPath) { 'E2E' }
         )
-        if (-not $needs -and -not (Test-LayerProject -Name $project.Name)) { $needs = @('Unit') }
-        $needs = @($needs | Select-Object -Unique)
+        if (-not $part -and -not $needs -and -not (Test-LayerProject -Name $project.Name)) { $needs = @('Unit') }
         foreach ($kind in $needs) {
             if ($kind -eq 'Unit') {
                 $unit = "$($project.Name).Tests"
