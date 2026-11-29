@@ -198,8 +198,6 @@ function Get-PowerShellCommand {
             Built      = $built.ToArray()
             Native     = -not (Test-PowerShellCommandName -Name $name)
             Runs       = if ($runs) { $runs.Extent.Text } else { $null }
-            # 2>&1 merges streams; a file redirection writes the file it names.
-            Redirects  = @($commandAst.Redirections | ForEach-Object { if ($_ -is [Management.Automation.Language.FileRedirectionAst]) { "> $($_.Location.Extent.Text)" } else { '>&' } })
         }
     }
 }
@@ -456,7 +454,6 @@ function New-BashBuilder {
         Words = [Collections.Generic.List[string]]::new(); PlainWords = [Collections.Generic.List[string]]::new(); Built = [Collections.Generic.List[string]]::new()
        Word = [Text.StringBuilder]::new(); PlainWord = [Text.StringBuilder]::new(); Unquoted = [Text.StringBuilder]::new()
         InWord = $false; Quoted = $false; WordComputed = $null; Redirect = $null; Depth = 0; CaseDepth = 0; InPattern = $false; Added = $false; Runs = $null
-        RedirectOperator = $null; Redirects = [Collections.Generic.List[string]]::new()
         Inputs = [Collections.Generic.List[string]]::new()
     }
 }
@@ -490,8 +487,6 @@ function Add-BashWord {
     if (-not $Builder.InWord) { return }
     $word = $Builder.Word.ToString()
     if (-not $Builder.WordComputed -and $Builder.Unquoted.ToString() -match '\{[^{}\s]*(,|\.\.)[^{}\s]*\}') { $Builder.WordComputed = $word }
-    # Every redirection, as its operator and target, for the allow check (Test-SafeRedirect).
-    if ($Builder.Redirect) { $Builder.Redirects.Add("$($Builder.RedirectOperator) $word") }
     if ($Builder.Redirect -like 'heredoc*') {
         $Reader.Heredocs.Add([pscustomobject]@{ Delimiter = $word; Quoted = $Builder.Quoted; StripTabs = $Builder.Redirect -eq 'heredoc-strip' })
     }
@@ -553,9 +548,8 @@ function Add-BashCommand {
         Set-BashRuns -Builder $Builder -Text "$arithmetic" -When ([bool] $arithmetic)
         $Reader.Commands.Add([pscustomobject]@{
                 Words = $Builder.Words.ToArray(); PlainWords = $Builder.PlainWords.ToArray(); Native = $true
-                Built = $Builder.Built.ToArray(); Runs = $Builder.Runs; Inputs = $Builder.Inputs.ToArray(); Redirects = $Builder.Redirects.ToArray()
+                Built = $Builder.Built.ToArray(); Runs = $Builder.Runs; Inputs = $Builder.Inputs.ToArray()
             })
-        $Builder.Redirects.Clear()
         $Builder.Inputs.Clear()
         $Builder.Added = $true
         $Builder.Runs = $null
@@ -585,7 +579,6 @@ function Read-BashRedirect {
         if ($rest.StartsWith($candidate, [StringComparison]::Ordinal)) { $candidate; break }
     }
     $Reader.Index += $operator.Length
-    $Builder.RedirectOperator = $operator
     $Builder.Redirect = switch ($operator) { '<<' { 'heredoc' } '<<-' { 'heredoc-strip' } { $_ -in '<', '<>' } { 'input' } default { 'target' } }
 }
 
@@ -1391,13 +1384,13 @@ function Get-StringGuardDecision {
     $null
 }
 
-# The rules in force for the project from one of its permission lists, allow, ask or deny: .claude/settings.json's, and
+# The rules in force for the project from one of its permission lists, ask or deny: .claude/settings.json's, and
 # .claude/settings.local.json's when it exists (review mode adds its asks there, ADR-0035). A Read rule anchored with
 # one "/" is relative to the settings source, the project (Claude Code's permissions page), so it comes back with that
 # folder as its absolute "//" path. Throws when either file can't be read, since the guard can't check anything
 # without them.
 function Get-ProjectRule {
-    param([Parameter(Mandatory)] [string] $ProjectDir, [Parameter(Mandatory)] [ValidateSet('allow', 'ask', 'deny')] [string] $List)
+    param([Parameter(Mandatory)] [string] $ProjectDir, [Parameter(Mandatory)] [ValidateSet('ask', 'deny')] [string] $List)
 
     foreach ($name in 'settings.json', 'settings.local.json') {
         $path = Join-Path $ProjectDir '.claude' $name
@@ -1551,86 +1544,17 @@ function Get-DeniedRead {
     }
 }
 
-# Whether the guard allows a command that runs a string (GAP-051, owner 2026-11-28): bash -c, pwsh -Command and the
-# others Get-StringCommand reads prompt only because no allow rule names them, though the string may hold only
-# commands an allow rule covers. The guard allows the call when nothing in it asks (Get-CommandGuardDecision), every
-# command in it is a string runner whose own commands are allowed this way, recursively (up to 4 deep), or a command an
-# allow rule of its shell covers, as resolved or past what Claude Code strips; nothing is built as it runs; no
-# redirection writes a file (Test-SafeRedirect); and pwsh isn't moved to another folder (-WorkingDirectory), where a
-# relative path such as ./tools/x.ps1 would name another file. A command that runs no string is never allowed by the
-# guard, only left to Claude Code's rules. Claude Code's deny and ask rules still apply over a hook's allow.
-function Test-CommandGuardAllow {
-    param(
-        [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool,
-        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Command,
-        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $AskRules,
-        [Parameter(Mandatory)] [AllowEmptyCollection()] [string[]] $AllowRules,
-        [AllowEmptyCollection()] [string[]] $ReadDenyRules = @(),
-        [string] $WorkingDirectory, [int] $Depth = 0
-    )
-
-    if ($Depth -gt 4) { return $false }
-    if (Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $AskRules -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory) { return $false }
-    try { $commands = if ($Tool -eq 'Bash') { @(Get-BashCommand -Command $Command) } else { @(Get-PowerShellCommand -Command $Command) } }
-    catch { return $false }
-    # An assignment can change what an allowed program does (GIT_SSH_COMMAND, $env:GIT_DIR), and PowerShell's
-    # assignments aren't commands the list below holds, so an input with one isn't allowed.
-    if ($Tool -eq 'PowerShell' -and [Management.Automation.Language.Parser]::ParseInput($Command, [ref] $null, [ref] $null).Find({ param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] }, $true)) { return $false }
-    $commands = @($commands | ForEach-Object { $_; Get-RunnerCommand -Resolved $_ -Tool $Tool -WorkingDirectory $WorkingDirectory })
-    $ranString = $false
-    foreach ($resolved in $commands) {
-        if ($resolved.PSObject.Properties['Runs'] -and $resolved.Runs) { return $false }
-        if (@($resolved.Built | Where-Object { $_ }).Count) { return $false }
-        if ($resolved.PSObject.Properties['Redirects'] -and @($resolved.Redirects | Where-Object { -not (Test-SafeRedirect -Redirect $_) }).Count) { return $false }
-        $strings = @(Get-StringCommand -Resolved $resolved -Tool $Tool)
-        if ($strings.Count) {
-            if (@($strings | Where-Object { $_.PSObject.Properties['Asks'] }).Count) { return $false }
-            $moved = @($resolved.Words | Where-Object {
-                    $option = [regex]::Match($_, '\A(?:--?|[–—―]|/)(?<key>[A-Za-z]+)(?::.*)?\z', 'Singleline')
-                    $key = $option.Groups['key'].Value.ToLowerInvariant()
-                    $option.Success -and ($key -eq 'wd' -or ($key.Length -ge 2 -and 'workingdirectory'.StartsWith($key, [StringComparison]::Ordinal)))
-                })
-            if ($moved.Count) { return $false }
-            foreach ($string in $strings) {
-                if (-not (Test-CommandGuardAllow -Tool $string.Shell -Command $string.Text -AskRules $AskRules -AllowRules $AllowRules -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory -Depth ($Depth + 1))) { return $false }
-            }
-            $ranString = $true
-            continue
-        }
-        $words = $resolved.Words
-        $start = Get-InnerStart -Words $words -Tool $Tool
-        if ($Tool -eq 'Bash' -and @($words | Select-Object -First $start | Where-Object { $_ -match '\A[A-Za-z_][A-Za-z0-9_]*\+?=' }).Count) { return $false }
-        $inner = @($words | Select-Object -Skip $start)
-        $spellings = @(($words -join ' '), ($inner -join ' ')) | Select-Object -Unique
-        $covered = @($AllowRules | Where-Object { $rule = $_; @($spellings | Where-Object { Test-PermissionRuleMatch -Rule $rule -Tool $Tool -Command $_ -IgnoreCase:($Tool -eq 'PowerShell') }).Count })
-        if (-not $covered.Count) { return $false }
-    }
-    $ranString -or $Depth -gt 0
-}
-
-# Whether a redirection writes no file: one that duplicates or closes a file descriptor (2>&1, >&-), merges a
-# PowerShell stream, or writes to /dev/null or $null; reading a file (<) or a heredoc writes nothing either.
-function Test-SafeRedirect {
-    param([Parameter(Mandatory)] [string] $Redirect)
-
-    $operator, $target = $Redirect.Split(' ', 2)
-    if ($operator -in '<', '<<', '<<-', '<<<') { return $true }
-    if ($operator -in '>&', '<&' -and ($null -eq $target -or $target -match '\A(?:\d+|-)\z')) { return $true }
-    $target -in '/dev/null', '$null', 'NUL'
-}
-
-# The hook's answer for Claude Code, as hookSpecificOutput (Claude Code's hooks page), in ASCII so the console's code
-# page can't change it: "ask" with the reason, or "allow" with it.
+# The hook's answer for Claude Code: "ask" with the reason, as hookSpecificOutput (Claude Code's hooks page), in ASCII
+# so the console's code page can't change it.
 function ConvertTo-AskDecision {
-    param([Parameter(Mandatory)] [string] $Reason, [ValidateSet('ask', 'allow')] [string] $Decision = 'ask')
+    param([Parameter(Mandatory)] [string] $Reason)
 
-    @{ hookSpecificOutput = [ordered]@{ hookEventName = 'PreToolUse'; permissionDecision = $Decision; permissionDecisionReason = $Reason } } |
+    @{ hookSpecificOutput = [ordered]@{ hookEventName = 'PreToolUse'; permissionDecision = 'ask'; permissionDecisionReason = $Reason } } |
         ConvertTo-Json -Compress -EscapeHandling EscapeNonAscii
 }
 
-# Answers one PreToolUse hook call: the JSON to print ("ask", or "allow" for a string whose commands the allow rules
-# cover, Test-CommandGuardAllow), or $null to leave a Bash or PowerShell call to Claude Code's permission rules (and
-# any other tool's call alone). ProjectDir is where .claude/ is; when it's empty, the input's
+# Answers one PreToolUse hook call: the JSON to print, or $null to leave a Bash or PowerShell call to Claude Code's
+# permission rules (and any other tool's call alone). ProjectDir is where .claude/ is; when it's empty, the input's
 # cwd. Anything that goes wrong asks, so a failure never lets a command through unchecked.
 function Invoke-CommandGuard {
     param([Parameter(Mandatory)] [AllowEmptyString()] [string] $InputJson, [Parameter(Mandatory)] [AllowEmptyString()] [string] $ProjectDir)
@@ -1646,11 +1570,7 @@ function Invoke-CommandGuard {
         # A glob expands where the shell runs the command: the input's cwd, or the project when there's none.
         $workingDirectory = if ($cwd) { $cwd } else { $directory }
         $deny = @(Get-ProjectRule -ProjectDir $directory -List deny | Where-Object { $_.StartsWith('Read(', [StringComparison]::Ordinal) })
-        $ask = @(Get-ProjectRule -ProjectDir $directory -List ask)
-        $reason = Get-CommandGuardDecision -Tool $tool -Command $command -AskRules $ask -ReadDenyRules $deny -WorkingDirectory $workingDirectory
-        if (-not $reason -and (Test-CommandGuardAllow -Tool $tool -Command $command -AskRules $ask -AllowRules @(Get-ProjectRule -ProjectDir $directory -List allow) -ReadDenyRules $deny -WorkingDirectory $workingDirectory)) {
-            return ConvertTo-AskDecision -Decision allow -Reason 'The command guard (ADR-0077) allows this command: it runs a string whose every command an allow rule covers, and nothing in it asks.'
-        }
+        $reason = Get-CommandGuardDecision -Tool $tool -Command $command -AskRules @(Get-ProjectRule -ProjectDir $directory -List ask) -ReadDenyRules $deny -WorkingDirectory $workingDirectory
     }
     catch {
         $reason = "The command guard (ADR-0077) failed, so it asks: $($_.Exception.Message)"

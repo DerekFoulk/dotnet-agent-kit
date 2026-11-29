@@ -8,10 +8,8 @@
     resolves the command the way the shell will (PowerShell's own parser; a POSIX tokenizer for Bash) and applies the
     ask rules of .claude/settings.json and .claude/settings.local.json to what it resolved, so a quoted spelling, joined
     short options, a wrapper or another spelling of a path still prompts. It also asks when an argument is built only
-    as the command runs (ADR-0077 says when), and when a program's file argument matches a Read deny rule. A string
-    command (bash -c, pwsh -Command, Invoke-Expression, eval) whose every command an allow rule covers, with nothing
-    that asks, it allows. When it asks or allows, it prints the decision as JSON; otherwise it prints nothing and the
-    call goes through Claude Code's own rules. It reads the project from CLAUDE_PROJECT_DIR, or the
+    as the command runs (ADR-0077 says when). When it asks, it prints the decision as JSON; otherwise it prints
+    nothing and the call goes through Claude Code's own rules. It reads the project from CLAUDE_PROJECT_DIR, or the
     input's cwd. It exits 0 either way: a failure inside the guard asks, and only a guard that can't start leaves the
     call to the rules alone.
 
