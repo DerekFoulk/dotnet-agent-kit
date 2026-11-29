@@ -677,8 +677,13 @@ Describe 'Shared CI for app repos' {
             $test[0]['shell'] | Should -Be 'pwsh'
             $test[0]['env']['KIT'] | Should -Be '${{ steps.kit.outputs.path }}'
             $test[0]['if'] | Should -Be "steps.projects.outputs.count != '0'"
-            $test[0]['run'] | Should -Be ('& "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP -- ' +
-                'dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura --results-directory "$env:RUNNER_TEMP/test-results"')
+            # ADR-0090 decision 13: each module ignores only its "a test failed" exit code, so a crash still fails here,
+            # and Test-TestReport judges the failed tests from xUnit's reports, one folder per module.
+            $test[0]['run'] | Should -Be (@(('& "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP -- ' +
+                        'dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura --results-directory "$env:RUNNER_TEMP/test-results" ' +
+                        '--results-directory-layout per-module --report-xunit-xml -- --ignore-exit-code 2'),
+                    'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
+                    '& "$env:KIT/tools/Test-TestReport.ps1" -Path "$env:RUNNER_TEMP/test-results"', '') -join "`n")
             $names.IndexOf('Test with coverage') | Should -BeGreaterThan $names.IndexOf('Build (zero warnings)')
             $names.IndexOf('Test with coverage') | Should -BeLessThan $names.IndexOf('Coverage gate')
         }
@@ -689,8 +694,13 @@ Describe 'Shared CI for app repos' {
         }
 
         # The step's own text, run as CI runs it (GitHub ends a pwsh step with "exit $LASTEXITCODE"), on a solution
-        # whose one project doesn't use Playwright, with a dotnet that only says it ran.
-        It 'runs the tests on the runner, and passes, for a solution without Playwright tests' {
+        # whose one project doesn't use Playwright, with a dotnet that only says it ran and writes the report it's given.
+        It 'runs the tests on the runner for a solution without Playwright tests, and <Case>' -ForEach @(
+            @{ Case = 'passes when every test passed'; Report = '<test name="T.Passes" result="Pass" />'; Exit = 0; Expected = 'fake dotnet: test --solution' }
+            @{ Case = 'passes, with a warning, when only a should rule''s test failed'; Report = '<test name="T.Token" result="Fail"><traits><trait name="Rule" value="SEC-008" /></traits><failure><message>401</message></failure></test>'; Exit = 0; Expected = '::warning::SEC-008: T\.Token failed: 401' }
+            @{ Case = 'fails when a must rule''s test failed'; Report = '<test name="T.Host" result="Fail"><traits><trait name="Rule" value="SEC-017" /></traits><failure><message>no</message></failure></test>'; Exit = 1; Expected = 'T\.Host failed: no' }
+            @{ Case = 'fails when a test module crashed, whatever the reports say'; Report = '<test name="T.Passes" result="Pass" />'; DotnetExit = 7; Exit = 7; Expected = 'fake dotnet' }
+        ) {
             $test | Should -HaveCount 1
             $dir = Join-Path $TestDrive "no-browser-$(New-Guid)"
             New-Item -ItemType Directory -Force -Path (Join-Path $dir 'src/Api/obj'), (Join-Path $dir 'bin') | Out-Null
@@ -699,18 +709,29 @@ Describe 'Shared CI for app repos' {
             '{ "version": 3, "libraries": { "xunit.v3/4.0.3": { "type": "package" } } }' | Set-Content -LiteralPath (Join-Path $dir 'src/Api/obj/project.assets.json')
             '<Solution><Project Path="src/Api/Api.csproj" /></Solution>' | Set-Content -LiteralPath (Join-Path $dir 'App.slnx')
             $script = Join-Path $dir 'step.ps1'
-            # The script call as CI makes it; only the command after "--" is swapped for one that says it ran, since
-            # there's nothing to test here.
-            $run = $test[0]['run'] -replace ' -- dotnet test --solution .*$', ' -- pwsh -NoProfile -Command "''fake dotnet: test --solution''"'
+            # A dotnet that says it ran, writes one module's xUnit report into the results folder, and exits as asked.
+            $fake = Join-Path $dir 'fake-dotnet.ps1'
+            $exitWith = if ($_['DotnetExit']) { $_['DotnetExit'] } else { 0 }
+            Set-Content -LiteralPath $fake -Value @(
+                "'fake dotnet: test --solution'"
+                '$folder = Join-Path $env:RUNNER_TEMP ''test-results'' ''App.Tests'' ''net10.0_x64'''
+                'New-Item -ItemType Directory -Force -Path $folder | Out-Null'
+                "Set-Content -LiteralPath (Join-Path `$folder 'run.xunit.xml') -Value '<assemblies><assembly name=""App.Tests""><collection>$($Report -replace "'", "''")</collection></assembly></assemblies>'"
+                "exit $exitWith"
+            )
+            # The script call as CI makes it; only the command after "--" is swapped for the fake, since there's
+            # nothing to test here.
+            $run = $test[0]['run'] -replace '(?m) -- dotnet test --solution .*$', " -- pwsh -NoProfile -File ""$fake"""
             $run | Should -Not -Be $test[0]['run']
             Set-Content -LiteralPath $script -Value $run, 'exit $LASTEXITCODE'
-            $env:KIT = $root; $env:SOLUTION = Join-Path $dir 'App.slnx'; $env:FILTER = Join-Path $dir 'App.slnx'
+            $env:KIT = $root; $env:SOLUTION = Join-Path $dir 'App.slnx'; $env:FILTER = Join-Path $dir 'App.slnx'; $env:RUNNER_TEMP = $dir
+            $env:GITHUB_WORKSPACE = $dir
             try { $output = & pwsh -NoProfile -File $script 2>&1 | Out-String }
-            finally { Remove-Item Env:KIT, Env:SOLUTION, Env:FILTER -ErrorAction SilentlyContinue }
+            finally { Remove-Item Env:KIT, Env:SOLUTION, Env:FILTER, Env:RUNNER_TEMP, Env:GITHUB_WORKSPACE -ErrorAction SilentlyContinue }
 
-            $LASTEXITCODE | Should -Be 0 -Because $output
+            $LASTEXITCODE | Should -Be $Exit -Because $output
             $output | Should -Match 'No project uses Playwright'
-            $output | Should -Match 'fake dotnet: test --solution'
+            $output | Should -Match $Expected
         }
     }
 
