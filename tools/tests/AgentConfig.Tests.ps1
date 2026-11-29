@@ -234,6 +234,62 @@ Describe 'Agent configuration' {
             Test-AskRuleMatch -Tool $Tool -Command $Command | Should -BeTrue -Because "an ask rule should catch $Tool($Command)"
         }
 
+        # The ask rules start at the command they name, with no leading '*' (owner, 2026-11-28: ask only before the floor's
+        # steps, never for routine work). A floor step chained after another command still asks, at two layers. Claude Code's
+        # permissions page (code.claude.com/docs/en/permissions, "Compound commands"): "Deny and ask rules apply when any
+        # subcommand matches them, including a command nested inside a subshell, a command substitution, or a control-flow
+        # body such as a for loop", with "cd /tmp && git clean -f" as its example; and for PowerShell, it "checks each
+        # command in a compound command independently". So the step alone must match an ask rule. The command guard
+        # (ADR-0077) resolves the whole line and asks for each command it finds, so the chained line must make it ask.
+        It 'still asks before the floor step <Step> chained as <Tool>(<Command>)' -ForEach @(
+            $steps = @(
+                'git push origin --delete feat/x', 'git push --force origin feat/x', 'git push -f origin feat/x'
+                'git push origin :feat/x', 'git push origin +feat/x', 'git -C . push --force origin x'
+                'gh repo delete o/r --yes', 'gh repo edit --visibility public', 'gh release create v1.0.0'
+                'gh release delete v1.0.0 --yes', 'gh api -X PUT repos/o/r/rulesets/1 --input r.json'
+                'gh api repos/o/r/rulesets --method POST --input r.json', 'gh api repos/o/r -f visibility=public'
+                'gh api repos/o/r/pulls/1/merge -iXPUT', 'git reset --hard HEAD~1', 'git clean -fdx'
+            )
+            foreach ($step in $steps) {
+                foreach ($line in "cd /c/src/x && $step", "cd /c/src/x; $step", "true || $step", "echo y | $step",
+                    "for b in x; do $step; done", "if true; then $step; fi", "($step)", "timeout 60 $step", "FOO=1 $step") {
+                    @{ Tool = 'Bash'; Step = $step; Command = $line }
+                }
+                foreach ($line in "Set-Location C:\src\x; $step", "Set-Location C:\src\x && $step", "Get-Date || $step") {
+                    @{ Tool = 'PowerShell'; Step = $step; Command = $line }
+                }
+            }
+        ) {
+            Test-AskRuleMatch -Tool $Tool -Command $Step | Should -BeTrue -Because "Claude Code matches each subcommand, so an ask rule should catch $Tool($Step)"
+            Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules @(Get-RuleList 'ask') -WorkingDirectory $repoRoot |
+                Should -Not -BeNullOrEmpty -Because "the command guard should ask for $Tool($Command)"
+        }
+
+        # The routine commands that prompted in the sessions of 2026-11-20 to 11-28 (63 of 81 prompts), by their shape:
+        # reads that an ask rule's words or a span past the end of the command caught. Neither Claude Code's whole-line
+        # match nor the command guard may ask for them.
+        It 'doesn''t ask for the routine command <Tool>(<Command>)' -ForEach @(
+            foreach ($tool in 'Bash', 'PowerShell') {
+                @{ Tool = $tool; Command = "gh api repos/o/r/rulesets --jq '.[] | {id, name, enforcement}'" }
+                @{ Tool = $tool; Command = "gh api repos/o/r/rulesets/1 --jq '.rules[] | {type, parameters}'" }
+                @{ Tool = $tool; Command = "gh api repos/o/r --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'" }
+                @{ Tool = $tool; Command = "gh api repos/o/r --jq '.visibility, .private, .default_branch, .delete_branch_on_merge'" }
+                @{ Tool = $tool; Command = 'gh api repos/o/r/branches/main/protection' }
+                @{ Tool = $tool; Command = 'gh api -i repos/o/r/pulls/1' }
+                @{ Tool = $tool; Command = 'gh release list --limit 5' }
+                @{ Tool = $tool; Command = 'gh release view v1.65.0 --repo microsoft/playwright-dotnet --json name,publishedAt' }
+                @{ Tool = $tool; Command = 'git commit -q -m "test: a parent segment such as ./tools/zz/../x.ps1 still asks"' }
+            }
+            @{ Tool = 'Bash'; Command = 'gh api repos/o/r/contents/LICENSE --jq .content | base64 -d | grep -i copyright' }
+            @{ Tool = 'Bash'; Command = 'cd /c/src/x && git push -q origin HEAD && git checkout -q --detach FETCH_HEAD' }
+            @{ Tool = 'Bash'; Command = 'cd /c/src/x && git push -q origin HEAD; ls -d /c/src/y' }
+            @{ Tool = 'Bash'; Command = 'grep -n "upload\|release\|gh release" templates/app/.github/workflows/release.yml' }
+        ) {
+            Test-AskRuleMatch -Tool $Tool -Command $Command -IgnoreCase | Should -BeFalse -Because "no ask rule should catch $Tool($Command)"
+            Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules @(Get-RuleList 'ask') -WorkingDirectory $repoRoot |
+                Should -BeNullOrEmpty -Because "the command guard shouldn't ask for $Tool($Command)"
+        }
+
         # Claude Code warns that a rule mixing '*' with a trailing ":*" "will likely never match".
         It 'has no rule that mixes * with the trailing :* prefix syntax' {
             @((Get-RuleList 'allow') + (Get-RuleList 'ask') + (Get-RuleList 'deny')) |
