@@ -12,6 +12,8 @@ using Microsoft.Extensions.Options;
 
 namespace Kit.AppTests.Functional;
 
+// No Rule trait: the owner ruled on 2026-11-27 that these checks keep failing ("Fix gap, keep failing"), and a trait
+// would let an app's profile skip them or a should rule turn them into warnings (ADR-0090 decision 13).
 /// <summary>
 /// An HTTP API accepts only valid access tokens (SEC-008): a caller with no token, an unsigned one, one whose claims
 /// changed after it was signed, or one signed with a key the host doesn't trust is a 401 Problem that names the Bearer
@@ -21,8 +23,6 @@ namespace Kit.AppTests.Functional;
 /// and the host is checked instead: it has no authentication scheme and no endpoint that requires authorization, and
 /// doesn't say most of its endpoints require sign-in.
 /// </summary>
-[Trait("Rule", "SEC-008")]
-[Trait("Rule", "SEC-018")]
 public sealed class TokenTests
 {
     private const string NoToken = "no token";
@@ -52,7 +52,6 @@ public sealed class TokenTests
     [EachHost(Unsigned)]
     [EachHost(ClaimsChanged)]
     [EachHost(OtherKey)]
-    [Trait("Rule", "API-002")]
     public async Task ACallerWithoutAValidTokenIsA401Problem(string host, string caller)
     {
         HostUnderTest described = AppHost.Named(host);
