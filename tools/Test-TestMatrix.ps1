@@ -39,10 +39,19 @@ $script:Parts = @(
     [pscustomobject]@{ Ending = '.ServiceDefaults'; Needs = @('Functional') }
 )
 
+# The name endings that make a project one of an app's layers, as the shared architecture tests read them
+# (s_layerEndings in tools/AppTests/Architecture/DeclarationTests.cs, the source; Test-TestMatrix.Tests.ps1 checks the
+# two agree). A solution with a layer needs an Architecture.Tests project, where those tests are compiled.
+$script:LayerEndings = '.Domain', '.Contracts', '.Application', '.Infrastructure', '.Api', '.Web', '.Presentation'
+
 # Each shared kind of test project, by its name's ending, and what the message calls the tests it holds.
 $script:SharedKinds = @{
     Functional = [pscustomobject]@{ Pattern = '*.FunctionalTests'; Tests = 'functional tests' }
     Integration = [pscustomobject]@{ Pattern = '*.IntegrationTests'; Tests = 'integration tests' }
+}
+
+function Test-LayerProject([string] $Name) {
+    [bool] ($script:LayerEndings | Where-Object { $Name.EndsWith($_, [StringComparison]::OrdinalIgnoreCase) })
 }
 
 function Get-TestMatrixProblem {
@@ -56,7 +65,14 @@ function Get-TestMatrixProblem {
             }
         })
     $names = @($projects | ForEach-Object Name)
-    foreach ($project in $projects | Where-Object { -not (Test-TestSideProject -Name $_.Name) }) {
+    $production = @($projects | Where-Object { -not (Test-TestSideProject -Name $_.Name) })
+
+    $layered = @($production | Where-Object { Test-LayerProject -Name $_.Name } | ForEach-Object Name | Sort-Object)
+    if ($layered -and -not ($names | Where-Object { $_ -like '*.Architecture.Tests' })) {
+        New-Problem -File $Solution -Message "The solution has layered projects ($($layered -join ', ')) and no *.Architecture.Tests project: add one (TST-003)."
+    }
+
+    foreach ($project in $production) {
         # A listed project that isn't there is a broken solution, which breaks no rule and always fails.
         if (-not (Test-Path -LiteralPath $project.FullPath -PathType Leaf)) {
             New-Problem -File $Solution -Rule '' -Message "$($project.Path) is in the solution but isn't there; fix the solution file."
