@@ -926,28 +926,6 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
     }
 }
 
-Describe 'Get-CommandGuardDecision for git add forcing an ignored file in' {
-    # GAP-051: git add -f adds a file .gitignore keeps out, such as .env, and a later push sends it.
-    It 'asks in <Tool> for <Command>' -ForEach @(
-        @{ Tool = 'Bash'; Command = 'git add -f .env' }
-        @{ Tool = 'Bash'; Command = 'git add -f .' }
-        @{ Tool = 'Bash'; Command = 'git add --force x' }
-        @{ Tool = 'Bash'; Command = 'git add -Af' }
-        @{ Tool = 'Bash'; Command = 'git -C . add --forc x' }
-        @{ Tool = 'PowerShell'; Command = "git add '-f' ." }
-    ) {
-        Get-KitDecision -Tool $Tool -Command $Command | Should -Match $script:AskedForAReason
-    }
-
-    It 'leaves <Command> in <Tool> to the rules' -ForEach @(
-        @{ Tool = 'Bash'; Command = 'git add -A' }
-        @{ Tool = 'Bash'; Command = 'git add x -- y' }
-        @{ Tool = 'PowerShell'; Command = 'git add tools/x.ps1' }
-    ) {
-        Get-KitDecision -Tool $Tool -Command $Command | Should -BeNullOrEmpty
-    }
-}
-
 Describe 'Get-CommandGuardDecision for a rule written with quotes' {
     It 'asks in <Tool> for <Command>, which an ask rule written with double quotes around a word with a space covers' -ForEach @(
         # The kit's rule "pwsh -NoProfile -Command ""Install-PSResource *" spells the quotes Claude Code usually writes.

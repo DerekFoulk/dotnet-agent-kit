@@ -1357,9 +1357,6 @@ function Get-CommandGuardDecision {
         }
         $read = Get-DeniedRead -Resolved $resolved -Tool $Tool -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory
         if ($read) { return "The command guard (ADR-0077) asks because this command names $read, and the program may read it itself." }
-        if (Test-GitAddForce -Resolved $resolved -Tool $Tool) {
-            return 'The command guard (ADR-0077) asks because this command is git add --force, which adds files .gitignore keeps out, such as .env, for a later push to send.'
-        }
         $fromString = Get-StringGuardDecision -Resolved $resolved -Tool $Tool -AskRules $AskRules -ReadDenyRules $ReadDenyRules -WorkingDirectory $WorkingDirectory -Depth $Depth
         if ($fromString) { return $fromString }
     }
@@ -1545,23 +1542,6 @@ function Get-DeniedRead {
             }
         }
     }
-}
-
-# Whether a resolved command is git add with --force (by any prefix git takes, --f to --force) or -f in a cluster of
-# short options (-Af), before any "--": it adds a file .gitignore keeps out, such as .env, which a later push sends.
-function Test-GitAddForce {
-    param([Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
-
-    $words = $Resolved.Words
-    $start = Get-InnerStart -Words $words -Tool $Tool
-    if ($start -ge $words.Count -or (@(Get-PlainPathWord -Words @($words[$start])) | Select-Object -Last 1) -notmatch '\A(?i:git)\z') { return $false }
-    foreach ($place in Get-SubcommandPlace -Words $words -Start ($start + 1)) {
-        if ($words[$place] -cne 'add') { continue }
-        for ($i = $place + 1; $i -lt $words.Count -and $words[$i] -cne '--'; $i++) {
-            if ($words[$i] -cmatch '\A-[A-Za-z]*f[A-Za-z]*\z' -or $words[$i] -cmatch '\A--f(?:o(?:r(?:c(?:e)?)?)?)?\z') { return $true }
-        }
-    }
-    $false
 }
 
 # The hook's answer for Claude Code: "ask" with the reason, as hookSpecificOutput (Claude Code's hooks page), in ASCII
