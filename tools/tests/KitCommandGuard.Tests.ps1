@@ -889,6 +889,39 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
     }
 }
 
+Describe 'Invoke-CommandGuard for a Read deny rule''s path syntax' {
+    # Review round 1, against Claude Code's permissions page ("How path patterns match"): a "/path" rule is anchored at
+    # the project and is inside it; a deny rule with one folder part, such as secrets/**, matches that folder at any
+    # depth; and [...] is a class of characters, as in gitignore.
+    BeforeEach {
+        $project = Join-Path $TestDrive ([guid]::NewGuid())
+        New-Item -ItemType Directory -Path (Join-Path $project '.claude') -Force | Out-Null
+        function Get-ReadDecision([string[]] $Deny, [string] $Command) {
+            @{ permissions = @{ ask = @(); deny = $Deny } } | ConvertTo-Json -Depth 4 | Set-Content -Path (Join-Path $project '.claude' 'settings.json')
+            $json = @{ hook_event_name = 'PreToolUse'; cwd = $project; tool_name = 'Bash'; tool_input = @{ command = $Command } } | ConvertTo-Json
+            Invoke-CommandGuard -InputJson $json -ProjectDir $project
+        }
+    }
+
+    It 'asks for <Command> under <Rule>' -ForEach @(
+        @{ Rule = 'Read(/secrets/**)'; Command = 'cat secrets/a.txt' }
+        @{ Rule = 'Read(secrets/**)'; Command = 'cat vendor/pkg/secrets/a.txt' }
+        @{ Rule = 'Read(./secrets/**)'; Command = 'cat vendor/pkg/secrets/a.txt' }
+        @{ Rule = 'Read(./**/*.[pk]em)'; Command = 'cat a/b.pem' }
+    ) {
+        Get-ReadDecision -Deny @($Rule) -Command $Command | Should -BeLike '*Read(*'
+    }
+
+    It 'leaves <Command> to the rules under <Rule>' -ForEach @(
+        @{ Rule = 'Read(/secrets/**)'; Command = 'grep -rn TODO .' }
+        @{ Rule = 'Read(/secrets/**)'; Command = 'cp -r . ../x' }
+        @{ Rule = 'Read(secrets/**)'; Command = 'cat secretsx/a.txt' }
+        @{ Rule = 'Read(./**/*.[pk]em)'; Command = 'cat a/b.xem' }
+    ) {
+        Get-ReadDecision -Deny @($Rule) -Command $Command | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Get-CommandGuardDecision for the routine commands agents run in the kit' {
     # GAP-051 (owner, 2026-11-28): the guard must not add a prompt to routine work. None of these asks, with the kit's
     # ask and Read deny rules, before GAP-051 or after it.
