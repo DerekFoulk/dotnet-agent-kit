@@ -308,8 +308,9 @@ areas:
         gap: "The asks in .claude/settings.json match a command's text, so a quoted or escaped spelling, joined short options such as git push -qf, or a command inside ( ), @( ) or $( ) gets past them (ADR-0075, Known limits). Closed by ADR-0077: a PreToolUse hook, tools/Invoke-CommandGuard.ps1, resolves each Bash or PowerShell command with PowerShell's own parser or a POSIX tokenizer before it runs. It asks when an ask rule covers the resolved command (its short options split, past Claude Code's wrappers, its paths in plain form), when code runs inside a PowerShell argument, and when a command an ask rule names takes a value built as it runs. Claude Code's sandbox doesn't run on native Windows."
         status: closed
       - id: GAP-051
-        gap: "The command guard (ADR-0077) doesn't resolve a command run from a string (bash -c, pwsh -Command, Invoke-Expression, eval), which prompts today only because no allow rule covers it; doesn't see Bash name an array element as a plain word, whose index is arithmetic (printf -v 'a[i]', unset 'a[i]', [[ -v a[i] ]], a=([i]=1)), nor a [[ ]] comparison after && or || ([[ -n y && i -eq 0 ]]), nor a variable filled through variable: by another spelling (> variable:\\b, Set-Content variable:b); doesn't see what a file holds when a program reads it for itself (gh pr create --body-file ./.env, or git add -f and a push), which can send a secret; doesn't ask for a built value in a command no ask rule names, such as a parent segment from an expansion (cat ./${P:-..}/x); and reads only the project's ask rules, not the user's or managed ones, from the main checkout in a desktop-app worktree session (ADR-0077, Known limits). Closed in ADR-0077 on the owner's narrowing (2026-11-28: no new prompts for routine work): a string a shell, Invoke-Expression or eval runs is resolved again, and allowed when every command in it is one an allow rule covers; a file argument a Read deny rule covers asks; a corpus test shows no routine kit command asks. The other forms are accepted as Known limits: the guard is a net against accidents, not a sandbox."
-        status: closed
+        gap: "The command guard (ADR-0077) doesn't resolve a command run from a string (bash -c, pwsh -Command, Invoke-Expression, eval), which prompts today only because no allow rule covers it; doesn't see Bash name an array element as a plain word, whose index is arithmetic (printf -v 'a[i]', unset 'a[i]', [[ -v a[i] ]], a=([i]=1)), nor a [[ ]] comparison after && or || ([[ -n y && i -eq 0 ]]), nor a variable filled through variable: by another spelling (> variable:\\b, Set-Content variable:b); doesn't see what a file holds when a program reads it for itself (gh pr create --body-file ./.env, or git add -f and a push), which can send a secret; doesn't ask for a built value in a command no ask rule names, such as a parent segment from an expansion (cat ./${P:-..}/x); and reads only the project's ask rules, not the user's or managed ones, from the main checkout in a desktop-app worktree session (ADR-0077, Known limits). Feeding the string to the tokenizer again, and asking when a file argument matches a Read deny rule, would close the first two."
+        status: proposed
+        needs: "Pester tests and a change to tools/KitCommandGuard.psm1"
 ---
 
 # Quality scorecard
@@ -343,9 +344,9 @@ Each area in the front matter above has:
 | Delivery | 1 | 1 | 0 | 2 | 3 |
 | Docs and decisions | 4 | 2 | 2 | 1 | 0 |
 | UI and accessibility | 3 | 1 | 2 | 2 | 1 |
-| Process | 17 | 6 | 11 | 0 | 0 |
+| Process | 17 | 6 | 11 | 0 | 1 |
 
-**Overall:** 130 rules in force, 72 checked by a tool and 58 advisory; 162 proposed; 16 open gaps.
+**Overall:** 130 rules in force, 72 checked by a tool and 58 advisory; 162 proposed; 17 open gaps.
 
 | Ruleset | Rules in force | Proposed rules |
 |---|---|---|
@@ -372,6 +373,7 @@ Open gaps:
 - **GAP-016** (Delivery, proposed; needs cloud resources and cost): No infrastructure as code for an app's cloud resources.
 - **GAP-024** (Delivery, proposed; needs infrastructure as code first (GAP-016)): No check that an app's cloud database keeps its free-tier guard on (DAT-006): the guard is a setting in infrastructure code, which apps don't have yet (GAP-016).
 - **GAP-032** (UI and accessibility, proposed; needs a native UI test tool (an ADR and packages), and CI runners with emulators or devices): No automated UI tests for MAUI or desktop apps: UI-001 and its accessibility checks stay manual there, with each platform's tools, and nothing drives a native UI the way Playwright drives a browser (Appium for MAUI, or a Windows UI Automation driver for desktop). See also GAP-031: the intake offers a MAUI app browser test tools (ADR-0061).
+- **GAP-051** (Process, proposed; needs Pester tests and a change to tools/KitCommandGuard.psm1): The command guard (ADR-0077) doesn't resolve a command run from a string (bash -c, pwsh -Command, Invoke-Expression, eval), which prompts today only because no allow rule covers it; doesn't see Bash name an array element as a plain word, whose index is arithmetic (printf -v 'a[i]', unset 'a[i]', [[ -v a[i] ]], a=([i]=1)), nor a [[ ]] comparison after && or || ([[ -n y && i -eq 0 ]]), nor a variable filled through variable: by another spelling (> variable:\b, Set-Content variable:b); doesn't see what a file holds when a program reads it for itself (gh pr create --body-file ./.env, or git add -f and a push), which can send a secret; doesn't ask for a built value in a command no ask rule names, such as a parent segment from an expansion (cat ./${P:-..}/x); and reads only the project's ask rules, not the user's or managed ones, from the main checkout in a desktop-app worktree session (ADR-0077, Known limits). Feeding the string to the tokenizer again, and asking when a file argument matches a Read deny rule, would close the first two.
 <!-- scorecard-table:end -->
 
 ## Keeping it current
