@@ -229,7 +229,7 @@
           "description": "Runs the app in a container that scales to zero when nobody uses it.",
           "cost": {
             "label": "Free tier",
-            "free": "Each month, per subscription: 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests; a custom domain can use a free managed certificate",
+            "free": "Each month, per subscription: 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests; a custom domain can use a free managed certificate while the app is publicly reachable",
             "price": "Consumption plan, East US: $0.000024 per vCPU-second and $0.000003 per GiB-second while active, $0.40 per million requests",
             "source": "https://learn.microsoft.com/en-us/azure/container-apps/billing#consumption-plan, https://learn.microsoft.com/azure/container-apps/custom-domains-managed-certificates and https://prices.azure.com/api/retail/prices",
             "checked": "2026-11-29"
@@ -241,9 +241,9 @@
           "description": "Runs the app on a managed web server, without containers.",
           "cost": {
             "label": "Free tier",
-            "free": "The F1 plan: shared compute with daily limits and no custom domain at all, since a custom domain needs a paid plan (B1 or higher); its other limits are not verified",
-            "price": "B1, the first paid plan, East US: $0.017 an hour on Linux, $0.075 an hour on Windows",
-            "source": "https://learn.microsoft.com/azure/app-service/app-service-web-tutorial-custom-domain#prerequisites and https://prices.azure.com/api/retail/prices",
+            "free": "The F1 plan: shared compute with CPU quotas, and no custom domain at all: a custom domain needs a paid plan, Shared or higher, and its free managed certificate needs Basic or higher; F1's other limits are not verified",
+            "price": "East US: Shared, the cheapest paid plan (a custom domain without the free certificate; the prices list it for Windows only), $0.013 an hour; B1, $0.017 an hour on Linux and $0.075 on Windows",
+            "source": "https://learn.microsoft.com/azure/app-service/app-service-web-tutorial-custom-domain#prerequisites, https://learn.microsoft.com/azure/app-service/overview-hosting-plans#pricing-tiers and https://prices.azure.com/api/retail/prices",
             "checked": "2026-11-29"
           }
         }

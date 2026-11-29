@@ -10,7 +10,7 @@ The developer starts an app from the chat and never opens a terminal (ADR-0058).
 ## 1. Read the cards and the defaults
 
 - The app's name and repo name come first, as a plain question: the name must be a dotted .NET name such as `Contoso.Orders`, and the repo name may have hyphens (README, "Start a new app"). Recommend both.
-- Fetch the kit's tags first, `git fetch --tags origin`: `New-KitApp` reads tags from this clone only, so without it a release made since the clone's last fetch is missed.
+- Before you pick the kit ref, run `git fetch origin`: `New-KitApp` reads release tags from this clone only, and the fetch brings the ones on `main` made since the last fetch.
 - Pick the kit ref: the newest release tag, or, until a release has `templates/app-intake.json` at schemaVersion 2, the current `origin/main` commit. Every card and tool comes from that file; don't add options of your own.
 - Read the defaults, with all three sources, in a terminal (the same on every surface: Claude Code, Copilot in VS Code, Visual Studio):
 
