@@ -34,12 +34,12 @@ rules:
         how: "not printing or storing secrets, scored on practice tasks"
     paths: ["**"]
   - id: SEC-003
-    statement: "Agents ask the owner before spending money or touching cloud resources, deleting or rewriting anything on GitHub or unmerged work, creating an app repo or making anything public, changing a ruleset, branch protection or merge settings, turning off Dependabot alerts or security updates, removing or weakening a CI check, adding a connector, installing software, switching the working mode or merging a change to the guardrails, or doing anything else that can't be undone; in review mode, also before adding a dependency, changing CI or other repo settings, or acting outside the repo; and agents never merge a release PR or publish a release, which are the owner's."
+    statement: "Agents ask the owner before spending money or touching cloud resources, deleting or rewriting anything on GitHub or unmerged work, creating an app repo or making anything public, changing a ruleset, branch protection or merge settings, turning off Dependabot alerts or security updates, removing or weakening a required CI check or a secret scan, adding a connector, installing software, switching the working mode or merging a change to the hard limits, or doing anything else that can't be undone; in review mode, also before adding a dependency, changing CI or other repo settings, or acting outside the repo; and agents never merge a release PR or publish a release, which are the owner's."
     why: "These are the changes that cost money, reach outside the repo, or can't be undone; in auto mode, the owner's default, the rest goes ahead without him (ADR-0035). Releases are his alone, so there's nothing to ask (owner, 2026-11-07; rules audit C1)."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["owner, 2026-11-01", "owner, 2026-11-07", "owner, 2026-11-09", "ADR-0032", "ADR-0035"]
+    sources: ["owner, 2026-11-01", "owner, 2026-11-07", "owner, 2026-11-09", "ADR-0032", "ADR-0035", "owner, 2026-11-28", "ADR-0100"]
     scope: core
     enforcement:
       - kind: gate

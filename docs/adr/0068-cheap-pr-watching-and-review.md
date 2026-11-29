@@ -93,6 +93,7 @@ Option 1. The goal is the owner's (2026-11-14: "A cheap, yet responsive PR monit
   - It also checks the fix-round rules, the first round's model, the monitor default, and the fresh-session note.
 - **What gets harder:** a session waiting on CI can't do anything else while the wait runs. Other work goes to a session of its own.
 - **Superseded:** ADR-0028's "`finish-work` turns on the PR monitor", and ADR-0067's background wait.
+- **Amended by ADR-0100 (2026-11-28):** a merge waits for the checks the ruleset requires and the performance run, not for mutation testing, and reviews stop after three rounds.
 
 ## Pillars affected
 
