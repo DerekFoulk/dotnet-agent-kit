@@ -151,6 +151,14 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -BeNullOrEmpty
     }
 
+    # Review round 1: an Aspire AppHost only starts the app's hosts, which carry the tests; Aspire testing drives it
+    # from a functional or E2E project (templates/app-intake.json), never from a unit project of its own.
+    It 'needs no test project of its own for an Aspire AppHost' {
+        $messages = Get-Message @{ 'Shop.AppHost' = @{ 'AppHost.cs' = 'return;'; 'csproj' = '<Project Sdk="Aspire.AppHost.Sdk/13.0.0" />' } }
+
+        $messages | Should -BeNullOrEmpty
+    }
+
     # The architecture tests compare endings with StringComparison.Ordinal, so a part is read as they read it.
     It 'reads a name''s ending with regard to case, as the architecture tests do' {
         $messages = Get-Message @{ 'App.infrastructure' = @{ 'Store.cs' = 'class Store { }' } }
