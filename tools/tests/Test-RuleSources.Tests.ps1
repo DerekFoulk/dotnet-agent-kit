@@ -152,7 +152,6 @@ conditions:
 
     Context 'values' {
         It 'accepts layer <Layer> and status <Status>' -ForEach @(
-            @{ Layer = 'floor'; Status = 'accepted'; Basis = 'preference' }
             @{ Layer = 'owner'; Status = 'accepted'; Basis = 'preference' }
             @{ Layer = 'outside'; Status = 'retired'; Basis = 'authority' }
         ) {
@@ -325,7 +324,8 @@ conditions:
             $problems[0].Message | Should -BeLike "*basis '$Basis'*layer '$Layer'*"
         }
 
-        It 'accepts layer floor with basis <Basis>' -ForEach @(
+        # ADR-0090 decision 16 (the owner, 2026-11-29): no floor layer; a developer's preferences rank above everything.
+        It 'reports layer floor with basis <Basis>' -ForEach @(
             @{ Basis = 'authority' }
             @{ Basis = 'preference' }
         ) {
@@ -334,7 +334,10 @@ conditions:
                     basis = $Basis; layer = 'floor'; status = 'accepted'; sources = $sources; quotes = New-QuotesFor $sources
                 })
 
-            Get-Problem | Should -BeNullOrEmpty
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike "*layer 'floor'*owner, outside*no floor layer*ADR-0090*"
         }
 
         # The owner's acceptance of an authority rule is recorded, not mixed into its sources.
