@@ -56,6 +56,19 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -Contain 'App.Application needs functional tests, and the solution has no *.FunctionalTests project: add one (TST-003).'
     }
 
+    # Infrastructure talks to a database or another service, which only an integration test reaches for real.
+    It 'reports an Infrastructure project when the solution has no IntegrationTests project' {
+        $messages = Get-Message (@{ 'App.Infrastructure' = @{ 'Store.cs' = 'class Store { }' } } + $script:Architecture)
+
+        $messages | Should -Be @('App.Infrastructure needs integration tests, and the solution has no *.IntegrationTests project: add one (TST-003).')
+    }
+
+    It 'passes an Infrastructure project with an IntegrationTests project, and needs no unit test project for it' {
+        $messages = Get-Message (@{ 'App.Infrastructure' = @{ 'Store.cs' = 'class Store { }' }; 'App.IntegrationTests' = @{} } + $script:Architecture)
+
+        $messages | Should -BeNullOrEmpty
+    }
+
     Context 'run as a script' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
