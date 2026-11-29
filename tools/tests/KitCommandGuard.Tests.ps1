@@ -926,6 +926,8 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'rg --glob=.env x .' }
         @{ Tool = 'Bash'; Command = 'rg -g.env x .' }
         @{ Tool = 'Bash'; Command = 'rg --iglob .env x .' }
+        # Review round 6: a prefix of several options with no file option takes no value, so .env is read.
+        @{ Tool = 'Bash'; Command = 'grep -e KEY --co .env' }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeLike '*Read(*'
     }
