@@ -113,6 +113,7 @@ public sealed class EfBookmarkRepositoryTests
     }
 
     [Fact]
+    [Trait("Rule", "SEC-009")]
     public async Task OwnerIdsThatDifferOnlyByCaseAreDifferentOwners()
     {
         // SEC-009: a user's id (the token's sub) is compared exactly, so "Alice" never reads alice's bookmarks. SQL

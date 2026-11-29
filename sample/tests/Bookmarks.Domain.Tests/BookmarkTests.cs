@@ -131,7 +131,7 @@ public sealed class BookmarkTests
     [Trait("Rule", "SEC-010")]
     public void CreateKeepsAnOwnerIdAtItsLongestAndRejectsOnePast()
     {
-        // Review 1: the owner limit lives with the others, so the column and the rule share it (CRF-003).
+        // Review 1: the owner limit lives with the others, so the column and the rule share one source of it.
         string longest = new('o', Bookmark.MaxOwnerIdLength);
 
         Bookmark bookmark = Bookmark.Create(s_id, longest, new Uri("https://example.com/"), "Title", s_now);

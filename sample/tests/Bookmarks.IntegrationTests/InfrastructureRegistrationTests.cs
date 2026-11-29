@@ -29,6 +29,7 @@ public sealed class InfrastructureRegistrationTests
 
     [Fact]
     [Trait("Rule", "DAT-002")]
+    [Trait("Rule", "DAT-017")]
     public void TheModelHasNoChangeThatNoMigrationCovers()
     {
         // DAT-002, DAT-017: a change to the model without its migration fails here, long before a deployment would

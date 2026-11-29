@@ -15,6 +15,7 @@ public sealed class AuthorizationTests : IDisposable
     [InlineData("")]
     [InlineData("   ")]
     [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "API-002")]
     public async Task AValidTokenThatNamesNoUserIsForbidden(string? user)
     {
         // SEC-009: the API keeps each user's data apart by the token's sub claim, so a token without one (such as an

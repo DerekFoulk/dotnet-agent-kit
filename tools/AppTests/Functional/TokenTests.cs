@@ -44,6 +44,7 @@ public sealed class TokenTests
     [EachHost(Unsigned)]
     [EachHost(ClaimsChanged)]
     [EachHost(OtherKey)]
+    [Trait("Rule", "API-002")]
     public async Task ACallerWithoutAValidTokenIsA401Problem(string host, string caller)
     {
         HostUnderTest described = AppHost.Named(host);

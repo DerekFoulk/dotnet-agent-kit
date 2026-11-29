@@ -135,6 +135,7 @@ public sealed class BookmarksApiTests : IDisposable
     [InlineData("offset=-1")]
     [InlineData("offset=10001")]
     [Trait("Rule", "API-006")]
+    [Trait("Rule", "API-004")]
     public async Task AnOutOfRangePageIsAValidationProblem(string query)
     {
         // API-004 and API-006: the page size is capped at 100, so no client can ask for the whole table.
