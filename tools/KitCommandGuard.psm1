@@ -388,6 +388,26 @@ function Read-BashList {
         $c = $text[$Reader.Index]
         $next = if ($Reader.Index + 1 -lt $text.Length) { $text[$Reader.Index + 1] } else { [char] 0 }
         if ($c -in ' ', "`t", "`r") { Add-BashWord -Reader $Reader -Builder $builder; $Reader.Index++ }
+        elseif ($builder.InArray -and $c -in "`n", ')') {
+            # A compound assignment's elements may span lines; its ')' ends it, not a subshell.
+            Add-BashWord -Reader $Reader -Builder $builder
+            if ($c -eq ')') { $builder.InArray = $false }
+            $Reader.Index++
+        }
+        elseif ($c -eq '(' -and $builder.InWord -and -not $builder.InArray -and $builder.Word.ToString() -match '\A[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])?\+?=\z') {
+            # name=( … ): a compound assignment, whose words are elements (Bash's manual, Arrays), not a subshell.
+            Add-BashWord -Reader $Reader -Builder $builder
+            $builder.InArray = $true
+            $Reader.Index++
+        }
+        elseif ($builder.InTest -and ($c -in '(', ')', '<', '>' -or ($c -in '&', '|' -and $next -eq $c))) {
+            # Inside [[ … ]], &&, ||, ( ) group its expressions and < > compare strings (Bash's manual, Conditional
+            # Constructs): they're words of the one command, not operators or redirections.
+            Add-BashWord -Reader $Reader -Builder $builder
+            $operator = if ($c -in '&', '|') { "$c$c" } else { [string] $c }
+            Add-BashCommandWord -Reader $Reader -Builder $builder -Word $operator -PlainWord $operator
+            $Reader.Index += $operator.Length
+        }
         elseif ($c -eq "`n") {
             Complete-BashCommand -Reader $Reader -Builder $builder
             $Reader.Index++
@@ -454,6 +474,7 @@ function New-BashBuilder {
         Words = [Collections.Generic.List[string]]::new(); PlainWords = [Collections.Generic.List[string]]::new(); Built = [Collections.Generic.List[string]]::new()
        Word = [Text.StringBuilder]::new(); PlainWord = [Text.StringBuilder]::new(); Unquoted = [Text.StringBuilder]::new()
         InWord = $false; Quoted = $false; WordComputed = $null; Redirect = $null; Depth = 0; CaseDepth = 0; InPattern = $false; Added = $false; Runs = $null
+        InTest = $false; InArray = $false
     }
 }
 
@@ -489,6 +510,11 @@ function Add-BashWord {
     if ($Builder.Redirect -like 'heredoc*') {
         $Reader.Heredocs.Add([pscustomobject]@{ Delimiter = $word; Quoted = $Builder.Quoted; StripTabs = $Builder.Redirect -eq 'heredoc-strip' })
     }
+    elseif ($Builder.InArray -and -not $Builder.Redirect) {
+        # A compound assignment's element, [i]=…, evaluates its index as arithmetic in an indexed array.
+        $element = [regex]::Match($word, '\A\[(?<index>[^\]]*)\]\+?=')
+        Set-BashRuns -Builder $Builder -Text $word -When ($element.Success -and (Test-BashNamesVariable -Text $element.Groups['index'].Value))
+    }
     elseif (-not $Builder.Redirect) {
         # An array element's assignment, a[i]=…, evaluates its index as arithmetic.
         Set-BashRuns -Builder $Builder -Text $word -When ($word -match '\A[A-Za-z_][A-Za-z0-9_]*\[[^\]]*[A-Za-z_][^\]]*\]\+?=')
@@ -519,6 +545,9 @@ function Add-BashCommandWord {
     $Builder.Words.Add($Word)
     $Builder.PlainWords.Add($PlainWord)
    $Builder.Built.Add($Builder.WordComputed)
+    # [[ opens a conditional command where its program would be, and ]] closes it.
+    if (-not $Builder.Quoted -and $Word -ceq '[[' -and (Get-BashInnerStart -Words $Builder.Words.ToArray()) -eq $Builder.Words.Count - 1) { $Builder.InTest = $true }
+    elseif ($Builder.InTest -and -not $Builder.Quoted -and $Word -ceq ']]') { $Builder.InTest = $false }
     if ($Builder.Words.Count -eq 3 -and $Builder.Words[0] -ceq 'case' -and $Word -ceq 'in' -and -not $Builder.Quoted) {
         Add-BashCommand -Reader $Reader -Builder $Builder
         $Builder.CaseDepth++
@@ -547,6 +576,7 @@ function Add-BashCommand {
             })
         $Builder.Added = $true
         $Builder.Runs = $null
+        $Builder.InTest = $false
         $Builder.Words.Clear()
         $Builder.PlainWords.Clear()
        $Builder.Built.Clear()
@@ -795,12 +825,38 @@ function Get-BashArithmeticWord {
     if (-not $Words.Count) { return $null }
     $inner = @($Words | Select-Object -Skip (Get-BashInnerStart -Words $Words))
     $comparison = '-eq', '-ne', '-lt', '-le', '-gt', '-ge'
-    # The operands past a reserved word (if [[ …), but not a length, ${#a[@]}, which is always a number.
-    $operands = @($inner | Where-Object { $_ -cnotin $comparison -and $_ -cnotin '[[', ']]', '!' -and $_ -notmatch '\A\$\{#[^}]*\}\z' })
+    # Each comparison's two operands, the words beside it in [[ … ]], but not a length, ${#a[@]}, which is always a
+    # number, nor the [[ ]] or ! around it.
+    $operands = @(if ($Words -ccontains '[[') {
+            for ($k = 1; $k -lt $Words.Count - 1; $k++) { if ($Words[$k] -cin $comparison) { $Words[$k - 1]; $Words[$k + 1] } }
+        }) | Where-Object { $_ -cnotin '[[', ']]', '!', '(', ')' -and $_ -notmatch '\A\$\{#[^}]*\}\z' }
     $arithmetic = ($inner.Count -and $inner[0] -ceq 'let') -or
-        ($Words -ccontains '[[' -and @($Words | Where-Object { $_ -cin $comparison }).Count -and @($operands | Where-Object { Test-BashNamesVariable -Text $_ }).Count) -or
-        ($inner.Count -and $inner[0] -cin 'declare', 'typeset', 'local', 'readonly' -and @($inner | Where-Object { $_ -cmatch '\A-[A-Za-z]*[in]' }).Count)
+        @($operands | Where-Object { Test-BashNamesVariable -Text $_ }).Count -or
+        ($inner.Count -and $inner[0] -cin 'declare', 'typeset', 'local', 'readonly' -and @($inner | Where-Object { $_ -cmatch '\A-[A-Za-z]*[in]' }).Count) -or
+        @(Get-BashElementName -Words $inner | Where-Object { Test-BashNamesVariable -Text ([regex]::Match($_, '\[(?<index>[^\]]*)\]\z').Groups['index'].Value) }).Count
     if ($arithmetic) { $Words -join ' ' } else { $null }
+}
+
+# The words a Bash builtin takes as a variable's name, Words being the command past its reserved words and wrappers,
+# that name an indexed element (a[i]), whose index Bash evaluates as arithmetic (Bash's manual, Arrays and Bash
+# Builtins): any word of unset, read, declare and its kin, export, getopts, mapfile, readarray or wait; printf's -v
+# value; and the word after -v or -R in test, [ or [[. An associative array's key isn't arithmetic, but the guard
+# can't tell the two apart.
+function Get-BashElementName {
+    param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words)
+
+    if (-not $Words.Count) { return }
+    $element = '\A[A-Za-z_][A-Za-z0-9_]*\[[^\]]*\]\z'
+    $program = $Words[0]
+    for ($k = 1; $k -lt $Words.Count; $k++) {
+        $name = if ($program -cin 'unset', 'read', 'declare', 'typeset', 'local', 'readonly', 'export', 'getopts', 'mapfile', 'readarray', 'wait') { $Words[$k] }
+        elseif ($program -ceq 'printf' -and $Words[$k] -cmatch '\A-v(?<name>.+)\z') { $Matches['name'] }
+        elseif (($program -ceq 'printf' -and $Words[$k] -ceq '-v') -or ($program -cin 'test', '[', '[[' -and $Words[$k] -cin '-v', '-R')) {
+            if ($k + 1 -lt $Words.Count) { $Words[$k + 1] }
+        }
+        if ($name -cmatch $element) { $name }
+        $name = $null
+    }
 }
 
 # A backquoted substitution, after its opening backquote: inside it, '\' escapes only '`', '\' and '$'; its commands
