@@ -96,7 +96,7 @@ rules:
         how: "ci: the sample's FunctionalTests check that a 400, 404, 409, 415 and 500 are Problem Details, that malformed input is a 400 in Development and that a 500 in Production hides the exception"
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): for each host that serves an HTTP API, ErrorTests checks that a route that doesn't exist is a 404 Problem, and that an unhandled exception is a 500 Problem without its message in Production, and OpenApiDocumentTests that every error its OpenAPI document declares (a 4xx or 5xx, or the default response) is Problem Details; an app without that project isn't checked until TST-003's check (GAP-027); TokenTests' 401 check and the sample's AuthorizationTests' 403 check assert Problem Details too, and name API-002 in their Rule traits, so a failure fails though their other rules are shoulds (ADR-0090 decision 13)"
+        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's, which lists the app's hosts and starts each in its own part of AppHost, and each check runs once for each host (ADR-0081): for each host that serves an HTTP API, ErrorTests checks that a route that doesn't exist is a 404 Problem, and that an unhandled exception is a 500 Problem without its message in Production, and OpenApiDocumentTests that every error its OpenAPI document declares (a 4xx or 5xx, or the default response) is Problem Details; an app without that project isn't checked until TST-003's check (GAP-027); TokenTests' 401 check, and the sample's 401, 403 and validation checks (AuthenticationTests, AuthorizationTests, BookmarksApiTests), assert Problem Details too, and name API-002 in their Rule traits, so a failure fails though their other rules are shoulds (ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "the app's own errors (malformed input a 400 in Development too, and its other 4xx), until its own FunctionalTests check them, as the sample's do"
@@ -171,7 +171,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests check that an out-of-range limit or offset, and a create request with a missing, blank or too-long field, are validation problems; while this rule is a should, a failed check of a create request is a warning on the pull request (its Rule trait, Test-TestReport.ps1, ADR-0090 decision 13), and the out-of-range page check still fails, since API-004, a must, enforces it too"
+        how: "ci: the sample's FunctionalTests check that an out-of-range limit or offset, and a create request with a missing, blank or too-long field, are validation problems; both checks assert Problem Details too, so API-002, a must, keeps a failure failing, and API-004 also enforces the page check (each test names them in its Rule traits, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "until the app follows the sample"

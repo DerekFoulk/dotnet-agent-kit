@@ -136,6 +136,7 @@ public sealed class BookmarksApiTests : IDisposable
     [InlineData("offset=10001")]
     [Trait("Rule", "API-006")]
     [Trait("Rule", "API-004")]
+    [Trait("Rule", "API-002")]
     public async Task AnOutOfRangePageIsAValidationProblem(string query)
     {
         // API-004 and API-006: the page size is capped at 100, so no client can ask for the whole table.
@@ -164,6 +165,7 @@ public sealed class BookmarksApiTests : IDisposable
     [MemberData(nameof(InvalidBodies))]
     [Trait("Rule", "API-006")]
     [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "API-002")]
     public async Task AnInvalidBodyIsAValidationProblemThatNamesTheFieldButNotTheValue(string what, string field, string json)
     {
         // SEC-010 and API-006: the request is checked against the contract before the handler runs. The answer names
