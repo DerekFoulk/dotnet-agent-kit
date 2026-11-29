@@ -153,6 +153,17 @@ Describe 'Build-AgentRules.ps1' {
             $filled | Should -BeExactly "## Git`n`n$script:open`n- GIT-001 (must): Merge with a merge commit.`n- GIT-003 (must): Never force-push.`n<!-- end rules -->`n`nHand-written note.`n"
         }
 
+        # ADR-0090 decision 9: AGENTS.md's blocks say a carried-over rule is must for now too (review of PR 152).
+        It 'writes a rule ADR-0090 carried over as must for now, origin not yet traced' {
+            $carried = New-Rule -Id 'GIT-001' -Statement 'Merge.'
+            $carried['ratified'] = 'ADR-0090'
+            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @($carried)
+
+            $filled = Update-RuleBlock -Text "$script:open`n<!-- end rules -->`n" -StandardsPath $script:standards
+
+            $filled | Should -Match '(?m)^- GIT-001 \(must for now, origin not yet traced\): Merge\.$'
+        }
+
         # AGENTS.md's "Generated files" note quotes the marker in a sentence; only a marker that starts a line opens a block.
         It 'leaves the marker alone where text quotes it mid-line' {
             Get-Command Update-RuleBlock -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty -Because 'the script fills the blocks'
@@ -345,6 +356,18 @@ types:
             $filled | Should -Match '(?m)^- \[DAT-003\]\(\.\./standards/data\.md\) \(should\): MAUI, a should\.$'
             $filled | Should -Not -Match 'DAT-001|DAT-002|DAT-004|old'
             $filled | Should -Match '(?m)^After\.$'
+        }
+
+        # ADR-0090 decision 9: the ruleset ADRs say a carried-over rule is must for now too (review of PR 152).
+        It 'writes a rule ADR-0090 carried over as must for now, origin not yet traced, in a ruleset''s block' {
+            New-RulesetStandards
+            $rules = (Read-FrontMatter -Path (Join-Path $script:standards 'data.md'))['rules']
+            foreach ($rule in $rules | Where-Object { $_['id'] -eq 'DAT-001' }) { $rule['ratified'] = 'ADR-0090' }
+            New-StandardsFile -Topic 'data' -Title 'Data' -Rules @($rules)
+
+            $filled = Update-RulesetBlock -Text "<!-- ruleset: core -->`n<!-- end ruleset -->`n" -StandardsPath $script:standards
+
+            $filled | Should -Match '(?m)^- \[DAT-001\]\(\.\./standards/data\.md\) \(must for now, origin not yet traced\): Everywhere\.$'
         }
 
         It 'fills the core ruleset''s block with the rules for every type' {
