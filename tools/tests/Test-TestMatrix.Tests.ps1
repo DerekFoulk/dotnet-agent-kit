@@ -104,6 +104,38 @@ Describe 'Test-TestMatrix.ps1' {
         @(Get-TestMatrixProblem -Solution $solution) | Should -BeNullOrEmpty
     }
 
+    # A web UI is tested in a real browser, from the app's E2E.Tests (UI-002). Its components get bUnit tests only when
+    # they hold logic of their own (docs/standards/testing.md), which a tool can't tell, so no unit project is required.
+    It 'reports a web UI (its own <File>) when the solution has no E2E.Tests project, and needs no unit test project for it' -ForEach @(
+        @{ File = 'Components/Pages/Home.razor' }
+        @{ File = 'Pages/Index.cshtml' }
+    ) {
+        $messages = Get-Message @{ 'Site' = @{ $File = '<h1>Home</h1>'; 'Program.cs' = 'return;' } }
+
+        $messages | Should -Be @('Site is a web UI and needs browser tests, and the solution has no *.E2E.Tests project: add one (TST-003).')
+    }
+
+    # Rows combine: a layer that is also a web UI needs both.
+    It 'reports a Presentation project with Razor components for both its functional and its browser tests' {
+        $messages = Get-Message (@{ 'App.Presentation' = @{ 'Orders.razor' = '<h1>Orders</h1>' } } + $script:Architecture)
+
+        $messages | Should -HaveCount 2
+        $messages | Should -Contain 'App.Presentation needs functional tests, and the solution has no *.FunctionalTests project: add one (TST-003).'
+        $messages | Should -Contain 'App.Presentation is a web UI and needs browser tests, and the solution has no *.E2E.Tests project: add one (TST-003).'
+    }
+
+    It 'doesn''t count a Razor file in a nested project''s folder, or under obj/' {
+        $messages = Get-Message @{ 'Tool' = @{
+                'Program.cs' = 'return;'
+                'Tool.Tests/Tool.Tests.csproj' = '<Project Sdk="Microsoft.NET.Sdk" />'
+                'Tool.Tests/Page.razor' = '<h1>Not the tool''s</h1>'
+                'obj/Generated.razor' = '<h1>Built</h1>'
+            }
+        }
+
+        $messages | Should -Not -Match 'web UI'
+    }
+
     Context 'run as a script' {
         BeforeAll {
             $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
