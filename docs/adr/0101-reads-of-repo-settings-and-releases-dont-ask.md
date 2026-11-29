@@ -40,9 +40,9 @@ Claude Code applies ask rules before allow rules and in every mode, auto include
 
 ### Option 2: Drop the rules that only catch reads, and narrow the rest to the forms that write
 
-- **Trade-offs:** The seven `gh api` resource-word rules and `*gh api*DELETE*` go, since the write-flag rules cover every write, and that holds behind any wrapper too. `*gh api* -i*` becomes the joined forms that write (`-iX`, `-if`, `-iF`, `-ii`). `*gh release *` becomes its writing verbs as words: `create`, `edit`, `delete`, `delete-asset` and `upload`, each after `*gh release*`, so `gh release --repo o/r delete v1` asks and `gh release view v1 --json createdAt` doesn't. The parent-segment asks start where an allowed kit script does (`./`, `.\`, `& `, `pwsh `). That's the only place a parent segment leaves `tools/` (ADR-0075), since a wrapped script isn't allowed by those rules in the first place. A read with one (`ls ../x`) no longer asks; Claude Code's own checks and the Read deny rules still apply to it.
+- **Trade-offs:** The seven `gh api` resource-word rules and `*gh api*DELETE*` go, since the write-flag rules cover every write, and that holds behind any wrapper too. `*gh api* -i*` becomes the joined forms that write (`-iX`, `-if`, `-iF`, `-ii`). `*gh release *` becomes its writing verbs as words: `create` and its alias `new`, `edit`, `delete`, `delete-asset` and `upload`, each after `*gh release*`, so `gh release --repo o/r delete v1` asks and `gh release view v1 --json createdAt` doesn't. The parent-segment asks start where an allowed kit script does (`./`, `.\`, `& `, `pwsh `). That's the only place a parent segment leaves `tools/` (ADR-0075), since a wrapped script isn't allowed by those rules in the first place. A read with one (`ls ../x`) no longer asks; Claude Code's own checks and the Read deny rules still apply to it.
 - **Reversibility:** Easy: put the old rules back.
-- **Risk:** Low. Every rule kept still starts with `*`, so it still matches a floor step behind any wrapper.
+- **Risk:** Low. The push, `gh repo`, `gh release` and `gh api` write rules keep their leading `*`, so each still matches its step behind a runner such as `xargs`, `env`, `sudo` or a shell's `-c` string, as before. A few forms asked on neither layer before this change and still don't: `gh -R o/r release delete` (gh's `-R` before `release`), `Start-Process gh -ArgumentList 'release','delete'` (an array of words), and `env git reset --hard` or `sudo git clean` (those two rules start at `git`). They go to GAP-051.
 
 ### Option 3: Also start each ask rule at the command it names
 
@@ -52,7 +52,7 @@ Claude Code applies ask rules before allow rules and in every mode, auto include
 
 ## Recommendation
 
-Option 2: it removes 32 of the 63 routine prompts and keeps every floor step asking, alone, chained and wrapped. Option 3 fails the owner's condition. He said to drop the leading `*` only where a chained floor step could be proved to still ask, and otherwise to keep it.
+Option 2: it removes 32 of the 63 routine prompts and keeps every floor step that asked before asking, alone, chained or wrapped, as the tests list. Option 3 fails the owner's condition. He said to drop the leading `*` only where a chained floor step could be proved to still ask, and otherwise to keep it.
 
 ## Decision
 
@@ -63,17 +63,18 @@ Accepted by the owner, 2026-11-28 ("Yes, build 1-6"), as audit items 1 to 5. Two
 
 ## Consequences
 
-- `.claude/settings.json` has 167 ask rules, up from 152, all as narrow as or narrower than the rules they replace:
+- `.claude/settings.json` has 171 ask rules, up from 152, all as narrow as or narrower than the rules they replace:
   - the 16 resource-word and `DELETE` rules are removed;
-  - the 2 `-i` rules become 8, and the 2 `gh release` rules become 20, one ending in ` *` and one bare for each verb in each tool;
+  - the 2 `-i` rules become 8, and the 2 `gh release` rules become 24, one ending in ` *` and one bare for each of the six verbs in each tool;
   - the 3 parent-segment rules become 10.
-- `tools/tests/AgentConfig.Tests.ps1` has three new tests:
+- `tools/tests/AgentConfig.Tests.ps1` has four new tests:
   - each routine shape from the transcripts matches no ask rule and leaves the guard quiet;
   - each of 16 floor steps, alone and chained 9 ways in Bash and 3 in PowerShell, still asks at both layers;
-  - 25 floor steps behind a runner, or `gh release` with `-R` first, ask through a rule or the guard.
+  - 31 floor steps behind a runner, `gh release` with `-R` first, or `gh release new`, ask through a rule or the guard;
+  - every push, `gh repo`, `gh release` and `gh api` write ask keeps its leading `*` and matches its step behind `xargs`.
 - Replayed through the guard's matcher, 32 of the 63 routine prompting commands from 2026-11-20 to 11-28 no longer prompt. Of the 31 that still do:
   - 12 prompt by a rule:
-    - 6 match a push or `gh api` flag later in the line through the leading `*` kept above (4 `--detach`, 1 `ls -d`, 1 `-X`);
+    - 6 match a push or `gh api` flag later in the line through the leading `*` kept above (3 `--detach` after a plain push, 1 `grep` quoting a `git push --delete`, 1 `ls -d`, 1 `-X`);
     - 3 are `gh api graphql -f` reads;
     - 1 quotes `--input` on a `gh api` line, 1 quotes `-f` on a PowerShell push line, and 1 quotes `playwright.ps1 install`.
   - 19 prompt by the command guard alone, which wasn't live when they ran:
@@ -88,7 +89,7 @@ Accepted by the owner, 2026-11-28 ("Yes, build 1-6"), as audit items 1 to 5. Two
 
 ## Pillars affected
 
-- **Security:** every floor step still asks, alone, chained or wrapped, tested in both shells. Reads of repo settings and releases no longer ask; they change nothing.
+- **Security:** every floor step that asked before still asks, alone, chained or wrapped, tested in both shells. Reads of repo settings and releases no longer ask; they change nothing.
 - **Operational excellence:** fewer prompts for routine work, so the owner's yes means something when it's asked for.
 
 ## Sources
