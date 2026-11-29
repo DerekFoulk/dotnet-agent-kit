@@ -1836,7 +1836,7 @@ function Get-DeniedRead {
 
 # What a resolved command prints that may hold secrets, or nothing: the environment (printenv; env, set, export or
 # declare with nothing to run or name), or a stored credential (gh auth token, gh auth status --show-token or -t,
-# git credential and its helpers).
+# git credential and its helpers, dotnet user-secrets list, az account get-access-token).
 function Get-SecretDump {
     param([Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool)
 
@@ -1864,6 +1864,8 @@ function Get-SecretDump {
     if ($program -match '\A(?i:git)\z') {
         foreach ($place in Get-SubcommandPlace -Words $words -Start ($start + 1)) { if ($words[$place] -cmatch '\Acredential(?:-|\z)') { return 'a stored credential' } }
     }
+    if ($program -match '\A(?i:dotnet)\z' -and $rest.Count -ge 2 -and $rest[0] -ceq 'user-secrets' -and $rest[1] -ceq 'list') { return "the project's user secrets" }
+    if ($program -match '\A(?i:az)\z' -and $rest.Count -ge 2 -and $rest[0] -ceq 'account' -and $rest[1] -ceq 'get-access-token') { return 'an Azure access token' }
 }
 
 # Whether a resolved command is git add with --force (by any prefix git takes, --f to --force) or -f in a cluster of
