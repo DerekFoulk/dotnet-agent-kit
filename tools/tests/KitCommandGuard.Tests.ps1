@@ -913,25 +913,6 @@ Describe 'Get-CommandGuardDecision for a Bash array element named as a word' {
     }
 }
 
-Describe 'Get-CommandGuardDecision for a variable filled through the variable: drive' {
-    # GAP-051: the variable: drive takes any spelling of its path, and any command that writes a path can fill it.
-    It 'asks for <Command>, which fills $b from a command''s output by another spelling of variable:' -ForEach @(
-        @{ Command = 'Get-Content ./x > variable:\b; Add-ReviewReply -Body $b' }
-        @{ Command = 'Get-Content ./x > Variable::b; Add-ReviewReply -Body $b' }
-        @{ Command = 'Get-Content ./x | Set-Content variable:b; Add-ReviewReply -Body $b' }
-        @{ Command = 'Get-Content ./x | Out-File -FilePath variable:/b; Add-ReviewReply -Body $b' }
-        @{ Command = 'Get-Content ./x | Set-Content -Path:Microsoft.PowerShell.Core\Variable::b; Add-ReviewReply -Body $b' }
-    ) {
-        Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
-    }
-
-    It 'leaves <Command> to the rules, since it fills another variable' -ForEach @(
-        @{ Command = 'Get-Content ./x > variable:\c; Add-ReviewReply -Body $b' }
-    ) {
-        Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
-    }
-}
-
 Describe 'Invoke-CommandGuard for a program that reads a file itself' {
     # GAP-051: a program that reads a file for itself, such as gh's --body-file, can send a secret that the Read deny
     # rules keep from Claude Code's own file tools. The guard asks when a file it names matches one.

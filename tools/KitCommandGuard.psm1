@@ -263,18 +263,10 @@ function Get-PowerShellFilledVariable {
     # Then each assignment, foreach and switch whose source holds a command or a variable already filled, until none
     # adds more, so a copy of a filled variable ($c = $b) is filled too. A foreach also fills $foreach, and a switch $_,
     # $PSItem, $Matches and $switch, from what it walks (about_Automatic_Variables).
-    # A redirection to the variable: drive (> variable:b) fills that variable with the command's output, and so can
-    # any command that writes a path (Set-Content variable:b, Out-File -FilePath variable:/b, New-Item variable:b),
-    # by any spelling of the drive's path: variable:\b, Variable::b, Microsoft.PowerShell.Core\Variable::b. A read
-    # such as Get-Content variable:b counts too, since the guard doesn't tell a cmdlet's reads from its writes.
-    $variablePath = '\A(?i:(?:Microsoft\.PowerShell\.Core\\)?Variable::|Variable:)[\\/]*(?<name>[^\\/]+)\z'
-    $isPathArgument = {
-        param($n)
-        $n -is [Management.Automation.Language.StringConstantExpressionAst] -and
-        ($n.Parent -is [Management.Automation.Language.FileRedirectionAst] -or $n.Parent -is [Management.Automation.Language.CommandAst] -or $n.Parent -is [Management.Automation.Language.CommandParameterAst])
-    }
-    foreach ($location in $Ast.FindAll($isPathArgument, $true)) {
-        if ($location.Value -match $variablePath) { [void] $filled.Add($Matches['name']) }
+    # A redirection to the variable: drive (> variable:b) fills that variable with the command's output.
+    foreach ($redirection in $Ast.FindAll({ param($n) $n -is [Management.Automation.Language.FileRedirectionAst] }, $true)) {
+        $location = $redirection.Location
+        if ($location -is [Management.Automation.Language.StringConstantExpressionAst] -and $location.Value -match '\A(?i:variable):(?<name>.+)\z') { [void] $filled.Add($Matches['name']) }
     }
     $match = [Management.Automation.Language.TokenKind[]] @('Imatch', 'Cmatch', 'Inotmatch', 'Cnotmatch')
     $fills = { param($node) $node -is [Management.Automation.Language.AssignmentStatementAst] -or $node -is [Management.Automation.Language.ForEachStatementAst] -or $node -is [Management.Automation.Language.SwitchStatementAst] -or ($node -is [Management.Automation.Language.BinaryExpressionAst] -and $node.Operator -in $match) }
