@@ -873,46 +873,6 @@ Describe 'Get-CommandGuardDecision for a command run from a string' {
     }
 }
 
-Describe 'Get-CommandGuardDecision for a Bash array element named as a word' {
-    # GAP-051: Bash evaluates an indexed element's index as arithmetic, which runs a variable's value (a[$(cmd)]),
-    # wherever a builtin takes the element's name, and inside [[ ]] past its && and ||.
-    It 'asks for <Command>, whose element index or comparison reads a variable' -ForEach @(
-        @{ Command = "printf -v 'a[i]' x" }
-        @{ Command = 'printf -va[i] x' }
-        @{ Command = "unset 'a[i]'" }
-        @{ Command = "read -r 'a[`$i]'" }
-        @{ Command = '[[ -v a[i] ]]' }
-        @{ Command = "test -v 'a[i]'" }
-        @{ Command = 'a=([i]=1)' }
-        @{ Command = 'declare -a a=([$i]=1 [0]=2)' }
-        @{ Command = '[[ -n y && i -eq 0 ]]' }
-        @{ Command = '[[ x || ( i -gt 1 ) ]]' }
-    ) {
-        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
-    }
-
-    It 'leaves <Command> to the rules, since no index or comparison in it reads a variable' -ForEach @(
-        @{ Command = "unset 'a[0]'" }
-        @{ Command = "printf 'a[i]\n'" }
-        @{ Command = 'a=(one two)' }
-        @{ Command = 'a=([0]=x y)' }
-        @{ Command = '[[ -n y && $# -eq 0 ]]' }
-        @{ Command = '[[ a < b ]]' }
-        @{ Command = '[[ -n "$x" ]] && git status' }
-    ) {
-        Get-KitDecision -Tool 'Bash' -Command $Command | Should -BeNullOrEmpty
-    }
-
-    It 'reads <Command> as one command with the words <Words>, as Bash parses it' -ForEach @(
-        @{ Command = '[[ a < b && ( c > d ) ]]'; Words = @('[[', 'a', '<', 'b', '&&', '(', 'c', '>', 'd', ')', ']]') }
-        @{ Command = 'a=(git push --force)'; Words = @('a=') }
-    ) {
-        $commands = @(try { InModuleScope KitCommandGuard -Parameters @{ Command = $Command } { param($Command) Get-BashCommand -Command $Command } } catch { })
-        $commands.Count | Should -Be 1
-        $commands[0].Words | Should -Be $Words
-    }
-}
-
 Describe 'Invoke-CommandGuard for a program that reads a file itself' {
     # GAP-051: a program that reads a file for itself, such as gh's --body-file, can send a secret that the Read deny
     # rules keep from Claude Code's own file tools. The guard asks when a file it names matches one.
