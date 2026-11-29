@@ -40,9 +40,12 @@ The part comes from the name's last segment, compared case-sensitively as the ar
 | `.Api`, `.Presentation` | a `*.FunctionalTests` |
 | `.Contracts` | a `*.FunctionalTests` (the snapshot and ContractTypeTests run there) |
 | `.ServiceDefaults` | a `*.FunctionalTests` (the host wiring the host checks test) |
+| `.AppHost` (Aspire) | nothing of its own: it only starts the hosts, and Aspire testing drives it from a functional or E2E project |
 | a web UI | a `*.E2E.Tests` |
 | none of these, and not a layer (a tool, a worker, a library) | its own `<name>.Tests` |
 | a solution with any layer | a `*.Architecture.Tests` |
+
+The table follows the matrix part by part, not TST-003's shorthand "one test project per production project". The matrix gives Infrastructure integration tests, endpoints functional tests and a web UI browser tests, with no unit project of their own. The sample shows that reading: no Infrastructure, Contracts, Api or ServiceDefaults test project of their own, and TST-003's own enforcement says the shared IntegrationTests and FunctionalTests cover them.
 
 Rows combine: a `.Presentation` with Razor components needs both its FunctionalTests and its E2E.Tests. Test-project names match case-insensitively, as file systems and MSBuild compare them.
 
