@@ -913,6 +913,25 @@ Describe 'Get-CommandGuardDecision for a Bash array element named as a word' {
     }
 }
 
+Describe 'Get-CommandGuardDecision for a variable filled through the variable: drive' {
+    # GAP-051: the variable: drive takes any spelling of its path, and any command that writes a path can fill it.
+    It 'asks for <Command>, which fills $b from a command''s output by another spelling of variable:' -ForEach @(
+        @{ Command = 'Get-Content ./x > variable:\b; Add-ReviewReply -Body $b' }
+        @{ Command = 'Get-Content ./x > Variable::b; Add-ReviewReply -Body $b' }
+        @{ Command = 'Get-Content ./x | Set-Content variable:b; Add-ReviewReply -Body $b' }
+        @{ Command = 'Get-Content ./x | Out-File -FilePath variable:/b; Add-ReviewReply -Body $b' }
+        @{ Command = 'Get-Content ./x | Set-Content -Path:Microsoft.PowerShell.Core\Variable::b; Add-ReviewReply -Body $b' }
+    ) {
+        Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    It 'leaves <Command> to the rules, since it fills another variable' -ForEach @(
+        @{ Command = 'Get-Content ./x > variable:\c; Add-ReviewReply -Body $b' }
+    ) {
+        Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Get-CommandGuardDecision for a rule written with quotes' {
     It 'asks in <Tool> for <Command>, which an ask rule written with double quotes around a word with a space covers' -ForEach @(
         # The kit's rule "pwsh -NoProfile -Command ""Install-PSResource *" spells the quotes Claude Code usually writes.
