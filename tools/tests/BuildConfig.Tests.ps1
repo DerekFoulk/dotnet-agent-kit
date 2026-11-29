@@ -23,11 +23,11 @@ BeforeDiscovery {
         @{ Fixture = 'ParameterInPascalCase'; Diagnostic = 'IDE1006'; Description = 'a parameter in PascalCase, where the naming rules ask for camelCase (STY-007)' }
         @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'IDE1006'; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (STY-014)' }
         @{ Fixture = 'PrivateStaticReadonlyUnprefixed'; Diagnostic = 'IDE1006'; Description = 'a private static readonly field without the s_ prefix (STY-007)' }
-        @{ Fixture = 'UsingBlock'; Diagnostic = 'IDE0063'; Description = 'a using block where a simple using declaration does (STY-007)' }
-        @{ Fixture = 'ArrayInitializer'; Diagnostic = 'IDE0300'; Description = 'an array creation where a collection expression does (STY-007)' }
-        @{ Fixture = 'ExplicitNew'; Diagnostic = 'IDE0090'; Description = 'new with the type repeated where a target-typed new() does (STY-007)' }
+        @{ Fixture = 'UsingBlock'; Diagnostic = 'IDE0063'; Warns = $true; Description = 'a using block where a simple using declaration does (STY-007)' }
+        @{ Fixture = 'ArrayInitializer'; Diagnostic = 'IDE0300'; Warns = $true; Description = 'an array creation where a collection expression does (STY-007)' }
+        @{ Fixture = 'ExplicitNew'; Diagnostic = 'IDE0090'; Warns = $true; Description = 'new with the type repeated where a target-typed new() does (STY-007)' }
         @{ Fixture = 'ConstructorOnlyAssigns'; Diagnostic = 'IDE0290'; Description = 'a constructor that only assigns its parameters, where a primary constructor does (STY-007)' }
-        @{ Fixture = 'MixedOperators'; Diagnostic = 'IDE0048'; Description = 'operators of different precedence with no parentheses to show the order (STY-007)' }
+        @{ Fixture = 'MixedOperators'; Diagnostic = 'IDE0048'; Warns = $true; Description = 'operators of different precedence with no parentheses to show the order (STY-007)' }
         # STY-008 (rules audit, owner 2026-11-12): XML documentation comments on every publicly visible member.
         @{ Fixture = 'UndocumentedPublicMember'; Diagnostic = 'CS1591'; Description = 'a public member with no XML documentation comment (STY-008)' }
         # STY-009 (Framework Design Guidelines pass, owner 2026-11-13): the Design, Naming and Usage rules, CA1815 and
@@ -149,14 +149,14 @@ BeforeDiscovery {
         @{ Fixture = 'InternalExceptionInLibrary'; Diagnostic = 'CA1064'; Description = 'an internal exception in a class library (STY-009)' }
         # The .NET best-practices and C# passes (owner, 2026-11-16): the modern APIs Microsoft's pages ask for, and async void,
         # which only the threading analyzers see (ADR-0076).
-        @{ Fixture = 'RegexConstructed'; Diagnostic = 'SYSLIB1045'; Description = 'a regex built at run time, where [GeneratedRegex] does, a rule latest-all leaves at info (STY-003)'; GlobalConfig = $true }
+        @{ Fixture = 'RegexConstructed'; Diagnostic = 'SYSLIB1045'; Warns = $true; Description = 'a regex built at run time, where [GeneratedRegex] does, a rule latest-all leaves at info (STY-003)'; GlobalConfig = $true }
         @{ Fixture = 'DllImportUsed'; Diagnostic = 'SYSLIB1054'; Description = 'a [DllImport], where [LibraryImport] does, a rule latest-all leaves at info (STY-003)'; GlobalConfig = $true }
-        @{ Fixture = 'LockOnObject'; Diagnostic = 'IDE0330'; Description = 'a lock on an object, where System.Threading.Lock does (STY-007)' }
+        @{ Fixture = 'LockOnObject'; Diagnostic = 'IDE0330'; Warns = $true; Description = 'a lock on an object, where System.Threading.Lock does (STY-007)' }
         @{ Fixture = 'AsyncVoid'; Diagnostic = 'VSTHRD100'; Description = 'an async void method (STY-011)' }
         @{ Fixture = 'AsyncVoid'; Diagnostic = 'VSTHRD101'; Description = 'an async lambda passed as a void delegate (STY-011)' }
         @{ Fixture = 'TaskInUsing'; Diagnostic = 'VSTHRD107'; Description = 'a using statement over a Task, which disposes the task instead of awaiting it (STY-011)' }
         @{ Fixture = 'TaskDropped'; Diagnostic = 'VSTHRD110'; Description = 'a Task dropped in a method that isn''t async, where CS4014 doesn''t look (STY-011)' }
-        @{ Fixture = 'NullableViolation'; Diagnostic = 'CS8600'; Description = 'a null assigned to a non-nullable type' }
+        @{ Fixture = 'NullableViolation'; Diagnostic = 'CS8600'; Warns = $true; Description = 'a null assigned to a non-nullable type' }
         @{ Fixture = 'CatchAll'; Diagnostic = 'CA1031'; Description = 'catching Exception, a rule only AnalysisLevel latest-all turns on' }
         @{ Fixture = 'MsBuildWarning'; Diagnostic = 'KIT0001'; Description = 'a warning from an MSBuild task, which TreatWarningsAsErrors alone misses' }
         @{ Fixture = 'AwaitInLibrary'; Diagnostic = 'CA2007'; Description = 'an await without ConfigureAwait in a class library' }
@@ -220,12 +220,14 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
 
         function Invoke-FixtureBuild {
-            param([Parameter(Mandatory)] [string] $Workspace, [string] $Project = '')
+            param([Parameter(Mandatory)] [string] $Workspace, [string] $Project = '', [switch] $WarnAsError)
 
             # A failed build is an answer the tests read, so its exit code mustn't become pwsh's error.
             $PSNativeCommandUseErrorActionPreference = $false
             $target = if ($Project) { Join-Path $Workspace $Project } else { $Workspace }
-            $output = dotnet build $target --configuration Release --nologo 2>&1 | Out-String
+            # -warnaserror as the shared CI builds (dotnet-ci.reusable.yml).
+            $switches = @(if ($WarnAsError) { '-warnaserror' })
+            $output = dotnet build $target --configuration Release --nologo @switches 2>&1 | Out-String
             [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
         }
     }
@@ -423,7 +425,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
         # each row reads that build.
         BeforeAll { $builds = @{} }
 
-        It 'rejects <Description> (<Diagnostic>)' -ForEach $violations {
+        It 'rejects <Description> (<Diagnostic>)' -ForEach @($violations | Where-Object { -not $_['Warns'] }) {
             if (-not $builds.ContainsKey($Fixture)) {
                 $builds[$Fixture] = Invoke-FixtureBuild -Workspace (New-FixtureWorkspace -Fixture $Fixture)
             }
@@ -434,6 +436,35 @@ Describe 'Repo build configuration' -Tag 'Build' {
             if ($_['Symbol']) {
                 $build.Output | Should -Match ([regex]::Escape("error ${Diagnostic}: The symbol '$($_['Symbol'])")) -Because "the ban on $($_['Symbol']) should fire"
             }
+        }
+    }
+
+    # ADR-0090 decision 13: a diagnostic only should rules list is a warning, so the pull request shows it and the
+    # build goes on, under Directory.Build.props's TreatWarningsAsErrors and MSBuildTreatWarningsAsErrors and under
+    # CI's -warnaserror too. A diagnostic a must rule also lists fails, in the context above.
+    Context 'a should rule''s diagnostic' {
+        BeforeAll {
+            Import-Module (Join-Path $repoRoot 'tools' 'KitRuleStrength.psm1') -Force
+            $builds = @{}
+        }
+
+        It 'reports <Description> (<Diagnostic>) as a warning, and builds' -ForEach @($violations | Where-Object { $_['Warns'] }) {
+            if (-not $builds.ContainsKey($Fixture)) {
+                $builds[$Fixture] = Invoke-FixtureBuild -Workspace (New-FixtureWorkspace -Fixture $Fixture) -WarnAsError
+            }
+            $build = $builds[$Fixture]
+
+            $build.ExitCode | Should -Be 0 -Because $build.Output
+            $build.Output | Should -Match "warning $Diagnostic"
+        }
+
+        # The table is discovery data, so it reaches the test as a parameter.
+        It 'marks a fixture as warning exactly when a should rule, and no must rule, lists its diagnostic' -ForEach @(@{ Rows = $violations }) {
+            $warnings = Get-WarningDiagnostic -Path (Join-Path $repoRoot 'tools' 'rule-strength.json')
+            $marked = @($Rows | Where-Object { $_['Warns'] } | ForEach-Object { $_['Diagnostic'] } | Sort-Object -Unique)
+            $listed = @($Rows | ForEach-Object { $_['Diagnostic'] } | Where-Object { $_ -cin $warnings } | Sort-Object -Unique)
+
+            $marked | Should -Be $listed
         }
     }
 
