@@ -101,6 +101,24 @@ Describe 'Build-AgentRules.ps1' {
             (Get-File '.claude/rules/git.md').Content | Should -Match "(?m)^- GIT-004 \($Strength\): Advice\.$"
         }
 
+        # ADR-0090 decision 9 (the owner, 2026-11-29: "Yes, unchanged"): a rule carried over at must keeps today's gates,
+        # but its strength isn't decided until its origin is traced, so the agents read it as must for now. A must the
+        # owner ratified himself is written as plain must.
+        It 'writes a rule carried over by ADR-0090 as must for now, origin not yet traced, in <Where>' -ForEach @(
+            @{ Where = 'the Claude Code rules'; Path = '.claude/rules/git.md' }
+            @{ Where = 'the Copilot instructions'; Path = '.github/instructions/git.instructions.md' }
+        ) {
+            $carried = New-Rule -Id 'GIT-001' -Statement 'Merge.'
+            $carried['ratified'] = 'ADR-0090'
+            $owned = New-Rule -Id 'GIT-002' -Statement 'Branch.'
+            $owned['ratified'] = 'owner, 2026-11-25'
+            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @($carried, $owned)
+
+            $content = (Get-File $Path).Content
+            $content | Should -Match '(?m)^- GIT-001 \(must for now, origin not yet traced\): Merge\.$'
+            $content | Should -Match '(?m)^- GIT-002 \(must\): Branch\.$'
+        }
+
         It 'writes no file for a topic with no rules in force' {
             New-StandardsFile -Topic 'git' -Title 'Git' -Rules @((New-Rule -Id 'GIT-003' -Statement 'Retired.' -Status 'retired'))
 
