@@ -34,7 +34,7 @@ The test project supplies what only the app knows, in its own part of a partial 
 
 That part is the project's own code, so ARC-009's check passes. The project doesn't build until the part exists, so an app can't drop it by accident.
 
-- **Trade-offs:** One source for each test (CRF-003): the sample's own copies go, and it runs the shared tests through its own part, so the kit's CI proves them. They run in `dotnet test` like the app's other tests: in the shared CI with no workflow change, locally, and under the coverage and mutation runs. A fix reaches every app with the next sync. An app needs the TST-003 project for the gate to apply. Until GAP-027's check, an app without one isn't checked.
+- **Trade-offs:** One source for each test (CRF-003): the sample's own copies go, and it runs the shared tests through its own part, so the kit's CI proves them. They run in `dotnet test` like the app's other tests: in the shared CI with no workflow change, locally, and under the coverage and mutation runs. A fix reaches every app with the next sync. An app needs the TST-003 project for the gate to apply. Until GAP-027's check, an app without one isn't checked. **Update (2026-11-28):** that check is built (ADR-0099): an app with a layered project and no Architecture.Tests project, or an API, application, contracts or service defaults project and no FunctionalTests project, fails it; a web UI host needs none yet (GAP-052).
 - **Reversibility:** Easy. Dropping the include from `tests/Directory.Build.props` leaves each app's part as an unused partial, to delete.
 - **Risk:** Low to medium. The shared source must build under every app's analyzers, which are the kit's (STY-003), and a newer SDK's new warning would fail them all at once; the sample's build catches it first. A layer project left out of `AppLayers` would go unchecked, so a test fails when a project the tests reference has a layer's name ending but isn't declared.
 
@@ -119,7 +119,7 @@ The sync PR's CI build fails until then, so the change shows on that PR.
 - **Rules:** nine rules gain a gate in apps (`in: [kit, app]`), each for the parts above: API-002, API-003, CRF-013, OPS-001, OPS-002, OPS-003, OPS-005, SEC-007 (SEC-017's since 2026-11-27) and SEC-011.
 - **What stays advisory, and why:**
   - **The app's own behavior** (API-004, API-006, API-007, SEC-009, SEC-010, OPS-006), SEC-011's rate limit and `/health`'s database check need the app's own endpoints, data or settings. They're its own tests' to check, as the sample's do, and code review's. GAP-027's check will require the projects.
-  - **TST-003 and UI-001:** TST-003 is GAP-027's, and UI-001 is UI-002's.
+  - **TST-003 and UI-001:** TST-003 is GAP-027's, and UI-001 is UI-002's. GAP-027 closed with ADR-0099 (2026-11-28).
 - **GAP-037 stays open, narrowed** to what a shared check could still take on:
   - the OpenAPI document's checks: API-002's declared errors as Problem Details, API-003's snapshot, and SEC-013's schemas;
   - SEC-008's token rejections that need no app key (an unsigned token, one signed with another key) and its bearer scheme in the document;
