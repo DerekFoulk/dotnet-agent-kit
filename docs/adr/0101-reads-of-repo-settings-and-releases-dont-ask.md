@@ -42,7 +42,7 @@ Claude Code applies ask rules before allow rules and in every mode, auto include
 
 - **Trade-offs:** The seven `gh api` resource-word rules and `*gh api*DELETE*` go, since the write-flag rules cover every write, and that holds behind any wrapper too. `*gh api* -i*` becomes the joined forms that write (`-iX`, `-if`, `-iF`, `-ii`). `*gh release *` becomes its writing verbs as words: `create` and its alias `new`, `edit`, `delete`, `delete-asset` and `upload`, each after `*gh release*`, so `gh release --repo o/r delete v1` asks and `gh release view v1 --json createdAt` doesn't. The parent-segment asks start where an allowed kit script does (`./`, `.\`, `& `, `pwsh `). That's the only place a parent segment leaves `tools/` (ADR-0075), since a wrapped script isn't allowed by those rules in the first place. A read with one (`ls ../x`) no longer asks; Claude Code's own checks and the Read deny rules still apply to it.
 - **Reversibility:** Easy: put the old rules back.
-- **Risk:** Low. The push, `gh repo`, `gh release` and `gh api` write rules keep their leading `*`, so each still matches its step behind a runner such as `xargs`, `env`, `sudo` or a shell's `-c` string, as before. A few forms asked on neither layer before this change and still don't: `gh -R o/r release delete` (gh's `-R` before `release`), `Start-Process gh -ArgumentList 'release','delete'` (an array of words), and `env git reset --hard` or `sudo git clean` (those two rules start at `git`). They go to GAP-051.
+- **Risk:** Low. The push, `gh repo`, `gh release` and `gh api` write rules keep their leading `*`, so each still matches its step behind a runner such as `xargs`, `env`, `sudo` or a shell's `-c` string, as before. A few forms asked on neither layer before this change and still don't: `gh -R o/r release delete` (gh's `-R` before `release`), `Start-Process gh -ArgumentList 'release','delete'` (an array of words), and `env git reset --hard` or `sudo git clean` (those two rules start at `git`). GAP-051 in `docs/quality/scorecard.md` doesn't name them yet; they were sent with the guard's 19 prompts below to the GAP-051 session, for its follow-up PR after this one merges (CRF-002).
 
 ### Option 3: Also start each ask rule at the command it names
 
@@ -81,7 +81,7 @@ Accepted by the owner, 2026-11-28 ("Yes, build 1-6"), as audit items 1 to 5. Two
     - 15 hold a variable in a `gh api` argument;
     - 3 run PowerShell code inside the command;
     - 1 is a path the guard couldn't check.
-  - The guard's prompts go to GAP-051.
+  - The guard's prompts were sent to the GAP-051 session, for its follow-up PR after this one merges.
 - All 7 floor prompts still prompt.
 - `gh api graphql -f query=...` still asks, read or mutation. Claude Code's wildcards have only `*`, with no character class or "not", and an ask rule wins over any allow rule. A rule therefore can't tell a query from a write: a mutation, or a REST call with a field named `query` (`gh api repos/o/r/issues -f query=x` is a POST), and `-F query=@file` hides the query's text. Review threads are read without a prompt through `Get-OpenFinding` (`KitReview.psm1`), which is allowed.
 - An app gets the same rules through `Export-KitApp`.
