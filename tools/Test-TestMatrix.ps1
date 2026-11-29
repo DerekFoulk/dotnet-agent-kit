@@ -38,7 +38,39 @@ function Get-TestMatrixProblem {
     foreach ($project in $projects | Where-Object { -not (Test-TestSideProject -Name $_.Name) }) {
         $unit = "$($project.Name).Tests"
         if ($project.Name -like '*.Domain' -and $unit -notin $names) {
-            New-Problem -File $project.Path -Message "$($project.Name) has no unit test project: add $unit (TST-003)."
+            New-Problem -File $project.FullPath -Message "$($project.Name) has no unit test project: add $unit (TST-003)."
         }
     }
+}
+
+# Prints every problem and returns 0 when every production project has its test projects, otherwise 1. While TST-003
+# is proposed, each of its problems is a warning, on the project's file, and doesn't fail the check (ADR-0089).
+function Invoke-TestMatrixCheck {
+    param([Parameter(Mandatory)] [string] $Solution, [string] $RuleStatusPath)
+
+    $problems = @(Get-TestMatrixProblem -Solution $Solution)
+    # GitHub reads an annotation's file relative to the repo root, where CI runs the check.
+    $here = (Get-Location).ProviderPath
+    $counted = @($problems | Where-Object {
+            $file = [IO.Path]::GetRelativePath($here, $_.File).Replace('\', '/')
+            Write-RuleFinding -Id $_.Rule -Message $_.Message -Path $RuleStatusPath -File $file
+        }).Count
+
+    if ($counted) {
+        Write-Host "`n$counted test matrix problem(s) in $Solution. Add the test projects each part needs (TST-003)." -ForegroundColor Red
+        return 1
+    }
+    if ($problems) {
+        Write-Host "`n$($problems.Count) test matrix problem(s) in $Solution, shown as warnings because TST-003 is proposed; they'll fail the check once it's accepted." -ForegroundColor Yellow
+        return 0
+    }
+
+    Write-Host "Every production project in $Solution has the test projects TST-003 requires." -ForegroundColor Green
+    0
+}
+
+# Run when invoked as a script; stay quiet when dot-sourced (the tests do that).
+if ($MyInvocation.InvocationName -ne '.') {
+    if (-not $Solution) { throw 'Give the solution file to read, with -Solution.' }
+    exit (Invoke-TestMatrixCheck -Solution $Solution -RuleStatusPath $RuleStatusPath)
 }
