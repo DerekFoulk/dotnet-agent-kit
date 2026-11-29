@@ -35,14 +35,14 @@ rules:
     scope: core
     paths: ["**"]
   - id: DOD-003
-    statement: "Before the owner reviews, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews every branch against the kit's code-review instructions (docs/code-review.md) and rule files, before its pull request opens (for a PR a bot opens, before it merges) and again after each round of fixes; the reviewer ranks each finding Blocking, Should fix or Consider, the implementing agent answers it (DOD-005), and reviews end at the first round with nothing blocking or should-fix."
-    why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops (owner, 2026-11-09). GitHub Copilot code review stood in for the reviewer agent from 2026-11-12 (ADR-0064) until the owner's AI credits ran out; on 2026-11-14 he turned it off and brought the agent back (ADR-0067)."
+    statement: "Before the owner reviews, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews every branch against the kit's code-review instructions (docs/code-review.md) and rule files, before its pull request opens (for a PR a bot opens, before it merges) and again after each round of fixes; the reviewer ranks each finding Blocking, Should fix or Consider, the implementing agent answers it (DOD-005), and reviews end at the first round with nothing blocking or should-fix, or after the third round, when the owner decides each blocking or should-fix finding still open."
+    why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops (owner, 2026-11-09). GitHub Copilot code review stood in for the reviewer agent from 2026-11-12 (ADR-0064) until the owner's AI credits ran out; on 2026-11-14 he turned it off and brought the agent back (ADR-0067). PR 143 then ran 18 rounds over 48 hours, and on 2026-11-28 the owner capped reviews at three rounds, after which he decides what's still open (ADR-0100)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
     ratified: ADR-0090
-    sources: ["ADR-0010", "owner, 2026-11-09", "owner, 2026-11-14", "ADR-0067"]
+    sources: ["ADR-0010", "owner, 2026-11-09", "owner, 2026-11-14", "ADR-0067", "owner, 2026-11-28", "ADR-0100"]
     enforcement:
       - kind: advisory
         in: [kit, app]

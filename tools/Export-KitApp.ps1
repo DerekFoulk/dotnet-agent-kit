@@ -58,7 +58,7 @@ $script:KitTools = @(
     'Test-ConventionalTitle.ps1', 'Test-RedGreenOrder.ps1', 'Test-AdrSections.ps1', 'Test-CoverageGate.ps1',
     'Test-DeprecatedPackages.ps1', 'KitReview.psm1', 'Initialize-DevMachine.ps1', 'Build-AgentRules.ps1',
     'KitFrontMatter.psm1', 'Set-AgentMode.ps1', 'Test-Runbook.ps1', 'Test-ArchitectureDiagram.ps1',
-    'Test-EmptyProjects.ps1', 'Test-SafeMigrations.ps1', 'Get-UiProject.ps1', 'KitSolution.psm1',
+    'Test-EmptyProjects.ps1', 'Test-TestMatrix.ps1', 'Test-SafeMigrations.ps1', 'Get-UiProject.ps1', 'KitSolution.psm1',
     'Test-BenchmarkBudget.ps1', 'Test-LoadBudget.ps1', 'Test-CodeShape.ps1', 'Test-Duplication.ps1',
     'Test-PackageLicenses.ps1', 'package-licenses.json', 'KitRuleStrength.psm1', 'rule-strength.json', 'Invoke-CommandGuard.ps1',
     'KitCommandGuard.psm1'

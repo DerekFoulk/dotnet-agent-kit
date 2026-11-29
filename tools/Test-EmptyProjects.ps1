@@ -20,10 +20,6 @@ $ErrorActionPreference = 'Stop'
 Import-Module -Name (Join-Path $PSScriptRoot 'KitSolution.psm1') -Force
 Import-Module -Name (Join-Path $PSScriptRoot 'KitRuleStrength.psm1') -Force
 
-# Where the build writes output and generated C# by default (BaseOutputPath and BaseIntermediateOutputPath): not the
-# project's own source.
-$script:BuildFolders = 'bin', 'obj'
-
 # The check reads C# projects only; other kinds (a database, compose or JavaScript project) hold other files.
 $script:ProjectExtension = '.csproj'
 
@@ -45,21 +41,11 @@ function Test-PlaceholderFile {
     $File.Name -eq 'Class1.cs' -and (Get-Content -LiteralPath $File.FullName -Raw) -match '\bclass\s+Class1\s*\{\s*\}'
 }
 
-# The project's own source files: under its folder, outside its bin/ and obj/, and outside any subfolder that holds a
-# project of its own (a console tool's tests can sit beneath it). One scan, which doesn't follow links, then the
-# folders to leave out are dropped by path: walking folder by folder was 34 times slower under a node_modules.
+# The project's own source files (KitSolution.psm1 says which files are its own).
 function Get-ProjectSourceFile {
     param([Parameter(Mandatory)] [string] $Folder)
 
-    $Folder = [IO.Path]::GetFullPath($Folder).TrimEnd([IO.Path]::DirectorySeparatorChar)
-    $all = @(Get-ChildItem -LiteralPath $Folder -Recurse -File)
-    $excluded = @($script:BuildFolders | ForEach-Object { Join-Path $Folder $_ }) +
-        @($all | Where-Object { $_.Extension -like '.*proj' -and $_.DirectoryName -ne $Folder } | ForEach-Object DirectoryName)
-    $prefixes = @($excluded | Sort-Object -Unique | ForEach-Object { $_ + [IO.Path]::DirectorySeparatorChar })
-    $all | Where-Object Extension -In $script:SourceExtensions | Where-Object {
-        $path = $_.FullName
-        -not ($prefixes | Where-Object { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })
-    }
+    Get-ProjectOwnFile -Folder $Folder | Where-Object Extension -In $script:SourceExtensions
 }
 
 function Get-EmptyProjectProblem {

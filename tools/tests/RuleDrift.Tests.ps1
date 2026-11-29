@@ -25,9 +25,44 @@ Describe 'Rules stated in several places agree' {
             'SEC-003'                = Get-Between (Read-Text 'docs/standards/security.md') 'id: SEC-003\s+statement:' '; in review mode'
             'README "both modes"'    = Get-Between (Read-Text 'README.md') 'In both modes, the agent asks before:' '\r?\n\r?\n'
         }
+        # The guardrails, as two lists in each copy: the hard limits, which wait for the owner's yes, then the others,
+        # which merge with their undo on the PR (ADR-0100).
+        $finishWork = Read-Text '.claude/skills/finish-work/SKILL.md'
         $guardrailCopies = [ordered]@{
-            'AGENTS.md "Working modes"' = Get-Between $agents 'That means:' '- \*\*Review\.\*\*'
-            'finish-work step 5'        = Get-Between (Read-Text '.claude/skills/finish-work/SKILL.md') 'The guardrails are:' 'A PR that changes any of them'
+            'AGENTS.md "Working modes"' = Get-Between $agents 'The hard limits are what keeps these safe' '- \*\*Review\.\*\*'
+            'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'Such a PR merges in auto mode'
+        }
+        $hardLimitCopies = [ordered]@{
+            'AGENTS.md "Working modes"' = Get-Between $agents 'The hard limits are what keeps these safe' 'A change to `\.claude/settings\.json` or the command guard'
+            'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'A change to `\.claude/settings\.json` or the command guard'
+        }
+    }
+
+    # The exemption for a change that only stops a routine prompt holds only where the hard-limit tests exist; an app has
+    # none, so there every change to the settings' asks or the guard waits for the owner (review rounds 2 and 3 of ADR-0100's PR).
+    It 'every copy of the guardrails limits the routine-prompt exemption to the kit: <Item>' -ForEach @(
+        @{ Item = 'is outside the hard limits where those tests exist \(the kit\)' }
+        @{ Item = "Where they don't \(an app\), every change to the settings' asks or the guard is a change to the hard limits" }
+    ) {
+        foreach ($copy in $guardrailCopies.GetEnumerator()) {
+            $copy.Value | Should -Match $Item -Because "$($copy.Key) should say '$Item'"
+        }
+    }
+
+    # Owner, 2026-11-28: his yes only for the hard limits (he called them "the floor"), which include what enforces them
+    # and the rule that a change to them waits for him (review round 1 of ADR-0100's PR).
+    It 'every copy of the hard limits names <Item>' -ForEach @(
+        @{ Item = 'secrets' }, @{ Item = 'SEC-001' }, @{ Item = 'deny rules' }, @{ Item = 'secret scan' }
+        @{ Item = 'main''s protection' }, @{ Item = '"main protection" ruleset' }, @{ Item = 'branch protection' }
+        @{ Item = 'merge settings' }, @{ Item = 'checks the ruleset requires' }, @{ Item = 'force-push' }
+        @{ Item = 'releases' }, @{ Item = '"release tags" ruleset' }, @{ Item = 'release PRs are the owner''s' }
+        @{ Item = 'money and cloud' }, @{ Item = 'deletions' }, @{ Item = 'rewriting history' }, @{ Item = 'git reset --hard' }
+        @{ Item = 'git clean' }, @{ Item = 'installs' }, @{ Item = 'visibility' }, @{ Item = 'making a repo public' }, @{ Item = 'their enforcement' }, @{ Item = 'command guard' }
+        @{ Item = 'disableAllHooks' }, @{ Item = 'tests that prove each hard-limit step still asks' }
+        @{ Item = '\.gitleaksignore' }, @{ Item = 'this rule' }, @{ Item = '"Always ask"' }, @{ Item = 'GIT-003' }, @{ Item = 'SEC-003' }
+    ) {
+        foreach ($copy in $hardLimitCopies.GetEnumerator()) {
+            $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item' in the hard limits"
         }
     }
 
@@ -37,7 +72,7 @@ Describe 'Rules stated in several places agree' {
         @{ Item = 'public' }, @{ Item = 'connector' }, @{ Item = 'install' }, @{ Item = 'ruleset' }
         @{ Item = 'branch protection' }, @{ Item = 'merge settings' }, @{ Item = 'Dependabot alerts' }
         @{ Item = 'security updates' }, @{ Item = 'CI check' }, @{ Item = 'switch\w* the (working )?mode' }
-        @{ Item = 'undone' }
+        @{ Item = 'undone' }, @{ Item = 'secret scan' }
     ) {
         foreach ($copy in $askCopies.GetEnumerator()) {
             $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item'"
@@ -45,9 +80,9 @@ Describe 'Rules stated in several places agree' {
     }
 
     It 'AGENTS.md and SEC-003 both ask before <Item>' -ForEach @(
-        @{ Item = 'guardrails' }, @{ Item = 'unmerged work|work that isn''t merged' }
+        @{ Item = 'hard limits' }, @{ Item = 'unmerged work|work that isn''t merged' }
     ) {
-        # README says guardrails in "Working modes", and "deleting or rewriting anything" covers unmerged work.
+        # README says hard limits in "Working modes", and "deleting or rewriting anything" covers unmerged work.
         foreach ($name in 'AGENTS.md "Always ask"', 'SEC-003') {
             $askCopies[$name] | Should -Match $Item -Because "$name should name '$Item'"
         }
@@ -92,7 +127,7 @@ Describe 'Rules stated in several places agree' {
         @{ Item = '"Working modes"' }, @{ Item = '"Always ask"' }, @{ Item = 'SEC-003' }, @{ Item = '\.claude/settings\.json' }
         @{ Item = 'Set-AgentMode\.ps1' }, @{ Item = '`reviewer` agent' }, @{ Item = 'code-review\.instructions\.md' }, @{ Item = 'ruleset' }, @{ Item = 'branch protection' }
         @{ Item = 'merge settings' }, @{ Item = 'CI check' }, @{ Item = 'cooldown' }, @{ Item = 'New-KitApp' }
-        @{ Item = 'Dependabot alerts and security updates' }
+        @{ Item = 'Dependabot alerts and security updates' }, @{ Item = 'other than a secret scan' }
     ) {
         foreach ($copy in $guardrailCopies.GetEnumerator()) {
             $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item'"

@@ -4,6 +4,6 @@
 
 - GIT-001 (must for now, origin not yet traced): Pull requests merge into main with a merge commit; squash and rebase merges are disabled.
 - GIT-002 (must for now, origin not yet traced): Work on short-lived branches from main (GitHub Flow); every change reaches main through a pull request, never a direct push.
-- GIT-003 (must for now, origin not yet traced): Nobody force-pushes main or deletes it (GIT-002 keeps direct pushes out); agents merge a PR only as the working mode allows (in review mode, when the owner says so for that PR), never a release PR, and a change to the guardrails only on the owner's yes for that PR at its head commit.
+- GIT-003 (must for now, origin not yet traced): Nobody force-pushes main or deletes it (GIT-002 keeps direct pushes out); agents merge a PR only as the working mode allows (in review mode, when the owner says so for that PR), never a release PR, and a change to the hard limits only on the owner's yes for that PR, which holds while the PR's own change to them stays as he saw it.
 - GIT-004 (must for now, origin not yet traced): Commit subjects and PR titles are Conventional Commits, with type feat, fix, docs, style, refactor, perf, test, build, ci, chore or revert; ! or BREAKING CHANGE marks a major change. git revert's own 'Revert "<subject>"' form is accepted when the reverted subject is.
 - GIT-005 (must for now, origin not yet traced): A test-first commit carries the trailer 'TDD: red' and the commit that makes it pass carries 'TDD: green', in the message's final paragraph.

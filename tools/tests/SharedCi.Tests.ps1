@@ -341,6 +341,18 @@ Describe 'Shared CI for app repos' {
             $step[0]['env']['KIT'] | Should -Be '${{ steps.kit.outputs.path }}'
             $step[0].ContainsKey('if') | Should -BeFalse
         }
+
+        # A production project without the test projects TST-003's matrix requires fails the kit's CI and every app's
+        # (GAP-027, ADR-0099). It reads project files only, so it runs on every solution, UI projects or not.
+        It 'checks the solution''s test matrix, with the solution passed through the environment' {
+            $step = @(Get-Steps $dotnet.Yaml | Where-Object { "$($_['run'])" -match 'Test-TestMatrix\.ps1' })
+
+            $step.Count | Should -Be 1
+            $step[0]['run'] | Should -Match '\$env:KIT/tools/Test-TestMatrix\.ps1"? -Solution \$env:SOLUTION'
+            $step[0]['shell'] | Should -Be 'pwsh'
+            $step[0]['env']['KIT'] | Should -Be '${{ steps.kit.outputs.path }}'
+            $step[0].ContainsKey('if') | Should -BeFalse
+        }
     }
 
     # ADR-0059: Linux can't build MAUI or desktop (UI) projects. A small job finds them; a matrix job builds the whole
