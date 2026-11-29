@@ -57,6 +57,7 @@ if (-not $reports) {
 
 $failures = 0
 $warnings = 0
+$skipped = 0
 foreach ($report in $reports) {
     [xml] $xml = Get-Content -Raw -LiteralPath $report.FullName
     foreach ($runError in @($xml.SelectNodes('//errors/error'))) {
@@ -72,16 +73,18 @@ foreach ($report in $reports) {
             continue
         }
         $counts = $false
+        # A test every one of whose rules the app profile rules out is skipped, not a should rule's warning.
+        $skips = @($rules | Where-Object { Get-RuleSkip -Id $_ -Path $StrengthPath -ProfilePath $ProfilePath })
         foreach ($rule in $rules) {
             if (Write-RuleFinding -Id $rule -Message $message -Path $StrengthPath -ProfilePath $ProfilePath) { $counts = $true }
         }
-        if ($counts) { $failures++ } else { $warnings++ }
+        if ($counts) { $failures++ } elseif ($skips.Count -eq $rules.Count) { $skipped++ } else { $warnings++ }
     }
 }
 
 if ($failures) {
-    Write-Host "`n$failures failure(s) fail the tests; $warnings failed test(s) of should rules are warnings." -ForegroundColor Red
+    Write-Host "`n$failures failure(s) fail the tests; $warnings failed test(s) of should rules are warnings, and $skipped of rules the app profile rules out are skipped." -ForegroundColor Red
     exit 1
 }
-"Every test that failed enforces only should rules: $warnings warning(s), across $($reports.Count) report(s)."
+"No failure fails the tests: $warnings warning(s) and $skipped skipped, across $($reports.Count) report(s)."
 exit 0
