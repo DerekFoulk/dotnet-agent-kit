@@ -380,6 +380,10 @@ function Get-KitIntakeDefault {
         [object[]] $Preference = @()
     )
 
+    # (Read-KitPreference) is $null, not an empty list, when there's no preferences file (a function's empty
+    # output is nothing), and the new-app skill passes it straight in: that's no preferences.
+    $Preference = @($Preference | Where-Object { $null -ne $_ })
+
     foreach ($card in $Intake['cards']) {
         if (-not $card.Contains('dependsOn')) {
             New-KitDefaultRow -Choice $card['id'] -Recommendation $card['recommendation'] -Option $card['options'] -Preference $Preference
