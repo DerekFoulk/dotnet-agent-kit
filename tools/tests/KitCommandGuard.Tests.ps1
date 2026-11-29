@@ -1127,6 +1127,10 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'Bash'; Command = 'pwsh -NoProfile -Command "./tools/Test-Scorecard.ps1"' }
         @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile -Command './tools/Build-AgentRules.ps1 -Check'" }
         @{ Tool = 'Bash'; Command = "bash -c 'git status --short'" }
+        # The GAP-051 follow-up: commands from the kit's sessions of 2026-11-20 to 11-28 that origin/main's guard asked
+        # for. A word whose folder part no Windows path can hold (a regex with "|" or a quote) matches no file.
+        @{ Tool = 'Bash'; Command = 'grep -rhoE "https://github\.com/(ossf|microsoft/vs-threading|OWASP)/[^ )''\"#]*" docs/standards/*.md | sort | uniq -c' }
+        @{ Tool = 'Bash'; Command = 'for id in CRF-011 STY-005; do f=$(grep -l "id: $id\$" docs/standards/*.md); echo "=== $id ($f)"; done' }
     ) {
         Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $script:KitAskRules -ReadDenyRules $script:KitReadDenyRules -WorkingDirectory $script:KitRoot | Should -BeNullOrEmpty
     }
