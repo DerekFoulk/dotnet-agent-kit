@@ -168,7 +168,7 @@ Describe 'Shared CI for app repos' {
 
     # GAP-014 (SUP-010, ADR-0056): OpenSSF Scorecard, through one shared workflow. Publishing the results needs a
     # workflow that keeps the action's restrictions (github.com/ossf/scorecard-action, "Workflow Restrictions").
-    Context 'scorecard.reusable.yml' {
+    Context 'scorecard.reusable.yml' -Tag 'SUP-010' {
         BeforeAll {
             $scorecard = Read-Yaml '.github/workflows/scorecard.reusable.yml'
             $scJobs = if ($scorecard.Yaml.ContainsKey('jobs')) { $scorecard.Yaml['jobs'] } else { @{} }
@@ -191,7 +191,7 @@ Describe 'Shared CI for app repos' {
             foreach ($key in 'container', 'services') { $scJob.ContainsKey($key) | Should -BeFalse }
         }
 
-        It 'runs only actions the restrictions allow, each pinned to a full commit SHA' {
+        It 'runs only actions the restrictions allow, each pinned to a full commit SHA' -Tag 'SUP-008' {
             $scJob | Should -Not -BeNullOrEmpty -Because 'scorecard.reusable.yml has a Scorecard job'
             $steps = @($scJob['steps'])
             $steps.Count | Should -BeGreaterThan 0
@@ -455,7 +455,7 @@ Describe 'Shared CI for app repos' {
         }
 
         # SUP-011: the workload set whose version is the SDK's own, so a build never picks up the latest workloads.
-        It 'restores the workloads of the UI projects it builds, at the workload set of the SDK in use, never unpinned' {
+        It 'restores the workloads of the UI projects it builds, at the workload set of the SDK in use, never unpinned' -Tag 'SUP-011' {
             $restore = Get-JobStep $jobs['ui'] 'Restore workloads (pinned)'
             $restore['run'] | Should -Match 'Where-Object \{ \$_\.Os -contains \$env:RUNNER_LABEL \}'
             # Review 3: the full path, since CI runs from the repo root and the solution may sit in a subfolder.
@@ -611,7 +611,7 @@ Describe 'Shared CI for app repos' {
             $sbomRun = ($steps | Where-Object { "$($_['run'])" -match 'dotnet-CycloneDX' } | ForEach-Object { $_['run'] }) -join "`n"
         }
 
-        It 'pins the CycloneDX .NET tool in the kit''s tool manifest, where Dependabot keeps it current' {
+        It 'pins the CycloneDX .NET tool in the kit''s tool manifest, where Dependabot keeps it current' -Tag 'SUP-009' {
             $manifest = Get-Content -Raw (Join-Path $root '.config/dotnet-tools.json') | ConvertFrom-Json -AsHashtable
 
             $manifest['tools'].ContainsKey('cyclonedx') | Should -BeTrue -Because 'the manifest pins the CycloneDX tool'
@@ -619,7 +619,7 @@ Describe 'Shared CI for app repos' {
             @($manifest['tools']['cyclonedx']['commands']) | Should -Contain 'dotnet-CycloneDX'
         }
 
-        It 'installs the version the kit''s manifest pins, for this run only' {
+        It 'installs the version the kit''s manifest pins, for this run only' -Tag 'SUP-009' {
             $install = @($steps | Where-Object { "$($_['run'])" -match 'dotnet tool install CycloneDX' })
 
             $install | Should -HaveCount 1
@@ -630,7 +630,7 @@ Describe 'Shared CI for app repos' {
 
         # Review of PR 48: CycloneDX's --exclude-test-projects reads only each .csproj, so it misses a test project that
         # Directory.Build.props marks, as the kit's and every app's are. MSBuild decides instead, in the kit's script.
-        It 'lists the shipped projects MSBuild names, as JSON, from the restore already done' {
+        It 'lists the shipped projects MSBuild names, as JSON, from the restore already done' -Tag 'SUP-009' {
             $sbomRun | Should -Match '\$filter = & "\$env:KIT/tools/New-ShippedSolutionFilter\.ps1" -Solution \$env:SOLUTION'
             # Review 2 of PR 48: CycloneDX reads that filter, not the solution.
             $sbomRun | Should -Match '/dotnet-CycloneDX" \$filter '
@@ -683,7 +683,7 @@ Describe 'Shared CI for app repos' {
             $output | Should -Match $Expected
         }
 
-        It 'runs every SBOM step only once the solution has projects, and on Linux only without UI projects' {
+        It 'runs every SBOM step only once the solution has projects, and on Linux only without UI projects' -Tag 'SUP-009' {
             $sbomSteps = @($steps | Where-Object { "$($_['run'])" -match 'CycloneDX' -or "$($_['uses'])" -like 'actions/upload-artifact@*' })
 
             # Install, write, upload, and the step that reports their outcomes (SUP-009).
@@ -693,7 +693,7 @@ Describe 'Shared CI for app repos' {
 
         # An artifact name is unique within a run, and the kit's CI runs this workflow once for the kit and once for each
         # fresh app (ADR-0095), so a fresh app's SBOM is named after its bundle; an app's stays "sbom".
-        It 'uploads the SBOM it wrote as the "sbom" artifact (or "sbom-<bundle>" for a fresh app), failing when it''s missing' {
+        It 'uploads the SBOM it wrote as the "sbom" artifact (or "sbom-<bundle>" for a fresh app), failing when it''s missing' -Tag 'SUP-009' {
             $upload = @($steps | Where-Object { "$($_['uses'])" -like 'actions/upload-artifact@*' })
             $output = [regex]::Match($sbomRun, '--output "([^"]+)"').Groups[1].Value -replace '\$env:RUNNER_TEMP', '${{ runner.temp }}'
 

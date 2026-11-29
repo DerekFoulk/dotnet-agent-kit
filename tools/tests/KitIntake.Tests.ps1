@@ -95,7 +95,7 @@ Describe 'the intake data' {
 
     # One list of test tools (TST-007, CRF-003): TST-005 points to this list and keeps none of its own, and each tool
     # ADR-0003 adds has to be in it, so they can't drift apart (rules audit, D2).
-    It 'lists every kind of test TST-003 names, and every tool ADR-0003 adds; TST-005 points here' {
+    It 'lists every kind of test TST-003 names, and every tool ADR-0003 adds; TST-005 points here' -Tag 'TST-007' {
         Import-Module powershell-yaml
         Import-Module (Join-Path $root 'tools' 'KitFrontMatter.psm1') -Force
         $rules = (Read-FrontMatter -Path (Join-Path $root 'docs' 'standards' 'testing.md'))['rules']
@@ -126,7 +126,7 @@ Describe 'the intake data' {
     }
 
     # The owner, 2026-11-11: every option says what it costs, paid ones stay on the list, and the defaults are free.
-    It 'labels every tool and priced option Free, Free tier or Paid, with a price, source and date unless Free, and makes every default Free' {
+    It 'labels every tool and priced option Free, Free tier or Paid, with a price, source and date unless Free, and makes every default Free' -Tag 'TST-007', 'ARC-012' {
         # A card is priced when its choice itself costs something (sign-in, hosting); the database card's prices are in
         # its guide (prices). On the other cards an option costs nothing in itself, unless it says otherwise: a MAUI app
         # builds on Windows and macOS runners too, which a private repo pays for (ADR-0059).

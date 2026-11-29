@@ -36,6 +36,7 @@ public sealed partial class OpenApiDocumentTests
 
     [Theory]
     [EachHost]
+    [Trait("Rule", "SEC-008")]
     public async Task TheDocumentSaysEveryProtectedOperationNeedsABearerTokenAndMayAnswer401Or403(string host)
     {
         HostUnderTest described = AppHost.Named(host);

@@ -23,6 +23,8 @@ public sealed class AuthenticationTests : IDisposable
 
     [Theory]
     [MemberData(nameof(RejectedTokens))]
+    [Trait("Rule", "SEC-008")]
+    [Trait("Rule", "SEC-017")]
     public async Task EveryBookmarksEndpointAnswersACallerWithoutAValidTokenWith401(string caller, string? token)
     {
         using HttpClient client = _host.CreateClient(token);

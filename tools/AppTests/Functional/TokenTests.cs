@@ -15,6 +15,7 @@ namespace Kit.AppTests.Functional;
 /// that's expired, or from another issuer or for another API, needs the app's key to sign, so the app's own tests check
 /// those, as the sample's do.
 /// </summary>
+[Trait("Rule", "SEC-008")]
 public sealed class TokenTests
 {
     private const string NoToken = "no token";

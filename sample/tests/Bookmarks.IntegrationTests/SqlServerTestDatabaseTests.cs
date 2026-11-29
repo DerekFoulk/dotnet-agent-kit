@@ -11,6 +11,7 @@ public sealed class SqlServerTestDatabaseTests
     private const string Reason = "Docker is either not running or misconfigured.";
 
     [Fact]
+    [Trait("Rule", "DAT-005")]
     public void WithoutDockerACiRunFails()
     {
         Action act = () => SqlServerTestDatabase.WithoutDocker(Reason, inCi: true);

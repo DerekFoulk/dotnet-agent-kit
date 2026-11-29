@@ -134,6 +134,7 @@ public sealed class BookmarksApiTests : IDisposable
     [InlineData("limit=101")]
     [InlineData("offset=-1")]
     [InlineData("offset=10001")]
+    [Trait("Rule", "API-006")]
     public async Task AnOutOfRangePageIsAValidationProblem(string query)
     {
         // API-004 and API-006: the page size is capped at 100, so no client can ask for the whole table.
@@ -160,6 +161,8 @@ public sealed class BookmarksApiTests : IDisposable
 
     [Theory]
     [MemberData(nameof(InvalidBodies))]
+    [Trait("Rule", "API-006")]
+    [Trait("Rule", "SEC-010")]
     public async Task AnInvalidBodyIsAValidationProblemThatNamesTheFieldButNotTheValue(string what, string field, string json)
     {
         // SEC-010 and API-006: the request is checked against the contract before the handler runs. The answer names
@@ -180,6 +183,7 @@ public sealed class BookmarksApiTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "SEC-010")]
     public async Task AUrlPastTheLimitIsRefusedWithTheLimitInTheMessage()
     {
         // Mutation testing on PR for GAP-006: an empty UriLength message survived, so this pins what the client reads.
@@ -193,6 +197,7 @@ public sealed class BookmarksApiTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "SEC-010")]
     public async Task ATitleAndAUrlAtTheirLongestAreSaved()
     {
         // SEC-010: the contract's limits are the domain's (Bookmark.MaxTitleLength and MaxUrlLength), checked here at
