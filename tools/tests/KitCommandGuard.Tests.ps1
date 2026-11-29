@@ -1051,6 +1051,47 @@ Describe 'Get-CommandGuardDecision for a built value in a command no ask rule na
     }
 }
 
+Describe 'Get-CommandGuardDecision for a command another program runs' {
+    # GAP-051 plan review: a program that runs the command after it, a callback string, a build event or a shell's
+    # startup variable runs a command the outer spelling hides; "git clean *" is an ask rule anchored at the start.
+    It 'asks in <Tool> for <Command>' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'env FOO=1 git clean -fdx' }
+        @{ Tool = 'Bash'; Command = 'sudo -u me git clean -fdx' }
+        @{ Tool = 'Bash'; Command = 'exec git clean -fdx' }
+        @{ Tool = 'Bash'; Command = 'echo x | xargs -0 git clean -fdx' }
+        @{ Tool = 'Bash'; Command = 'find . -name x -exec git clean -fdx \;' }
+        @{ Tool = 'Bash'; Command = "wsl -d Ubuntu git cl'ean' -fdx" }
+        @{ Tool = 'Bash'; Command = "env -S 'git clean -fdx'" }
+        @{ Tool = 'Bash'; Command = "trap 'git clean -fdx' EXIT" }
+        @{ Tool = 'Bash'; Command = "complete -C 'x' y" }
+        @{ Tool = 'Bash'; Command = 'mapfile -C cb a' }
+        @{ Tool = 'Bash'; Command = 'BASH_ENV=./x.sh bash -c true' }
+        @{ Tool = 'Bash'; Command = 'echo x | cmd' }
+        @{ Tool = 'Bash'; Command = 'dotnet build -p:PreBuildEvent="git clean -fdx"' }
+        @{ Tool = 'PowerShell'; Command = "dotnet test '/property:Configuration=Release;PostBuildEvent=x'" }
+        @{ Tool = 'Bash'; Command = 'dotnet build @args.rsp' }
+        @{ Tool = 'PowerShell'; Command = 'Microsoft.PowerShell.Utility\Invoke-Expression "git clean -fdx"' }
+        @{ Tool = 'PowerShell'; Command = 'pwsh -NoProfile -Frobnicate x -Command "git clean -fdx"' }
+        @{ Tool = 'Bash'; Command = '[[ -n y && $n -eq 0 ]]' }
+        @{ Tool = 'Bash'; Command = '[[ "$x" -lt 9 ]]' }
+        @{ Tool = 'PowerShell'; Command = 'Set-Location variable:; Get-Content ./x | Set-Content b; Add-ReviewReply -Body $b' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -Match '\AThe command guard \(ADR-0077\) (resolved this command to "|asks because this command|can''t resolve)'
+    }
+
+    It 'leaves <Command> in <Tool> to the rules' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'env FOO=1 dotnet build' }
+        @{ Tool = 'Bash'; Command = 'dotnet build -p:Configuration=Release' }
+        @{ Tool = 'Bash'; Command = "find . -name '*.md' -exec grep -l x {} +" }
+        @{ Tool = 'Bash'; Command = 'trap - EXIT' }
+        @{ Tool = 'Bash'; Command = 'xargs -0 grep x' }
+        @{ Tool = 'PowerShell'; Command = 'pwsh -Version' }
+        @{ Tool = 'PowerShell'; Command = 'pwsh -nop -noni -File ./tools/Invoke-KitTests.ps1' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Get-CommandGuardDecision for a rule written with quotes' {
     It 'asks in <Tool> for <Command>, which an ask rule written with double quotes around a word with a space covers' -ForEach @(
         # The kit's rule "pwsh -NoProfile -Command ""Install-PSResource *" spells the quotes Claude Code usually writes.
