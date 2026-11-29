@@ -8,7 +8,9 @@ BeforeAll {
     Import-Module -Name (Join-Path $PSScriptRoot '..' 'KitCommandGuard.psm1') -Force
     # The kit's own ask rules, so each test shows the guard closing a gap in the rules that are in force.
     $settingsPath = Join-Path $PSScriptRoot '..' '..' '.claude' 'settings.json'
-    $script:KitAskRules = @((Get-Content -Path $settingsPath -Raw | ConvertFrom-Json -AsHashtable)['permissions']['ask'])
+    $kitSettings = Get-Content -Path $settingsPath -Raw | ConvertFrom-Json -AsHashtable
+    $script:KitAskRules = @($kitSettings['permissions']['ask'])
+    $script:KitReadDenyRules = @($kitSettings['permissions']['deny'] | Where-Object { $_ -like 'Read(*' })
     $script:KitRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..')).Path
     # An ask for a reason the guard found, not its fallback when it can't resolve or check a command, which asks too.
     $script:AskedForAReason = '\AThe command guard \(ADR-0077\) (resolved this command to "|asks because this command)'
@@ -923,6 +925,57 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'cat "$f"' }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Get-CommandGuardDecision for the routine commands agents run in the kit' {
+    # GAP-051 (owner, 2026-11-28): the guard must not add a prompt to routine work. None of these asks, with the kit's
+    # ask and Read deny rules, before GAP-051 or after it.
+    # The form Claude Code writes a commit message in, a heredoc with a quoted delimiter; data for discovery.
+    $commit = "git commit -F - <<'EOF'`nfix: the guard reads a file argument`n`nTDD: green`nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`nEOF"
+
+    It 'leaves <Command> in <Tool> to the rules' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'git status' }
+        @{ Tool = 'Bash'; Command = 'git status --short' }
+        @{ Tool = 'Bash'; Command = 'git log --oneline -5 origin/main..HEAD' }
+        @{ Tool = 'Bash'; Command = "git log --format='%h %s | %(trailers:key=TDD,valueonly)' origin/main..HEAD" }
+        @{ Tool = 'Bash'; Command = 'git diff --stat' }
+        @{ Tool = 'Bash'; Command = 'git diff origin/main...HEAD -- tools/KitCommandGuard.psm1' }
+        @{ Tool = 'Bash'; Command = 'git show HEAD:docs/adr/0077-resolve-each-command-before-the-ask-rules-see-it.md' }
+        @{ Tool = 'Bash'; Command = 'git add tools/KitCommandGuard.psm1 tools/tests/KitCommandGuard.Tests.ps1' }
+        @{ Tool = 'Bash'; Command = 'git add -A docs' }
+        @{ Tool = 'Bash'; Command = $commit }
+        @{ Tool = 'Bash'; Command = 'git commit -m "docs: say what the guard reads"' }
+        @{ Tool = 'Bash'; Command = 'git fetch origin' }
+        @{ Tool = 'Bash'; Command = 'git switch -c fix/command-guard-gap-051' }
+        @{ Tool = 'Bash'; Command = 'git push -u origin fix/command-guard-gap-051' }
+        @{ Tool = 'Bash'; Command = 'git push origin HEAD' }
+        @{ Tool = 'Bash'; Command = 'cd "C:/src/dak" && git status --short' }
+        @{ Tool = 'Bash'; Command = 'gh pr view 156 --json state --jq .state' }
+        @{ Tool = 'Bash'; Command = 'gh pr checks 156' }
+        @{ Tool = 'Bash'; Command = 'gh pr create --title "fix: x" --body-file C:/temp/pr-body.md --base main' }
+        @{ Tool = 'Bash'; Command = 'gh pr comment 156 --body-file ./review-round-1.md' }
+        @{ Tool = 'Bash'; Command = 'pwsh -NoProfile -File ./tools/Invoke-KitTests.ps1 -Path tools/tests/KitCommandGuard.Tests.ps1' }
+        @{ Tool = 'Bash'; Command = 'dotnet build' }
+        @{ Tool = 'Bash'; Command = 'dotnet test --no-build' }
+        @{ Tool = 'PowerShell'; Command = 'git status' }
+        @{ Tool = 'PowerShell'; Command = 'git push -u origin fix/x' }
+        @{ Tool = 'PowerShell'; Command = 'gh pr view 156 --json state' }
+        @{ Tool = 'PowerShell'; Command = './tools/Invoke-KitTests.ps1 -Path tools/tests/KitCommandGuard.Tests.ps1' }
+        @{ Tool = 'PowerShell'; Command = './tools/Invoke-KitTests.ps1' }
+        @{ Tool = 'PowerShell'; Command = './tools/Test-Scorecard.ps1 -Update' }
+        @{ Tool = 'PowerShell'; Command = './tools/Build-AgentRules.ps1 -Check' }
+        @{ Tool = 'PowerShell'; Command = './tools/Test-ConventionalTitle.ps1 -Range origin/main..HEAD' }
+        @{ Tool = 'PowerShell'; Command = './tools/Test-RedGreenOrder.ps1 -Range origin/main..HEAD' }
+        @{ Tool = 'PowerShell'; Command = 'Import-Module ./tools/KitReview.psm1; Wait-PullRequest -Repository DerekFoulk/dotnet-agent-kit -Number 156 -For Checks' }
+        @{ Tool = 'PowerShell'; Command = 'dotnet build' }
+        @{ Tool = 'PowerShell'; Command = 'dotnet test --coverage --coverage-output-format cobertura --results-directory TestResults' }
+        # String commands: each asks today only through Claude Code's own prompt, which no allow rule covers.
+        @{ Tool = 'Bash'; Command = 'pwsh -NoProfile -Command "./tools/Test-Scorecard.ps1"' }
+        @{ Tool = 'PowerShell'; Command = "pwsh -NoProfile -Command './tools/Build-AgentRules.ps1 -Check'" }
+        @{ Tool = 'Bash'; Command = "bash -c 'git status --short'" }
+    ) {
+        Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $script:KitAskRules -ReadDenyRules $script:KitReadDenyRules -WorkingDirectory $script:KitRoot | Should -BeNullOrEmpty
     }
 }
 
