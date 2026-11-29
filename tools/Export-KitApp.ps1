@@ -24,7 +24,8 @@ param(
     [string] $Destination,
     [string] $KitRef,
     [string] $KitRoot,
-    [string] $AppProfile
+    [string] $AppProfile,
+    [string] $AssertionsPackage
 )
 
 Set-StrictMode -Version Latest
@@ -379,7 +380,8 @@ function Export-KitApp {
         [Parameter(Mandatory)] [string] $Destination,
         [Parameter(Mandatory)] [string] $KitRef,
         [Parameter(Mandatory)] [string] $KitRoot,
-        [string] $AppProfile
+        [string] $AppProfile,
+        [string] $AssertionsPackage
     )
 
     # .NET file calls resolve a relative path against the process's directory, not PowerShell's location.
@@ -457,7 +459,7 @@ function Export-KitApp {
 if ($MyInvocation.InvocationName -ne '.') {
     if (-not $KitRoot) { $KitRoot = Split-Path -Path $PSScriptRoot -Parent }
     try {
-        Export-KitApp -Name $Name -Destination $Destination -KitRef $KitRef -KitRoot $KitRoot -AppProfile $AppProfile
+        Export-KitApp -Name $Name -Destination $Destination -KitRef $KitRef -KitRoot $KitRoot -AppProfile $AppProfile -AssertionsPackage $AssertionsPackage
     }
     catch {
         Write-Host $_.Exception.Message -ForegroundColor Red

@@ -491,6 +491,33 @@ Describe 'Export-KitApp' {
         $LASTEXITCODE | Should -Be 0 -Because $output
     }
 
+    # Test drive, 2026-11-29: every app's tests used FluentAssertions 8 (tests/Directory.Build.props), whatever its profile
+    # chose. The export takes the chosen assertions package, keeps only its version, and names it in the app's own
+    # Directory.Packages.props, which the kit sync never changes; tests/Directory.Build.props references and imports it.
+    # An export with no choice keeps the kit's own, FluentAssertions.
+    It 'gives an app''s test projects <Package>, <Case>' -ForEach @(
+        @{ Case = 'when the profile chose it'; Package = 'AwesomeAssertions'; Other = 'FluentAssertions'; Chosen = $true }
+        @{ Case = 'the kit''s own, when nothing chose one'; Package = 'FluentAssertions'; Other = 'AwesomeAssertions'; Chosen = $false }
+    ) {
+        $target = if ($Chosen) { Join-Path $TestDrive 'app-assertions' } else { $app }
+        if ($Chosen) { & $script -Name 'Contoso.Orders' -Destination $target -KitRef $commit -KitRoot $kit -AssertionsPackage $Package }
+        $project = Join-Path $target 'tests' 'Contoso.Orders.Domain.Tests' 'Contoso.Orders.Domain.Tests.csproj'
+        New-Item -ItemType Directory -Force -Path (Split-Path $project -Parent) | Out-Null
+        Set-Content -LiteralPath $project -Value '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>'
+
+        $output = @(& dotnet msbuild $project -nologo -getItem:PackageReference -getItem:Using -getItem:PackageVersion 2>&1)
+
+        $LASTEXITCODE | Should -Be 0 -Because ($output -join "`n")
+        $items = ($output -join "`n" | ConvertFrom-Json).Items
+        @($items.PackageReference | ForEach-Object Identity) | Should -Contain $Package
+        @($items.PackageReference | ForEach-Object Identity) | Should -Not -Contain $Other
+        @($items.Using | ForEach-Object Identity) | Should -Contain $Package
+        @($items.Using | ForEach-Object Identity) | Should -Not -Contain $Other
+        @($items.PackageVersion | ForEach-Object Identity) | Should -Contain $Package -Because 'the app has a version for its assertions package'
+        @($items.PackageVersion | ForEach-Object Identity) | Should -Not -Contain $Other -Because 'the app keeps no version of a package it doesn''t use (CRF-004)'
+        Remove-Item -LiteralPath (Split-Path $project -Parent) -Recurse -Force
+    }
+
     It 'seeds central package versions with the kit''s build and test packages, without the sample app''s' {
         $path = Join-Path $app 'Directory.Packages.props'
         Test-Path -LiteralPath $path | Should -BeTrue -Because 'an app needs central package management from the start'
