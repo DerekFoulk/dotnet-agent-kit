@@ -717,9 +717,22 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         @{ Command = "git push origin '--forXe'.Replace('X','c')" }
         @{ Command = "git push origin '-F'.ToLower()" }
         @{ Command = "git push origin '-f-'[0..1]" }
-        @{ Command = "git push origin 'x','--for''ce'" }
+        # A list that holds a value built as it runs.
+        @{ Command = "git push origin 'x',('--for'+'ce')" }
+        @{ Command = 'git push origin x,$f' }
     ) {
         Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -BeLike '*builds an argument*'
+    }
+
+    # The GAP-051 follow-up: a native program gets a list of plain strings as one word of fixed text, the list as
+    # written (about_Parsing's Windows and Standard modes) or its values joined by commas (Legacy), so the rules see it.
+    It 'asks for <Command>, whose list of plain strings an ask rule covers as the program gets it' -ForEach @(
+        @{ Command = "git push origin 'x','--force'" }
+        @{ Command = 'git push origin x,--force' }
+        @{ Command = "gh api repos/o/r -X 'PUT','x'" }
+        @{ Command = "git push origin ':main',x" }
+    ) {
+        Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
 
     # After the stop-parsing token, PowerShell passes the rest to a native program as written, but for each %NAME%,
@@ -1178,6 +1191,10 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'Bash'; Command = "id=`$(gh pr checks 138 --json link --jq '.[0].link' | sed 's|.*/job/||'); gh api ""repos/DerekFoulk/dotnet-agent-kit/actions/jobs/`$id/logs"" | tail -20" }
         @{ Tool = 'Bash'; Command = 'W="C:/x/worktrees/gap-025"; cd C:/src/dak-g25 && git status --porcelain | grep lock.json | while read -r st p; do cp "$p" "$W/$p"; done' }
         @{ Tool = 'Bash'; Command = 'git -C "$W" fetch -q origin' }
+        # A PowerShell list of plain strings, which a native program gets as one word of fixed text.
+        @{ Tool = 'PowerShell'; Command = 'gh release view --json name,publishedAt --jq .name' }
+        @{ Tool = 'PowerShell'; Command = 'gh release list --json tagName,isLatest' }
+        @{ Tool = 'PowerShell'; Command = 'Set-Location C:\src\dak-guard-rv; pwsh -NoProfile -File ./tools/Invoke-KitTests.ps1 -Path ./tools/tests/KitCommandGuard.Tests.ps1,./tools/tests/AgentConfig.Tests.ps1 2>&1 | Select-Object -Last 25' }
     ) {
         Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $script:KitAskRules -ReadDenyRules $script:KitReadDenyRules -WorkingDirectory $script:KitRoot | Should -BeNullOrEmpty
     }
