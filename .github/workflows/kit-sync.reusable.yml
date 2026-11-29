@@ -12,7 +12,7 @@
 # app's, so the write token never meets code from the app's repo. No stored secret is needed.
 #
 # The push is made with GITHUB_TOKEN, so the PR's CI runs for it wait for approval, as on the kit's Dependabot
-# lock-file commits (dependabot-lockfiles.yml, whose approval step this mirrors); this approves them. If that
+# lock-file commits (dependabot-lockfiles.reusable.yml, whose approval step this mirrors); this approves them. If that
 # ever doesn't happen, close and reopen the PR so CI runs.
 name: Kit sync (reusable)
 
