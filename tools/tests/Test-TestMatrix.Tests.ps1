@@ -46,4 +46,50 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -HaveCount 1
         $messages[0] | Should -BeLike '*App.Domain*App.Domain.Tests*'
     }
+
+    Context 'run as a script' {
+        BeforeAll {
+            $script:check = Join-Path $PSScriptRoot '..' 'Test-TestMatrix.ps1'
+
+            # ADR-0089: whether TST-003 is in force comes from a fixture, not the real rule's status.
+            function New-StatusFile([string] $Status) {
+                $path = Join-Path $TestDrive "rule-status-$(New-Guid).json"
+                Set-Content -LiteralPath $path -Value "{ ""TST-003"": ""$Status"" }"
+                $path
+            }
+
+            function Invoke-Check([string] $Solution, [string] $Status) {
+                pwsh -NoProfile -File $script:check -Solution $Solution -RuleStatusPath (New-StatusFile $Status) 2>&1 | Out-String
+            }
+        }
+
+        It 'prints each problem and exits 1 while TST-003 is accepted' {
+            $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' } } + $script:Architecture)
+
+            $output = Invoke-Check $solution 'accepted'
+
+            $LASTEXITCODE | Should -Be 1 -Because $output
+            $output | Should -Match 'App\.Domain has no unit test project'
+            $output | Should -Not -Match '::warning'
+        }
+
+        It 'prints each problem as a warning on the project''s file and exits 0 while TST-003 is proposed' {
+            $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' } } + $script:Architecture)
+
+            $output = Invoke-Check $solution 'proposed'
+
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match '(?m)^::warning file=[^:]*src/App\.Domain/App\.Domain\.csproj::TST-003: App\.Domain has no unit test project'
+            $output | Should -Match '1 test matrix problem.*warning.*TST-003 is proposed'
+        }
+
+        It 'says so and exits 0 when every project has its test projects' {
+            $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' }; 'App.Domain.Tests' = @{} } + $script:Architecture)
+
+            $output = Invoke-Check $solution 'accepted'
+
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match 'Every production project in .* has the test projects TST-003 requires'
+        }
+    }
 }
