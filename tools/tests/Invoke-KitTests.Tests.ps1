@@ -137,6 +137,16 @@ Describe 'Fixture' {
             $run.Exit | Should -Be 1
         }
 
+        # So the kit's CI judges a should rule's failed test the same way (ADR-0090 decision 13).
+        It 'is how the kit''s CI runs its script tests' {
+            Import-Module powershell-yaml
+            $workflow = ConvertFrom-Yaml (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..' '..' '.github' 'workflows' 'kit-checks.reusable.yml'))
+            $step = @($workflow['jobs'].Values | ForEach-Object { @($_['steps']) } | Where-Object { $_['name'] -eq 'Script tests (Pester)' })
+
+            $step | Should -HaveCount 1
+            $step[0]['run'] | Should -Be "./tools/Invoke-KitTests.ps1 -Output Detailed`n"
+        }
+
         It 'reads a tag that isn''t a rule ID, such as Build, as no rule' {
             $run = Invoke-Tagged "Describe 'Fixture' -Tag 'Build' { It 'breaks' { 1 | Should -Be 2 } }"
 
