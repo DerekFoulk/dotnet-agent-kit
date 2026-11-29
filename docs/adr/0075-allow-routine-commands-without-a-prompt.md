@@ -75,6 +75,7 @@ Accepted as recommended. The owner agreed to a wider allow list in the chat on 2
 - Apps get the same file through `Export-KitApp.ps1`, which drops only the rules that name kit-only scripts (`New-KitApp`, `Install-PlaywrightBrowser`). `KitReview.psm1` is an app tool, so apps keep its rules.
 - VS Code is unchanged. The kit's `.vscode/settings.json` holds no approval settings, VS Code already auto-approves common read-only terminal commands, and its docs don't say whether a workspace value for `chat.tools.terminal.autoApprove` applies.
 - ADR-0026 stays in force, amended by this ADR: wide allows are allowed for routine commands, each with its risky forms asked.
+- **Amended by ADR-0099 (2026-11-28):** the ask rules start at the command they name. Reads of rulesets, merge settings, repo fields and releases no longer ask, and the parent-segment asks start where an allowed kit script does (`./`, `.\`, `& `, `pwsh `), so a read such as `ls ../..` no longer asks.
 
 ## Pillars affected
 

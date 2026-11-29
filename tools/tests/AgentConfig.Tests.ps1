@@ -277,9 +277,12 @@ Describe 'Agent configuration' {
                 @{ Tool = $tool; Command = 'gh api repos/o/r/branches/main/protection' }
                 @{ Tool = $tool; Command = 'gh api -i repos/o/r/pulls/1' }
                 @{ Tool = $tool; Command = 'gh release list --limit 5' }
-                @{ Tool = $tool; Command = 'gh release view v1.65.0 --repo microsoft/playwright-dotnet --json name,publishedAt' }
+                @{ Tool = $tool; Command = 'gh release view v1.65.0 --repo microsoft/playwright-dotnet --json body' }
                 @{ Tool = $tool; Command = 'git commit -q -m "test: a parent segment such as ./tools/zz/../x.ps1 still asks"' }
             }
+            # In PowerShell, name,publishedAt is an array the shell builds, and the guard asks for any built argument to
+            # a command an ask rule names (gh release); GAP-051 has that.
+            @{ Tool = 'Bash'; Command = 'gh release view v1.65.0 --repo microsoft/playwright-dotnet --json name,publishedAt' }
             @{ Tool = 'Bash'; Command = 'gh api repos/o/r/contents/LICENSE --jq .content | base64 -d | grep -i copyright' }
             @{ Tool = 'Bash'; Command = 'cd /c/src/x && git push -q origin HEAD && git checkout -q --detach FETCH_HEAD' }
             @{ Tool = 'Bash'; Command = 'cd /c/src/x && git push -q origin HEAD; ls -d /c/src/y' }
