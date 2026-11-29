@@ -46,7 +46,7 @@ Describe 'Rules stated in several places agree' {
         @{ Item = 'merge settings' }, @{ Item = 'checks the ruleset requires' }, @{ Item = 'force-push' }
         @{ Item = 'releases' }, @{ Item = '"release tags" ruleset' }, @{ Item = 'release PRs are the owner''s' }
         @{ Item = 'money and cloud' }, @{ Item = 'deletions' }, @{ Item = 'rewriting history' }, @{ Item = 'git reset --hard' }
-        @{ Item = 'git clean' }, @{ Item = 'installs' }, @{ Item = 'their enforcement' }, @{ Item = 'command guard' }
+        @{ Item = 'git clean' }, @{ Item = 'installs' }, @{ Item = 'visibility' }, @{ Item = 'making a repo public' }, @{ Item = 'their enforcement' }, @{ Item = 'command guard' }
         @{ Item = 'disableAllHooks' }, @{ Item = 'this rule' }, @{ Item = '"Always ask"' }, @{ Item = 'GIT-003' }, @{ Item = 'SEC-003' }
     ) {
         foreach ($copy in $hardLimitCopies.GetEnumerator()) {

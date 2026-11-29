@@ -783,7 +783,7 @@ Describe 'Agent configuration' {
             $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
 
             $modes | Should -Match 'changes \*\*the hard limits\*\* needs the owner''s yes'
-            foreach ($item in 'secrets', 'main''s protection', 'releases', 'money and cloud', 'deletions', 'installs', 'their enforcement', 'this rule') {
+            foreach ($item in 'secrets', 'main''s protection', 'releases', 'money and cloud', 'deletions', 'installs', 'visibility', 'their enforcement', 'this rule') {
                 $modes | Should -Match "(?m)^  - \*\*$item\*\*:" -Because "the hard limits name $item"
             }
             $modes | Should -Match 'Guardrail change, merged in auto mode'
