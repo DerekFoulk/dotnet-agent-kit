@@ -581,7 +581,7 @@ function Format-KitSyncReport {
     $lines.Add('## Before merging')
     $lines.Add('')
     $lines.Add("- The kit pin in this app's workflows moves to ``$($Result.ToCommit)``. Trust it only if the release tag points to it (kit ADR-0031): ``gh api repos/$($Result.Repository)/commits/$($Result.ToVersion) --jq .sha`` must print that SHA.")
-    $lines.Add("- A change to this app's guardrails (AGENTS.md, ""Working modes"") is the owner's to merge.")
+    $lines.Add("- A change to this app's hard limits (AGENTS.md, ""Working modes"") is the owner's to merge. Another guardrail change merges with its undo on the PR (``git revert -m 1 <merge commit>``).")
     ($lines -join "`n") + "`n"
 }
 
