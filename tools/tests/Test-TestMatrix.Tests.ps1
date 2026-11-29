@@ -252,6 +252,21 @@ Describe 'Test-TestMatrix.ps1' {
             $output | Should -Not -Match '::warning'
         }
 
+        # ADR-0090: a profile that rules TST-003 out (its scope doesn't name the app's types) sums the problems up as not
+        # judged, as Test-EmptyProjects does for ARC-009.
+        It 'sums up the problems as not judged, and exits 0, where the app profile rules TST-003 out' {
+            $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' } } + $script:Architecture)
+            $strengths = Join-Path $TestDrive "rule-strength-$(New-Guid).json"
+            Set-Content -LiteralPath $strengths -Value '{ "TST-003": { "strength": "must", "scope": ["web-api"], "when": [] } }'
+            $appProfile = Join-Path $TestDrive "app-profile-$(New-Guid).md"
+            Set-Content -LiteralPath $appProfile -Value "App types: maui`n"
+
+            $output = pwsh -NoProfile -File $script:check -Solution $solution -RuleStrengthPath $strengths -ProfilePath $appProfile 2>&1 | Out-String
+
+            $LASTEXITCODE | Should -Be 0 -Because $output
+            $output | Should -Match '::notice::TST-003 skipped'
+            $output | Should -Match '1 test matrix problem\(s\) in .* not judged: TST-003 doesn''t apply to this app'
+        }
         It 'says so and exits 0 when every project has its test projects' {
             $solution = New-Solution (@{ 'App.Domain' = @{ 'Rule.cs' = 'class Rule { }' }; 'App.Domain.Tests' = @{} } + $script:Architecture)
 
