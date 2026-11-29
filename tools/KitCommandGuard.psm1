@@ -158,7 +158,26 @@ function ConvertTo-PowerShellWord {
         if ($Element.Argument) { $word += ':' + (ConvertTo-PowerShellWord -Element $Element.Argument) }
         return $word
     }
+    # A list of plain strings by its values, joined by commas, as PowerShell's Legacy mode passes it to a native
+    # program; the list as written, which the Windows and Standard modes pass, is its plain form
+    # (ConvertTo-PowerShellPlainWord).
+    if (Test-PowerShellConstantList -Element $Element) { return ($Element.Elements | ForEach-Object { [string] $_.Value }) -join ',' }
     $Element.Extent.Text
+}
+
+# Whether a PowerShell argument is a list of plain strings or numbers (name,publishedAt; 'a','b'), none with white
+# space or a quote in its value. A native program gets it as one word of fixed text: checked with pwsh 7.7
+# (2026-11-29), git rev-parse --sq-quote showed "name,publishedAt" as one word in the Windows, Standard and Legacy
+# modes, and 'x','--force' as the text as written in the first two and x,--force in Legacy. Without white space or a
+# quote, the program's own argument parser can't split it.
+function Test-PowerShellConstantList {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Element)
+
+    $Element -is [Management.Automation.Language.ArrayLiteralAst] -and
+    -not @($Element.Elements | Where-Object {
+            -not ($_ -is [Management.Automation.Language.StringConstantExpressionAst] -or $_ -is [Management.Automation.Language.ConstantExpressionAst]) -or
+            ([string] $_.Value) -match '[\s''"`]'
+        }).Count
 }
 
 # Each command in a PowerShell command line, from PowerShell's own parser: Words holds the command as it will run
@@ -266,7 +285,8 @@ function Test-PowerShellLiteral {
     }
     $Element -is [Management.Automation.Language.StringConstantExpressionAst] -or
     $Element -is [Management.Automation.Language.ExpandableStringExpressionAst] -or
-    $Element -is [Management.Automation.Language.ConstantExpressionAst]
+    $Element -is [Management.Automation.Language.ConstantExpressionAst] -or
+    (Test-PowerShellConstantList -Element $Element)
 }
 
 # The variables a PowerShell input fills from a command's output: an assignment or a foreach over one, and $_ in a
@@ -358,11 +378,13 @@ function Get-PowerShellVariableName {
 }
 
 # One argument of a PowerShell command with its variables taken out, as if each were empty: a string's nested
-# expressions removed ("--for${null}ce" is "--force"), and $null for an argument that is only a variable.
+# expressions removed ("--for${null}ce" is "--force"), and $null for an argument that is only a variable. A list of
+# plain strings is its text as written, the other way a native program may get it (Test-PowerShellConstantList).
 function ConvertTo-PowerShellPlainWord {
     param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Element)
 
     if ($Element -is [Management.Automation.Language.VariableExpressionAst]) { return $null }
+    if (Test-PowerShellConstantList -Element $Element) { return $Element.Extent.Text }
     if ($Element -is [Management.Automation.Language.ExpandableStringExpressionAst]) {
         $value = $Element.Value
         foreach ($nested in $Element.NestedExpressions) { $value = $value.Replace($nested.Extent.Text, '') }
