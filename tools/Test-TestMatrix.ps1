@@ -44,10 +44,19 @@ $script:Parts = @(
 # two agree). A solution with a layer needs an Architecture.Tests project, where those tests are compiled.
 $script:LayerEndings = '.Domain', '.Contracts', '.Application', '.Infrastructure', '.Api', '.Web', '.Presentation'
 
-# Each shared kind of test project, by its name's ending, and what the message calls the tests it holds.
+# Each shared kind of test project, by its name's ending, and what the message says the part needs.
 $script:SharedKinds = @{
-    Functional = [pscustomobject]@{ Pattern = '*.FunctionalTests'; Tests = 'functional tests' }
-    Integration = [pscustomobject]@{ Pattern = '*.IntegrationTests'; Tests = 'integration tests' }
+    Functional = [pscustomobject]@{ Pattern = '*.FunctionalTests'; Needs = 'needs functional tests' }
+    Integration = [pscustomobject]@{ Pattern = '*.IntegrationTests'; Needs = 'needs integration tests' }
+    E2E = [pscustomobject]@{ Pattern = '*.E2E.Tests'; Needs = 'is a web UI and needs browser tests' }
+}
+
+# A web UI's own files: Razor components (.razor) or Razor pages and views (.cshtml). Its browser tests are UI-002's.
+$script:WebUiExtensions = '.razor', '.cshtml'
+
+function Test-WebUiProject([string] $ProjectFile) {
+    [bool] (Get-ProjectOwnFile -Folder (Split-Path -Parent $ProjectFile) | Where-Object Extension -In $script:WebUiExtensions |
+            Select-Object -First 1)
 }
 
 function Test-LayerProject([string] $Name) {
@@ -65,21 +74,26 @@ function Get-TestMatrixProblem {
             }
         })
     $names = @($projects | ForEach-Object Name)
+    # The file system's own path, not a PowerShell drive's or one relative to here, which .NET can't read.
+    $solutionFile = (Resolve-Path -LiteralPath $Solution).ProviderPath
     $production = @($projects | Where-Object { -not (Test-TestSideProject -Name $_.Name) })
 
     $layered = @($production | Where-Object { Test-LayerProject -Name $_.Name } | ForEach-Object Name | Sort-Object)
     if ($layered -and -not ($names | Where-Object { $_ -like '*.Architecture.Tests' })) {
-        New-Problem -File $Solution -Message "The solution has layered projects ($($layered -join ', ')) and no *.Architecture.Tests project: add one (TST-003)."
+        New-Problem -File $solutionFile -Message "The solution has layered projects ($($layered -join ', ')) and no *.Architecture.Tests project: add one (TST-003)."
     }
 
     foreach ($project in $production) {
         # A listed project that isn't there is a broken solution, which breaks no rule and always fails.
         if (-not (Test-Path -LiteralPath $project.FullPath -PathType Leaf)) {
-            New-Problem -File $Solution -Rule '' -Message "$($project.Path) is in the solution but isn't there; fix the solution file."
+            New-Problem -File $solutionFile -Rule '' -Message "$($project.Path) is in the solution but isn't there; fix the solution file."
             continue
         }
-        $needs = @($script:Parts | Where-Object { $project.Name.EndsWith($_.Ending, [StringComparison]::OrdinalIgnoreCase) } |
-                ForEach-Object Needs | Select-Object -Unique)
+        # Rows combine: a layer that is also a web UI needs what each needs.
+        $needs = @(
+            $script:Parts | Where-Object { $project.Name.EndsWith($_.Ending, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object Needs
+            if (Test-WebUiProject -ProjectFile $project.FullPath) { 'E2E' }
+        ) | Select-Object -Unique
         foreach ($kind in $needs) {
             if ($kind -eq 'Unit') {
                 $unit = "$($project.Name).Tests"
@@ -90,7 +104,7 @@ function Get-TestMatrixProblem {
             }
             $shared = $script:SharedKinds[$kind]
             if (-not ($names | Where-Object { $_ -like $shared.Pattern })) {
-                New-Problem -File $project.FullPath -Message "$($project.Name) needs $($shared.Tests), and the solution has no $($shared.Pattern) project: add one (TST-003)."
+                New-Problem -File $project.FullPath -Message "$($project.Name) $($shared.Needs), and the solution has no $($shared.Pattern) project: add one (TST-003)."
             }
         }
     }
