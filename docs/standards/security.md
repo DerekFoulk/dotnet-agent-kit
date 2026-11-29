@@ -4,7 +4,7 @@ rules:
   - id: SEC-001
     statement: "No secrets in the repo: no keys, tokens, passwords or connection strings with credentials, in any file or commit."
     why: "A committed secret must be treated as leaked, even after deletion (SEC-016 has what OWASP and GitHub say to do once one is exposed)."
-    layer: floor
+    layer: owner
     basis: preference
     status: accepted
     strength: must
@@ -22,7 +22,7 @@ rules:
   - id: SEC-002
     statement: "Agents never read, print or store secrets, and never retrieve credentials from browsers or password managers; sign-in is always the owner's step."
     why: "Floor rule; the owner once suggested agents read keys from a password manager, and the floor says no."
-    layer: floor
+    layer: owner
     basis: preference
     status: accepted
     strength: must
@@ -76,7 +76,7 @@ rules:
   - id: SEC-005
     statement: "A repo marked commercial uses no package whose license isn't free for commercial use."
     why: "License compliance is a floor item; freelance work is commercial."
-    layer: floor
+    layer: owner
     basis: preference
     status: accepted
     strength: must

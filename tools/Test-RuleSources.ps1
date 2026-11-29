@@ -9,9 +9,9 @@
     in docs/adr) or "<URL>, retrieved YYYY-MM-DD". Basis 'authority' needs a URL source and 'preference' an
     owner or ADR source. Enforcement is a list of parts, each with kind (gate or advisory), in (kit, app or
     both) and how (ADR-0063). Ids are unique.
-    ADR-0082: an authority rule cites pages only (URLs), has layer outside or floor, and stores quotes: for each
+    ADR-0082: an authority rule cites pages only (URLs), has layer outside, and stores quotes: for each
     cited page, the page's own words with that source's URL and retrieval date, one contiguous passage each. A
-    preference has layer owner or floor. Every rule in force names its scope: core, or app types from app-types.yml in
+    preference, a kit default, has layer owner. There is no floor layer (ADR-0090 decision 16). Every rule in force names its scope: core, or app types from app-types.yml in
     the same folder (never every one; ADR-0084).
     ADR-0090: every rule in force has a strength, must, should or consider. An authority must needs a must-word in a
     quote, and a kit (preference) must needs ratified, the owner's move to must.
@@ -36,7 +36,8 @@ Import-Module -Name (Join-Path $PSScriptRoot 'KitFrontMatter.psm1') -Force
 
 $script:RequiredFields = 'id', 'statement', 'layer', 'basis', 'status', 'sources', 'enforcement'
 $script:AllowedValues = [ordered]@{
-    layer  = 'floor', 'owner', 'outside'
+    # ADR-0090 decision 16 (the owner, 2026-11-29): owner is the kit's defaults, outside the quoted authorities; no floor.
+    layer  = 'owner', 'outside'
     basis  = 'authority', 'preference'
     # ADR-0090: strength replaces 'proposed'; a rule is in force (accepted) or retired.
     status = 'accepted', 'retired'
@@ -140,9 +141,9 @@ function Get-StrengthProblem {
     }
 }
 
-# ADR-0082: layer says whose rule it is. An authority's rule is the outside layer and a preference is the owner's;
-# a floor rule (law, safety, security, privacy, licenses) can be either.
-$script:LayersForBasis = @{ authority = @('outside', 'floor'); preference = @('owner', 'floor') }
+# ADR-0082: layer says whose rule it is. An authority's rule is the outside layer and a preference is the kit's default,
+# the owner layer (ADR-0090 decision 16).
+$script:LayersForBasis = @{ authority = @('outside'); preference = @('owner') }
 
 function Get-RatifiedProblem {
     param([Parameter(Mandatory)] [System.Collections.IDictionary] $Rule, [Parameter(Mandatory)] [string] $AdrPath)
@@ -433,7 +434,9 @@ function Get-RuleSourceProblem {
             }
             foreach ($field in $script:AllowedValues.Keys) {
                 if ($rule.Contains($field) -and (Test-Present $rule[$field]) -and "$($rule[$field])" -notin $script:AllowedValues[$field]) {
-                    $replaced = if ($field -eq 'status' -and "$($rule[$field])" -eq 'proposed') { ": strength replaced it, so a rule in force is accepted, at the strength its source's words give (ADR-0090)" } else { '' }
+                    $replaced = if ($field -eq 'status' -and "$($rule[$field])" -eq 'proposed') { ": strength replaced it, so a rule in force is accepted, at the strength its source's words give (ADR-0090)" }
+                    elseif ($field -eq 'layer' -and "$($rule[$field])" -eq 'floor') { ": there is no floor layer; a developer's preferences rank above the kit's defaults, which rank above the authorities (ADR-0090 decision 16)" }
+                    else { '' }
                     New-Problem -File $file.Name -RuleId $ruleId -Message "$field '$($rule[$field])' must be one of: $($script:AllowedValues[$field] -join ', ')$replaced"
                 }
             }
