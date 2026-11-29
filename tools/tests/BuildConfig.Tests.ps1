@@ -458,6 +458,20 @@ Describe 'Repo build configuration' -Tag 'Build' {
             $build.Output | Should -Match "warning $Diagnostic"
         }
 
+        # dotnet format --verify-no-changes fails on a compiler warning such as a nullable one, so CI's format check
+        # leaves out the IDs that stay warnings, and the build's warning shows them instead.
+        It 'passes the format check, which leaves out the IDs that stay warnings, where a plain dotnet format fails' {
+            $workspace = New-FixtureWorkspace -Fixture 'NullableViolation'
+            $PSNativeCommandUseErrorActionPreference = $false
+            dotnet restore $workspace --nologo *> $null
+            $LASTEXITCODE | Should -Be 0
+
+            dotnet format $workspace --verify-no-changes --no-restore *> $null
+            $LASTEXITCODE | Should -Not -Be 0 -Because 'the plain check fails on CS8600'
+            $output = & pwsh -NoProfile -File (Join-Path $repoRoot 'tools' 'Invoke-FormatCheck.ps1') -Path $workspace 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $output
+        }
+
         # The table is discovery data, so it reaches the test as a parameter.
         It 'marks a fixture as warning exactly when a should rule, and no must rule, lists its diagnostic' -ForEach @(@{ Rows = $violations }) {
             $warnings = Get-WarningDiagnostic -Path (Join-Path $repoRoot 'tools' 'rule-strength.json')

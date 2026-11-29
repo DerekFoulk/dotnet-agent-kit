@@ -480,7 +480,8 @@ Describe 'Shared CI for app repos' {
             (Get-JobStep $jobs['ui'] 'Build (zero warnings)')['run'] | Should -Be 'dotnet build $env:FILTER --no-restore --configuration Release -warnaserror'
             $format = Get-JobStep $jobs['ui'] 'Format check'
             $format['if'] | Should -Be "runner.os == 'Windows'"
-            $format['run'] | Should -Be 'dotnet format $env:FILTER --verify-no-changes --no-restore'
+            # ADR-0090 decision 13: the kit's script leaves out the IDs that stay warnings.
+            $format['run'] | Should -Be '& "$env:KIT/tools/Invoke-FormatCheck.ps1" -Path $env:FILTER'
             $deprecated = Get-JobStep $jobs['ui'] 'Deprecated packages'
             $deprecated['if'] | Should -Be "runner.os == 'Windows'"
             $deprecated['run'] | Should -Match 'Test-DeprecatedPackages\.ps1" -Path \$env:FILTER'
@@ -574,7 +575,8 @@ Describe 'Shared CI for app repos' {
             $count['run'] | Should -Match 'Get-SolutionProjectCount\.ps1" -Solution \$env:SOLUTION\) - \$ui\.Count'
             (Get-JobStep $required 'Restore (locked)')['run'] | Should -Be 'dotnet restore "$FILTER" --locked-mode'
             (Get-JobStep $required 'Build (zero warnings)')['run'] | Should -Match '^dotnet build "\$FILTER" '
-            (Get-JobStep $required 'Format check')['run'] | Should -Match '^dotnet format "\$FILTER" '
+            (Get-JobStep $required 'Format check')['shell'] | Should -Be 'pwsh'
+            (Get-JobStep $required 'Format check')['run'] | Should -Be '& "$env:KIT/tools/Invoke-FormatCheck.ps1" -Path $env:FILTER'
             (Get-JobStep $required 'Test with coverage')['run'] | Should -Match ' -- dotnet test --solution \$env:FILTER '
             (Get-JobStep $required 'Coverage gate')['run'] | Should -Match '-Solution \$env:SOLUTION'
             (Get-JobStep $required 'Deprecated packages')['run'] | Should -Match '-Path \$env:FILTER'
