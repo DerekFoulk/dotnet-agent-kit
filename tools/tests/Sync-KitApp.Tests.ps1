@@ -244,7 +244,7 @@ Describe 'Sync-KitApp' {
         $report = Format-KitSyncReport -Result $sync
         $merging = [regex]::Match($report, '(?s)## Before merging(.*)').Groups[1].Value
 
-        $merging | Should -Match 'hard limits \(AGENTS\.md, "Working modes"\) is the owner''s to merge'
+        $merging | Should -Match 'hard limits \(AGENTS\.md, "Working modes"\) waits for the owner''s yes'
         $merging | Should -Match 'git revert -m 1'
         $merging | Should -Not -Match 'guardrails \(AGENTS'
     }

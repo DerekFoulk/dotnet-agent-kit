@@ -33,8 +33,19 @@ Describe 'Rules stated in several places agree' {
             'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'Such a PR merges in auto mode'
         }
         $hardLimitCopies = [ordered]@{
-            'AGENTS.md "Working modes"' = Get-Between $agents 'The hard limits are what keeps these safe' 'The other guardrails'
-            'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'The other guardrails'
+            'AGENTS.md "Working modes"' = Get-Between $agents 'The hard limits are what keeps these safe' 'A change to `\.claude/settings\.json` or the command guard'
+            'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'A change to `\.claude/settings\.json` or the command guard'
+        }
+    }
+
+    # The exemption for a change that only stops a routine prompt holds only where the hard-limit tests exist; an app has
+    # none, so there every change to the settings' asks or the guard waits for the owner (review rounds 2 and 3 of ADR-0100's PR).
+    It 'every copy of the guardrails limits the routine-prompt exemption to the kit: <Item>' -ForEach @(
+        @{ Item = 'is outside the hard limits where those tests exist \(the kit\)' }
+        @{ Item = "Where they don't \(an app\), every change to the settings' asks or the guard is a change to the hard limits" }
+    ) {
+        foreach ($copy in $guardrailCopies.GetEnumerator()) {
+            $copy.Value | Should -Match $Item -Because "$($copy.Key) should say '$Item'"
         }
     }
 
@@ -47,7 +58,7 @@ Describe 'Rules stated in several places agree' {
         @{ Item = 'releases' }, @{ Item = '"release tags" ruleset' }, @{ Item = 'release PRs are the owner''s' }
         @{ Item = 'money and cloud' }, @{ Item = 'deletions' }, @{ Item = 'rewriting history' }, @{ Item = 'git reset --hard' }
         @{ Item = 'git clean' }, @{ Item = 'installs' }, @{ Item = 'visibility' }, @{ Item = 'making a repo public' }, @{ Item = 'their enforcement' }, @{ Item = 'command guard' }
-        @{ Item = 'disableAllHooks' }, @{ Item = 'tests that prove each hard-limit step still asks' }, @{ Item = 'where those tests exist' }
+        @{ Item = 'disableAllHooks' }, @{ Item = 'tests that prove each hard-limit step still asks' }
         @{ Item = '\.gitleaksignore' }, @{ Item = 'this rule' }, @{ Item = '"Always ask"' }, @{ Item = 'GIT-003' }, @{ Item = 'SEC-003' }
     ) {
         foreach ($copy in $hardLimitCopies.GetEnumerator()) {
