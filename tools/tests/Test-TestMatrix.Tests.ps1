@@ -151,6 +151,13 @@ Describe 'Test-TestMatrix.ps1' {
         $messages | Should -BeNullOrEmpty
     }
 
+    # The architecture tests compare endings with StringComparison.Ordinal, so a part is read as they read it.
+    It 'reads a name''s ending with regard to case, as the architecture tests do' {
+        $messages = Get-Message @{ 'App.infrastructure' = @{ 'Store.cs' = 'class Store { }' } }
+
+        $messages | Should -Be @('App.infrastructure has no unit test project: add App.infrastructure.Tests (TST-003).')
+    }
+
     It 'matches a test project''s name without regard to case, as Windows and MSBuild do' {
         $messages = Get-Message @{ 'Tool' = @{ 'Program.cs' = 'return;' }; 'tool.tests' = @{} }
 
