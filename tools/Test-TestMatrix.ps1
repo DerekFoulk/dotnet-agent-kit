@@ -63,7 +63,7 @@ function Test-WebUiProject([string] $ProjectFile) {
 }
 
 function Test-LayerProject([string] $Name) {
-    [bool] ($script:LayerEndings | Where-Object { $Name.EndsWith($_, [StringComparison]::OrdinalIgnoreCase) })
+    [bool] ($script:LayerEndings | Where-Object { $Name.EndsWith($_, [StringComparison]::Ordinal) })
 }
 
 function Get-TestMatrixProblem {
@@ -102,7 +102,7 @@ function Get-TestMatrixProblem {
         # Rows combine: a layer that is also a web UI needs what each needs. A project of no part, neither a layer nor a
         # web UI (a console tool, a worker, a library), is one project and its tests (ARC-009).
         $needs = @(
-            $script:Parts | Where-Object { $project.Name.EndsWith($_.Ending, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object Needs
+            $script:Parts | Where-Object { $project.Name.EndsWith($_.Ending, [StringComparison]::Ordinal) } | ForEach-Object Needs
             if (Test-WebUiProject -ProjectFile $project.FullPath) { 'E2E' }
         )
         if (-not $needs -and -not (Test-LayerProject -Name $project.Name)) { $needs = @('Unit') }
