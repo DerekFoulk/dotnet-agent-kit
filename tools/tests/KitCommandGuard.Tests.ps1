@@ -919,6 +919,13 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'find . -name .env -execdir cat {} \;' }
         @{ Tool = 'Bash'; Command = 'find . -name .env -ok cat {} \;' }
         @{ Tool = 'Bash'; Command = 'find . -name .env -okdir cat {} \;' }
+        # Review round 5: each program's own options (grep has no --ignore-file), and rg's globs of the files it reads.
+        @{ Tool = 'Bash'; Command = 'grep --ignore KEY .env' }
+        @{ Tool = 'Bash'; Command = 'grep --ig KEY .env' }
+        @{ Tool = 'Bash'; Command = 'rg -g .env x .' }
+        @{ Tool = 'Bash'; Command = 'rg --glob=.env x .' }
+        @{ Tool = 'Bash'; Command = 'rg -g.env x .' }
+        @{ Tool = 'Bash'; Command = 'rg --iglob .env x .' }
     ) {
         Invoke-CommandGuard -InputJson (New-HookInput $Tool $Command) -ProjectDir $project | Should -BeLike '*Read(*'
     }
@@ -951,6 +958,9 @@ Describe 'Invoke-CommandGuard for a program that reads a file itself' {
         @{ Tool = 'Bash'; Command = 'grep --exclude-dir=.env -rn KEY docs' }
         @{ Tool = 'Bash'; Command = 'grep --exclude .env -rn KEY docs' }
         @{ Tool = 'Bash'; Command = 'grep --exclude=.env -rn KEY docs' }
+        # rg takes no prefix of a long option, and grep's prefix of several options with no file option is no file.
+        @{ Tool = 'Bash'; Command = 'rg --fil .env x' }
+        @{ Tool = 'Bash'; Command = 'grep --co .env docs' }
         @{ Tool = 'Bash'; Command = 'grep --regexp=.env -rn docs' }
         @{ Tool = 'Bash'; Command = 'find . -path ./.env' }
         @{ Tool = 'PowerShell'; Command = 'findstr .env docs\*.md' }
