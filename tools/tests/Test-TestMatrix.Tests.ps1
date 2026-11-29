@@ -31,9 +31,9 @@ Describe 'Test-TestMatrix.ps1' {
             $solution
         }
 
-        # The messages of the problems the check finds in a solution of these projects.
+        # The messages of the problems the check finds in a solution of these projects, always as an array.
         function Get-Message([hashtable] $Projects) {
-            @(Get-TestMatrixProblem -Solution (New-Solution $Projects) | ForEach-Object Message)
+            , @(Get-TestMatrixProblem -Solution (New-Solution $Projects) | ForEach-Object Message)
         }
 
         # Every layered app needs its Architecture.Tests; the tests of one part add it, so only that part's needs show.
