@@ -70,7 +70,7 @@ Describe 'Rule traits and tags' {
         $indentOf = { param([string] $Line) [regex]::Match($Line, '^\s*').Value.Length }
         $tests = @(foreach ($file in $sources) {
                 $lines = @(Get-Content -LiteralPath $file.FullName)
-                $walkBack = { param($at) $s = $at; while ($s -gt 0 -and $lines[$s - 1] -match '^\s*(\[|//)') { $s-- }; $s }
+                $walkBack = { param($at) $s = $at; while ($s -gt 0 -and $lines[$s - 1] -match '^\s*(\[|//|$)') { $s-- }; $s }
                 $classes = @(for ($i = 0; $i -lt $lines.Count; $i++) {
                         if ($lines[$i] -match '^\s*(\w+\s+)*class\s+\w+' -and $lines[$i] -notmatch '^\s*//') {
                             $start = & $walkBack $i
@@ -132,9 +132,23 @@ Describe 'Rule traits and tags' {
         $missed | Should -BeNullOrEmpty
     }
 
+    # The owner, 2026-11-27 ("Fix gap, keep failing"): SEC-008's and SEC-017's shared host checks fail in every app. A
+    # Rule trait would let an app's profile skip them (SEC-018 and SEC-017 hold only where has-sign-in, and SEC-018's
+    # scope is web-api) or a should rule turn them into warnings, so they name no rule, and a test that names no rule
+    # always fails (Test-TestReport.ps1; review round 11 of PR 152).
+    It 'leaves the shared token and document checks with no Rule trait, so they fail in every app: <Name>' -ForEach @(
+        @{ File = 'TokenTests.cs'; Name = '*' }
+        @{ File = 'OpenApiDocumentTests.cs'; Name = 'TheDocumentSaysEveryProtectedOperationNeedsABearerTokenAndMayAnswer401Or403' }
+    ) {
+        $checks = @($tests | Where-Object { $_.File -eq $File -and $_.Name -like $Name })
+
+        $checks | Should -Not -BeNullOrEmpty
+        @($checks | Where-Object { $_.Rules } | ForEach-Object { "$($_.Name): $($_.Rules -join ', ')" }) | Should -BeNullOrEmpty
+    }
+
     # The lists themselves, as the tests above get them, so a parse break that empties one fails here.
     It 'reads the rules a test names from the gates, so the tests above can''t pass by finding none' -ForEach @(@{ Warn = $warnThroughTests; Delegated = $delegations }) {
-        $Warn.Count | Should -BeGreaterThan 0
-        $Delegated.Count | Should -BeGreaterThan 0
+        $Warn.Count | Should -BeGreaterOrEqual 5
+        $Delegated.Count | Should -BeGreaterOrEqual 4
     }
 }
