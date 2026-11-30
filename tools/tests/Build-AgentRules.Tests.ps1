@@ -462,6 +462,27 @@ types:
             Should -Invoke Write-Host -ParameterFilter { "$Object" -match 'out of date: tools/rule-strength\.json' }
         }
 
+        # ADR-0090 decision 17 (the owner, 2026-11-29): a proposal has no gate, so a check that still reports its ID skips
+        # it with a notice; its entry says so, with the scope it names (core when it names none).
+        It 'writes each proposal in docs/proposals to tools/rule-strength.json with the strength proposal' {
+            $root = New-Repo
+            $proposals = Join-Path $root 'docs' 'proposals'
+            New-Item -ItemType Directory -Path $proposals | Out-Null
+            $frontMatter = ConvertTo-Yaml ([ordered]@{ topic = 'security'; proposals = @(
+                        [ordered]@{ id = 'SEC-001'; statement = 'No secrets in the repo.'; strength = 'must'; origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = '2026-11-01, PR 2' }) }
+                        [ordered]@{ id = 'SEC-011'; statement = 'Cap request bodies.'; strength = 'should'; scope = @('web-api'); origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = '2026-11-01, PR 2' }) }
+                    ) })
+            Set-Content -Path (Join-Path $proposals 'security.md') -Value "---`n$frontMatter---`n`n# Security proposals`n"
+
+            Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
+
+            $json = Get-Content -Raw -LiteralPath (Join-Path $root 'tools' 'rule-strength.json') | ConvertFrom-Json -AsHashtable
+            @($json.Keys) | Should -Be @('GIT-001', 'SEC-001', 'SEC-011')
+            $json['SEC-001'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"proposal","scope":["core"],"when":[]}'
+            $json['SEC-011'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"proposal","scope":["web-api"],"when":[]}'
+            Get-Content -Raw -LiteralPath (Join-Path $root '.claude' 'rules' 'security.md') -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        }
+
         It 'writes a rule''s diagnostics to tools/rule-strength.json when it lists any' {
             $root = New-Repo
             $listed = New-Rule -Id 'STY-007' -Statement 'Naming.' -Strength 'should'
