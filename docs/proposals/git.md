@@ -1,15 +1,6 @@
 ---
 topic: git
 proposals:
-  - id: GIT-006
-    statement: "Nobody force-pushes main or deletes it."
-    why: "A part of GIT-003 that agents wrote and the owner never adopted in his own words, so under his policy (2026-11-29) it's a proposal until he adopts or drops it. It came from an earlier project's ADR and the kit's brief §6.6, which ADR-0026's ruleset carries out (he has approved force-pushing main once, to rebuild history); the main protection ruleset still blocks force-pushes and deletion as configuration. GIT-003 keeps the parts in his words: merging by working mode, never a release PR, and his yes for a change to the hard limits."
-    strength: must
-    sources: ["ADR-0026"]
-    origin:
-      - part: "Nobody force-pushes main or deletes it"
-        by: agent
-        proposed: "2026-11-01, the kit's brief §6.6, from an earlier project's ADR 0013"
   - id: GIT-007
     statement: "The 'TDD: red' or 'TDD: green' trailer goes in the commit message's final paragraph, together with any other trailers."
     why: "Git reads only a message's last paragraph as trailers, so a TDD line in a paragraph of its own followed by Co-Authored-By isn't one (ADR-0006). The owner picked the trailer itself, which GIT-005 keeps, from an option that said 'a last line'; where it goes is an agent's detail, so under his policy (2026-11-29) it's a proposal until he adopts or drops it."

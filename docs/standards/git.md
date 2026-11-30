@@ -57,7 +57,7 @@ rules:
     paths: ["**"]
   - id: GIT-003
     statement: "Agents merge a PR only as the working mode allows: in auto mode an agent merges its own once it is ready; in review mode, only when the owner says so for that PR. Agents never merge a release PR, and a change to the hard limits merges only on the owner's yes for that PR."
-    why: "The owner asked for auto mode by default, where the agent merges its own PRs, with an easy way back to review mode, and kept releases his (ADR-0035); he then chose to keep his yes only for changes to the hard limits (\"Yes only for the floor (Recommended)\", 2026-11-29), and to count the asks before making a repo public among them (\"Yes, add it (Recommended)\"). The rest moved to proposals: GIT-006, that nobody force-pushes or deletes main, and GIT-008, that his yes holds while the PR's own change to the hard limits stays as he saw it (ADR-0100), retired 2026-11-29 by his policy (ADR-0090 decision 17). The ruleset that blocks force-pushes and deletion stays as configuration, and changing it still needs his yes."
+    why: "The owner asked for auto mode by default, where the agent merges its own PRs, with an easy way back to review mode, and kept releases his (ADR-0035); he then chose to keep his yes only for changes to the hard limits (\"Yes only for the floor (Recommended)\", 2026-11-29), and to count the asks before making a repo public among them (\"Yes, add it (Recommended)\"). That nobody force-pushes or deletes main is GIT-006, which he adopted on 2026-11-30, and that his yes holds while the PR's own change to the hard limits stays as he saw it (ADR-0100) is proposal GIT-008, both moved out of this rule on 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -87,7 +87,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "merging by mode, backed in review mode by the gh pr merge ask rule Set-AgentMode.ps1 adds to .claude/settings.local.json; finish-work step 5 checks that a PR isn't a release PR (its branch doesn't start with release-please--) before any merge, and no CI check stops an agent's merge. The main protection ruleset, which blocks force-pushes and deletion of main (proposal GIT-006), stays as configuration under the hard limits"
+        how: "merging by mode, backed in review mode by the gh pr merge ask rule Set-AgentMode.ps1 adds to .claude/settings.local.json; finish-work step 5 checks that a PR isn't a release PR (its branch doesn't start with release-please--) before any merge, and no CI check stops an agent's merge. The main protection ruleset, which blocks force-pushes and deletion of main (GIT-006), stays as configuration under the hard limits"
     scope: core
     paths: ["**"]
   - id: GIT-004
@@ -143,6 +143,25 @@ rules:
       - kind: gate
         in: [app]
         how: "ci: app-checks.reusable.yml runs tools/Test-RedGreenOrder.ps1 the same way"
+    scope: core
+    paths: ["**"]
+  - id: GIT-006
+    statement: "Nobody force-pushes main or deletes it."
+    why: "History on main is what every clone and release builds on; a force-push or a deletion loses or rewrites it for everyone. Agents wrote this part of GIT-003 (an earlier project's ADR and the kit's brief, section 6.6, which ADR-0026's ruleset carries out); the owner adopted it on 2026-11-30 (\"This needs to be adopted\"), and it has no onboarding card: the new-app intake never asks about it (ADR-0102's build will record that on the rule). It's one of the hard limits (main's protection)."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: must
+    origin:
+      - part: "Nobody force-pushes main or deletes it"
+        by: agent
+        words: "This needs to be adopted. No card needed, I think."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "ADR-0026"]
+    enforcement:
+      - kind: gate
+        in: [kit, app]
+        how: "ruleset: main protection blocks force-pushes and deletion of main, in the kit and in every app New-KitApp makes; changing it is an ask (AGENTS.md, 'Always ask')"
     scope: core
     paths: ["**"]
 ---

@@ -305,7 +305,7 @@ areas:
       - "ADR-0010"
       - "ADR-0026"
       - "owner, 2026-10-26"
-    rules: [GIT-001, GIT-002, GIT-003, GIT-004, GIT-005, COM-001, COM-007, DOD-003, DOD-005]
+    rules: [GIT-001, GIT-002, GIT-003, GIT-004, GIT-005, GIT-006, COM-001, COM-007, DOD-003, DOD-005]
     gaps:
       - id: GAP-044
         gap: "The asks in .claude/settings.json match a command's text, so a quoted or escaped spelling, joined short options such as git push -qf, or a command inside ( ), @( ) or $( ) gets past them (ADR-0075, Known limits). Closed by ADR-0077: a PreToolUse hook, tools/Invoke-CommandGuard.ps1, resolves each Bash or PowerShell command with PowerShell's own parser or a POSIX tokenizer before it runs. It asks when an ask rule covers the resolved command (its short options split, past Claude Code's wrappers, its paths in plain form), when code runs inside a PowerShell argument, and when a command an ask rule names takes a value built as it runs. Claude Code's sandbox doesn't run on native Windows."
@@ -346,16 +346,16 @@ Each area in the front matter above has:
 | Delivery | 9 | 6 | 3 | 0 | 1 | 8 | 3 |
 | Docs and decisions | 4 | 3 | 1 | 0 | 3 | 1 | 0 |
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
-| Process | 9 | 9 | 0 | 0 | 5 | 4 | 0 |
+| Process | 10 | 10 | 0 | 0 | 6 | 4 | 0 |
 
-**Overall:** 243 rules in force (124 must, 118 should, 1 consider), 66 checked by a tool and 177 advisory; 16 open gaps.
+**Overall:** 244 rules in force (125 must, 118 should, 1 consider), 67 checked by a tool and 177 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
-| Core (every app type) | 130 | 69 | 60 | 1 |
-| ASP.NET Core Web API | 191 | 99 | 91 | 1 |
-| Blazor Web App | 211 | 107 | 103 | 1 |
-| .NET MAUI | 154 | 78 | 75 | 1 |
+| Core (every app type) | 131 | 70 | 60 | 1 |
+| ASP.NET Core Web API | 192 | 100 | 91 | 1 |
+| Blazor Web App | 212 | 108 | 103 | 1 |
+| .NET MAUI | 155 | 79 | 75 | 1 |
 
 Open gaps:
 

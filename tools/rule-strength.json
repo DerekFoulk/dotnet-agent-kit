@@ -1492,7 +1492,7 @@
     "when": []
   },
   "GIT-006": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
