@@ -214,7 +214,9 @@ function Get-PowerShellCommand {
     # itself, and ForEach-Object given a method's name that opens or reads (% ReadToEnd), or one in a variable. A
     # method that neither reads a file nor runs a program (Test-PowerShellSafeCall) doesn't ask, and an [IO.File] or
     # [IO.Directory] method's arguments are checked as the files it reads, as Get-Content's would be.
-    $readsItem = $ast.Find({ param($node) (Test-PowerShellProviderRead -Node $node) -or ($node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and -not (Test-PowerShellSafeCall -Node $node) -and -not (Test-PowerShellFileCall -Node $node)) -or (Test-PowerShellIndirectCall -Node $node) }, $true)
+    # In an input that isn't plain (Test-PowerShellPlain), every method call asks, as on origin/main.
+    $plain = Test-PowerShellPlain -Node $ast
+    $readsItem = $ast.Find({ param($node) (Test-PowerShellProviderRead -Node $node) -or ($node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and -not (Test-PowerShellSafeCall -Node $node) -and -not ($plain -and (Test-PowerShellFileCall -Node $node))) -or (Test-PowerShellIndirectCall -Node $node) }, $true)
     $commandAsts = @($ast.FindAll($isCommand, $true))
     if ($readsItem -and -not $commandAsts.Count) {
         return [pscustomobject]@{ Words = @($readsItem.Extent.Text); PlainWords = @($readsItem.Extent.Text); Built = @(, $null); Inert = @($false); Native = $false; Runs = $readsItem.Extent.Text }
@@ -279,7 +281,7 @@ function Get-PowerShellCommand {
             $builtBy = if ($variable) { $variable.Extent.Text } elseif (-not (Test-PowerShellLiteral -Element $element)) { $element.Extent.Text } else { $null }
             $built.Add($builtBy)
             # Not in an input that sets how PowerShell passes arguments: Legacy mode splits a string at its quotes.
-            $inert.Add([bool] $builtBy -and -not $legacy -and (Test-PowerShellOneString -Element $element))
+            $inert.Add([bool] $builtBy -and -not $legacy -and $plain -and (Test-PowerShellOneString -Element $element))
         }
         while ($inert.Count -lt $words.Count) { $inert.Add($false) }
         $name = $words[$nameAt]
@@ -318,7 +320,7 @@ function Get-PowerShellFixedVariable {
     param([Parameter(Mandatory)] [Management.Automation.Language.ScriptBlockAst] $Ast)
 
     $fixed = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
-    if (-not $Ast.EndBlock -or $Ast.Extent.Text -match '(?i)variable:|\[ref\]|PSDefaultParameterValues|ExecutionContext|PSCmdlet') { return $fixed }
+    if (-not $Ast.EndBlock -or -not (Test-PowerShellPlain -Node $Ast) -or $Ast.Extent.Text -match '(?i)variable:|\[ref\]|PSDefaultParameterValues|ExecutionContext|PSCmdlet') { return $fixed }
     $setter = '^(?i:Invoke-Expression|iex|Set-Variable|sv|New-Variable|nv|Clear-Variable|clv|Remove-Variable|rv|Get-Variable|gv|Tee-Object|tee)$'
     # The provider cmdlets, which can reach the variable: drive through a path built as they run.
     $provider = '^(?i:Set-Content|sc|Add-Content|ac|Clear-Content|clc|New-Item|ni|Set-Item|si|Clear-Item|cli|Remove-Item|ri|del|Rename-Item|rni|Copy-Item|cpi|copy|Move-Item|mi|move|Set-ItemProperty|sp)$'
@@ -332,7 +334,7 @@ function Get-PowerShellFixedVariable {
         if ($name -match $provider -and @($commandAst.CommandElements | Select-Object -Skip 1 | Where-Object { -not (Test-PowerShellLiteral -Element $_) -or $_.Find({ param($n) $n -is [Management.Automation.Language.VariableExpressionAst] }, $true) }).Count) { return $fixed }
         if (@($commandAst.CommandElements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -match $common }).Count) { return $fixed }
     }
-    $automatic = '_', 'PSItem', 'args', 'input', 'Matches', 'this', 'foreach', 'switch', 'PSBoundParameters', 'MyInvocation', 'null', 'true', 'false', 'LASTEXITCODE', 'PSCmdlet'
+    $automatic = $script:AutomaticVariable
     $variables = @($Ast.FindAll({ param($n) $n -is [Management.Automation.Language.VariableExpressionAst] }, $true))
     $assignments = @($Ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] }, $true))
     $loops = @($Ast.FindAll({ param($n) $n -is [Management.Automation.Language.ForEachStatementAst] -or $n -is [Management.Automation.Language.ParameterAst] }, $true))
@@ -571,7 +573,7 @@ $script:PureMethod = @(
 function Test-PowerShellSafeCall {
     param([Parameter(Mandatory)] [Management.Automation.Language.InvokeMemberExpressionAst] $Node)
 
-    if ($Node.Member -isnot [Management.Automation.Language.StringConstantExpressionAst]) { return $false }
+    if ($Node.Member -isnot [Management.Automation.Language.StringConstantExpressionAst] -or -not (Test-PowerShellPlain -Node $Node)) { return $false }
     $member = $Node.Member.Value
     if (-not $Node.Static) {
         if ($member -in 'ForEach', 'Where') {
@@ -701,13 +703,122 @@ function Get-PowerShellRename {
     $rename
 }
 
-# Whether the input a node is in can give any command's name to another command (Get-PowerShellRename). Then no name
-# the guard trusts (NoFileCommand, the current folder's Get-Location) means what it says.
+# Whether the input a node is in can give any command's name to another command (Get-PowerShellRename), or isn't
+# plain (Test-PowerShellPlain). Then no name the guard trusts (NoFileCommand, the current folder's Get-Location) means
+# what it says.
 function Test-PowerShellRenamed {
     param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
 
-    (Get-PowerShellRename -Node $Node).Any
+    -not (Test-PowerShellPlain -Node $Node) -or (Get-PowerShellRename -Node $Node).Any
 }
+
+# The variables PowerShell itself sets or reads, from a clean runspace's Get-Variable (pwsh 7.7, 2026-11-30), with the
+# automatic ones it sets as it runs (about_Automatic_Variables): never read as fixed text, and none an input may assign
+# or read for the guard to call it plain, but for the few routine ones in PlainVariable.
+$script:AutomaticVariable = @(
+    '?', '^', '$', '_', 'args', 'ConfirmPreference', 'DebugPreference', 'EnabledExperimentalFeatures', 'Error',
+    'ErrorActionPreference', 'ErrorView', 'Event', 'EventArgs', 'EventSubscriber', 'ExecutionContext', 'false', 'foreach',
+    'FormatEnumerationLimit', 'HOME', 'Host', 'InformationPreference', 'input', 'IsCoreCLR', 'IsLinux', 'IsMacOS',
+    'IsWindows', 'LASTEXITCODE', 'Matches', 'MaximumHistoryCount', 'MyInvocation', 'NestedPromptLevel', 'null',
+    'OutputEncoding', 'PID', 'PROFILE', 'ProgressPreference', 'PSApplicationOutputEncoding', 'PSBoundParameters',
+    'PSCmdlet', 'PSCommandPath', 'PSCulture', 'PSDebugContext', 'PSDefaultParameterValues', 'PSEdition', 'PSEmailServer',
+    'PSHOME', 'PSItem', 'PSNativeCommandArgumentPassing', 'PSNativeCommandUseErrorActionPreference', 'PSScriptRoot',
+    'PSSenderInfo', 'PSSessionApplicationName', 'PSSessionConfigurationName', 'PSSessionOption', 'PSStyle', 'PSUICulture',
+    'PSVersionTable', 'PWD', 'Sender', 'ShellId', 'StackTrace', 'switch', 'this', 'true', 'VerbosePreference',
+    'WarningPreference', 'WhatIfPreference'
+)
+
+# The automatic variables a plain input may name: read the ones PowerShell sets for a pipeline, a loop, a match or the
+# last program, the environment's folders and platform, and set the preferences that only change how errors and
+# output show, none of which can make a word an option or name a file.
+$script:PlainVariable = @(
+    '_', 'PSItem', 'true', 'false', 'null', 'LASTEXITCODE', 'Matches', 'foreach', 'switch', 'HOME', 'PWD', 'IsWindows',
+    'IsLinux', 'IsMacOS', 'ErrorActionPreference', 'ProgressPreference', 'VerbosePreference', 'WarningPreference',
+    'InformationPreference', 'OutputEncoding', 'PSVersionTable', 'PSNativeCommandUseErrorActionPreference', '?'
+)
+
+# The commands that set a variable, run a string or a script block as code, load code, define an alias or a drive,
+# or start a job: an input that runs one isn't plain. With their built-in aliases.
+$script:CodeCommand = '\A(?i:Invoke-Expression|iex|Set-Variable|set|sv|New-Variable|nv|Clear-Variable|clv|Remove-Variable|rv|Tee-Object|tee|New-PSDrive|ndr|mount|Import-Module|ipmo|Add-Type|Invoke-Command|icm|Start-Job|sajb|Start-ThreadJob|Import-Alias|ipal|Set-Alias|sal|New-Alias|nal|Set-PSBreakpoint|sbp|Register-ObjectEvent|Register-EngineEvent|New-Module|nmo)\z'
+
+# The cmdlets a plain input may hand a script block to: they run it on what comes down the pipe, and its own commands
+# are each judged on their own.
+$script:BlockCommand = '\A(?i:ForEach-Object|foreach|%|Where-Object|where|\?|Sort-Object|sort|Group-Object|group|Select-Object|select|Measure-Object|measure)\z'
+
+# Whether the PowerShell input a node is in is plain (review round 5): made only of what the guard reads, so its cuts
+# (a variable read as fixed text, a pure method, a command whose arguments are never files, the current folder, an
+# inert word) hold in it. It isn't plain when it holds any of these, which can set a variable, rename a command, run
+# code the guard doesn't see, or change how a command binds its parameters, and is then judged as origin/main judged
+# it:
+# - a function, a filter, a class, a data section, a trap, a using statement or a configuration;
+# - a variable on a drive other than env: (variable:, function:, a provider path), a splatted one (@h), or one
+#   PowerShell itself sets that isn't a routine one (PlainVariable): $ExecutionContext, $PSDefaultParameterValues,
+#   $Error, $Host;
+# - an assignment to anything but a plain variable (a property, an index), or to an automatic variable;
+# - a command named only as it runs (& $c), dot-sourced, or one that sets variables, runs code, loads it or defines
+#   aliases and drives (CodeCommand), or given a common parameter that names a variable (-OutVariable);
+# - a string whose value (escapes read) is a path on the Variable, Alias or Function provider, by its drive or
+#   provider-qualified;
+# - a script block anywhere but as an argument of a cmdlet that runs it on the pipe (BlockCommand) or of .ForEach()
+#   or .Where(), so none reaches a delegate or an engine hook;
+# - a cast to a type outside PureType (a delegate, [IO.FileInfo]) or a static member of one that isn't called
+#   (a method group: [IO.File]::ReadAllText).
+function Test-PowerShellPlain {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
+
+    $root = $Node
+    while ($root.Parent) { $root = $root.Parent }
+    $cached = $null
+    if ($script:PlainCache.TryGetValue($root, [ref] $cached)) { return [bool] $cached }
+    $plain = -not $root.Find({ param($n)
+            if ($n -is [Management.Automation.Language.FunctionDefinitionAst] -or $n -is [Management.Automation.Language.DataStatementAst] -or
+                $n -is [Management.Automation.Language.TrapStatementAst] -or $n -is [Management.Automation.Language.TypeDefinitionAst] -or
+                $n -is [Management.Automation.Language.UsingStatementAst] -or $n.GetType().Name -in 'ConfigurationDefinitionAst', 'DynamicKeywordStatementAst') { return $true }
+            if ($n -is [Management.Automation.Language.VariableExpressionAst]) {
+                if ($n.Splatted) { return $true }
+                if ($n.VariablePath.IsDriveQualified) { return $n.VariablePath.DriveName -notmatch '\A(?i:env)\z' }
+                $name = Get-PowerShellVariableName -Variable $n
+                return $name -in $script:AutomaticVariable -and $name -notin $script:PlainVariable
+            }
+            if ($n -is [Management.Automation.Language.AssignmentStatementAst]) {
+                if ($n.Left -isnot [Management.Automation.Language.VariableExpressionAst]) { return $true }
+                return (Get-PowerShellVariableName -Variable $n.Left) -in $script:AutomaticVariable -and (Get-PowerShellVariableName -Variable $n.Left) -notmatch '\A(?i:ErrorActionPreference|ProgressPreference|VerbosePreference|WarningPreference|InformationPreference|OutputEncoding|PSNativeCommandUseErrorActionPreference)\z'
+            }
+            if ($n -is [Management.Automation.Language.CommandAst]) {
+                $name = $n.GetCommandName()
+                if (-not $name -or $n.InvocationOperator -eq 'Dot') { return $true }
+                if (($name -replace '\A.*\\', '') -match $script:CodeCommand) { return $true }
+                return [bool] @($n.CommandElements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -match '\A(?i:OutV|ov\z|PipelineV|pv\z|ErrorV|ev\z|WarningV|wv\z|InformationV|iv\z)' }).Count
+            }
+            if ($n -is [Management.Automation.Language.StringConstantExpressionAst] -or $n -is [Management.Automation.Language.ExpandableStringExpressionAst]) {
+                return [string] $n.Value -match '\A(?i:(?:[\w.]+\\)?(?:variable|alias|function))::?'
+            }
+            if ($n -is [Management.Automation.Language.ScriptBlockExpressionAst]) {
+                $parent = $n.Parent
+                if ($parent -is [Management.Automation.Language.CommandParameterAst]) { $parent = $parent.Parent }
+                if ($parent -is [Management.Automation.Language.CommandAst]) { return -not ($parent.GetCommandName() -and ($parent.GetCommandName() -replace '\A.*\\', '') -match $script:BlockCommand) }
+                return -not ($parent -is [Management.Automation.Language.InvokeMemberExpressionAst] -and -not $parent.Static -and $parent.Member -is [Management.Automation.Language.StringConstantExpressionAst] -and $parent.Member.Value -in 'ForEach', 'Where')
+            }
+            if ($n -is [Management.Automation.Language.ConvertExpressionAst]) {
+                $type = $n.Type.TypeName
+                while ($type -is [Management.Automation.Language.ArrayTypeName]) { $type = $type.ElementType }
+                if ($type -is [Management.Automation.Language.GenericTypeName]) { $type = $type.TypeName }
+                $typeName = ($type.FullName -replace '\A(?i:System\.)', '').ToLowerInvariant()
+                # [ref] lets a method set a variable, which Get-PowerShellFixedVariable already refuses to read as fixed.
+                return $typeName -notin $script:PureType -and $typeName -notin 'pscustomobject', 'ordered', 'object', 'ref'
+            }
+            if ($n -is [Management.Automation.Language.MemberExpressionAst] -and $n.Static -and $n -isnot [Management.Automation.Language.InvokeMemberExpressionAst] -and
+                -not ($n.Parent -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $n.Parent.Expression -eq $n)) {
+                return (Get-PowerShellTypeName -Node $n.Expression) -notin $script:PureType
+            }
+            $false
+        }, $true)
+    $script:PlainCache.AddOrUpdate($root, $plain)
+    $plain
+}
+
+# Each input's Test-PowerShellPlain, by its parse, so one input's many checks read it once.
+$script:PlainCache = [Runtime.CompilerServices.ConditionalWeakTable[object, object]]::new()
 
 # Whether code only computes a value: every command in it is a NoFileCommand, it redirects nothing to a file, and it
 # calls no [IO.File] or [IO.Directory] member that writes, moves or deletes. Its method calls and its commands' words
