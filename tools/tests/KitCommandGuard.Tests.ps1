@@ -826,6 +826,36 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
     # A secret read through a method, a switch or foreach over a command's output, a variable copied from one a
     # command filled, -match's $Matches or a redirection to variable: still asks, as the read of a denied file it is
     # (review rounds 11 to 14).
+    # Review round 1 of the GAP-051 follow-up: a path a command, a method or code builds can name a denied file the
+    # rules can't see, and code in an allowed command's argument can write or delete; each still asks.
+    It 'asks for <Command>, whose built path, write or read the guard can''t check' -ForEach @(
+        @{ Command = "Get-Content (Join-Path `$HOME '.ssh/config')" }
+        @{ Command = "Get-Content -LiteralPath (Join-Path `$env:USERPROFILE '.ssh\id_ed25519')" }
+        @{ Command = "[IO.File]::ReadAllText((Join-Path `$HOME '.ssh/id_rsa'))" }
+        @{ Command = "[IO.File]::ReadAllText([IO.Path]::Combine(`$HOME, '.ssh', 'id_rsa'))" }
+        @{ Command = "`$p = Join-Path `$HOME '.ssh/id_rsa'; Get-Content `$p" }
+        @{ Command = "`$p = Join-Path `$HOME '.ssh/id_rsa'; [IO.File]::ReadAllText(`$p)" }
+        @{ Command = 'Get-Content "$($HOME)/.ssh/id_rsa"' }
+        @{ Command = 'Get-Content (Get-ChildItem -Recurse -Filter *.pem).FullName' }
+        @{ Command = "Get-Content ('.e' + 'nv')" }
+        @{ Command = "`$p = '.e'; gh pr create --body-file ""`$(`$p)nv""" }
+        @{ Command = "[Management.Automation.Language.Parser]::ParseFile('.env', [ref]`$null, [ref]`$null).Extent.Text" }
+        @{ Command = "(Get-Item .env).ForEach('OpenText').ForEach('ReadToEnd')" }
+        @{ Command = "git commit -m ([IO.File]::WriteAllText('.claude/settings.json', '{}'))" }
+        @{ Command = 'git commit -m (git log -1 > .claude/settings.json)' }
+        @{ Command = "git commit -m ('{}' > .claude/settings.json)" }
+        @{ Command = "git commit -m ([IO.Directory]::Delete('src', `$true))" }
+        @{ Command = "git commit -m ([IO.File]::Move('.git/config', 'x'))" }
+        @{ Command = "git commit -m ((Get-ChildItem).ForEach('Delete'))" }
+        @{ Command = "git commit -m (git -c core.fsmonitor=evil status)" }
+        @{ Command = 'git commit -m (git log --output=x.txt)' }
+        @{ Command = 'git commit -m (git show --ext-diff)' }
+        @{ Command = 'Wait-PullRequest -Number @(gh pr list --json number --jq ''.[0].number'')' }
+        @{ Command = '$b = Get-Content docs/x.md -Raw; Add-ReviewReply -Body $b' }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
     It 'asks for <Command>, which reads a denied file through a method or a command''s output' -ForEach @(
         @{ Command = "`$b = [IO.File]::ReadAllText('./.env'); Add-ReviewReply -Body `$b" }
         @{ Command = "foreach (`$b in [IO.File]::ReadAllLines('.env')) { Add-ReviewReply -Body `$b }" }
@@ -861,11 +891,12 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         @{ Command = "`$l = [System.Collections.Generic.List[string]]::new(); `$l.Add('x')" }
         @{ Command = "`$p = 'docs/x.md'; `$t = [IO.File]::ReadAllText(`$p).Replace('a', 'b'); [IO.File]::WriteAllText(`$p, `$t, [Text.UTF8Encoding]::new(`$false))" }
         @{ Command = 'Join-Path (Get-Location) docs' }
-        @{ Command = 'Wait-PullRequest -Number @(gh pr list --json number --jq ''.[0].number'')' }
+        @{ Command = 'pwsh -NoProfile -File ./tools/Invoke-KitTests.ps1 -Path (Get-Location).Path' }
         @{ Command = "Select-String -Path docs/adr/*.md -Pattern 'ADR-0077' -Context 0,2 | ForEach-Object { `$_.Line; `$_.Context.PostContext }" }
         @{ Command = "`$r = gh pr view 167 --json headRefOid | ConvertFrom-Json; `$r.headRefOid.Substring(0,7)" }
         @{ Command = "`$d = Get-Content docs/authorities.yml -Raw; `$d | Where-Object { `$_.Length -gt 0 } | Select-Object -First 1" }
-        @{ Command = '$b = Get-Content docs/x.md -Raw; Add-ReviewReply -Body $b' }
+        @{ Command = "(Get-ChildItem docs).ForEach({ `$_.Name })" }
+        @{ Command = "[Management.Automation.Language.Parser]::ParseInput('git status', [ref]`$null, [ref]`$null)" }
     ) {
         Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
     }
