@@ -470,7 +470,7 @@ types:
             Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
 
             $json = Get-Content -Raw -LiteralPath (Join-Path $root 'tools' 'rule-strength.json') | ConvertFrom-Json -AsHashtable
-            $json['STY-007'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"should","scope":["core"],"when":[],"diagnostics":["IDE0063","IDE0047"]}'
+            $json['STY-007'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"should","scope":["core"],"when":[],"diagnostics":["IDE0063","IDE0047"],"layer":"owner"}'
             $json['GIT-001'].Contains('diagnostics') | Should -BeFalse
         }
 

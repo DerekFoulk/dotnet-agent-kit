@@ -222,4 +222,21 @@ Describe 'KitRuleStrength.psm1' {
             Should -Invoke Write-Host -ModuleName KitRuleStrength -Times 1 -Exactly -ParameterFilter { "$Object" -like '::notice::OPS-004 skipped:*maui*' }
         }
     }
+    # ADR-0090 decisions 13 and 16 (the owner, 2026-11-29): a kit default ranks above an authority, so a diagnostic a kit
+    # rule lists takes the strongest kit rule's strength, and only a diagnostic no kit rule lists takes an authority's.
+    # A retired or consider rule takes no part: neither has a gate.
+    Context 'Select-WarningDiagnostic' {
+        It 'keeps <Id> a <Expected> when <Case>' -ForEach @(
+            @{ Case = 'a kit should and an authority must list it'; Id = 'IDE1'; Expected = 'warning'; Entries = @{ K = @{ strength = 'should'; layer = 'owner'; diagnostics = @('IDE1') }; A = @{ strength = 'must'; layer = 'outside'; diagnostics = @('IDE1') } } }
+            @{ Case = 'a kit must and an authority should list it'; Id = 'IDE1'; Expected = 'error'; Entries = @{ K = @{ strength = 'must'; layer = 'owner'; diagnostics = @('IDE1') }; A = @{ strength = 'should'; layer = 'outside'; diagnostics = @('IDE1') } } }
+            @{ Case = 'a kit should and a kit must list it'; Id = 'IDE1'; Expected = 'error'; Entries = @{ K1 = @{ strength = 'should'; layer = 'owner'; diagnostics = @('IDE1') }; K2 = @{ strength = 'must'; layer = 'owner'; diagnostics = @('IDE1') } } }
+            @{ Case = 'only an authority should lists it'; Id = 'IDE1'; Expected = 'warning'; Entries = @{ A = @{ strength = 'should'; layer = 'outside'; diagnostics = @('IDE1') } } }
+            @{ Case = 'a retired kit must and an authority should list it'; Id = 'IDE1'; Expected = 'warning'; Entries = @{ K = @{ strength = 'retired'; layer = 'owner'; diagnostics = @('IDE1') }; A = @{ strength = 'should'; layer = 'outside'; diagnostics = @('IDE1') } } }
+            @{ Case = 'a kit consider and an authority must list it'; Id = 'IDE1'; Expected = 'error'; Entries = @{ K = @{ strength = 'consider'; layer = 'owner'; diagnostics = @('IDE1') }; A = @{ strength = 'must'; layer = 'outside'; diagnostics = @('IDE1') } } }
+        ) {
+            $warnings = Select-WarningDiagnostic -Entries $Entries
+
+            if ($Expected -eq 'warning') { $warnings | Should -Contain $Id } else { $warnings | Should -Not -Contain $Id }
+        }
+    }
 }
