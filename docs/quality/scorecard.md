@@ -337,7 +337,7 @@ Each area in the front matter above has:
 | Proportion | 4 | 3 | 1 | 0 | 1 | 3 | 0 |
 | Code | 37 | 12 | 25 | 0 | 8 | 29 | 0 |
 | Tests | 12 | 6 | 6 | 0 | 6 | 6 | 2 |
-| Security | 48 | 34 | 14 | 0 | 9 | 39 | 2 |
+| Security | 48 | 34 | 14 | 0 | 10 | 38 | 2 |
 | Reliability | 34 | 19 | 14 | 1 | 3 | 31 | 1 |
 | Observability | 2 | 2 | 0 | 0 | 1 | 1 | 1 |
 | API design | 10 | 2 | 8 | 0 | 5 | 5 | 0 |
@@ -348,7 +348,7 @@ Each area in the front matter above has:
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
 | Process | 9 | 9 | 0 | 0 | 5 | 4 | 0 |
 
-**Overall:** 243 rules in force (125 must, 117 should, 1 consider), 63 checked by a tool and 180 advisory; 16 open gaps.
+**Overall:** 243 rules in force (125 must, 117 should, 1 consider), 64 checked by a tool and 179 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
