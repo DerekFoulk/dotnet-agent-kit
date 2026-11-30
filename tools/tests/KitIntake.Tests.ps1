@@ -108,10 +108,18 @@ Describe 'the intake data' {
             @($kinds.id) | Should -Contain $kind.ToLowerInvariant() -Because "TST-003's matrix has $kind tests"
         }
 
+        # The owner's policy of 2026-11-29: TST-005 keeps the tools he named (Playwright, Locust), which the list must
+        # offer, and proposal TST-017 points to the one list for the rest.
         $toolset = ($rules | Where-Object id -EQ 'TST-005')['statement']
-        $toolset | Should -Match ([regex]::Escape('templates/app-intake.json')) -Because 'TST-005 points to the one list'
+        foreach ($named in 'Playwright', 'Locust') {
+            $toolset | Should -Match "\b$named\b" -Because "TST-005 names $named, in the owner's words"
+            @($tools | ForEach-Object { $_['name'] }) -join ' ' | Should -Match "\b$named\b" -Because "the intake list offers $named, which TST-005 names"
+        }
+        $proposals = (Read-FrontMatter -Path (Join-Path $root 'docs' 'proposals' 'testing.md'))['proposals']
+        $pointer = ($proposals | Where-Object id -EQ 'TST-017')['statement']
+        $pointer | Should -Match ([regex]::Escape('templates/app-intake.json')) -Because 'proposal TST-017 points to the one list'
         foreach ($tool in @($tools | ForEach-Object { $_['name'] })) {
-            $toolset | Should -Not -Match "\b$([regex]::Escape($tool))\b" -Because "TST-005 keeps no copy of the list, such as $tool"
+            $pointer | Should -Not -Match "\b$([regex]::Escape($tool))\b" -Because "TST-017 keeps no copy of the list, such as $tool"
         }
 
         # ADR-0003's "Added:" line names each tool by its package, in backticks, or by its name.
@@ -422,8 +430,9 @@ Describe 'ConvertTo-KitAppProfile' {
     It 'lists the app''s test tools under the heading TST-005 points an app to' {
         Import-Module powershell-yaml
         Import-Module (Join-Path $root 'tools' 'KitFrontMatter.psm1') -Force
-        $rules = (Read-FrontMatter -Path (Join-Path $root 'docs' 'standards' 'testing.md'))['rules']
-        $toolset = ($rules | Where-Object id -EQ 'TST-005')['statement']
+        # Proposal TST-017 holds that pointer since the owner's policy of 2026-11-29.
+        $proposals = (Read-FrontMatter -Path (Join-Path $root 'docs' 'proposals' 'testing.md'))['proposals']
+        $toolset = ($proposals | Where-Object id -EQ 'TST-017')['statement']
 
         $toolset | Should -Match ([regex]::Escape('docs/app-profile.md'))
         $profileText | Should -Match '(?m)^## Test tools$'

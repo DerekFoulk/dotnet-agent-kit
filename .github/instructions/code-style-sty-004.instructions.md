@@ -5,4 +5,4 @@ applyTo: 'Directory.Build.props'
 
 # Code style
 
-- STY-004 (must): Zero warnings: warnings are errors in every build, the .editorconfig's naming rules (IDE1006) and primary constructors (IDE0290) included, except a diagnostic whose deciding rule is a should, which stays a warning so CI shows it without failing: a kit rule's strength decides a diagnostic over an authority's (ADR-0090 decisions 13 and 16); before a pull request is done each one is fixed or labelled where it lives (DOD-001).
+- STY-004 (must): Warnings are errors in every build, CI's included, except a diagnostic only should rules list, which stays a warning so CI shows it without failing; DOD-001 holds fixing or labelling each such warning before a pull request is done.

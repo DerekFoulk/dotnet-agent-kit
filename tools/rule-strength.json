@@ -8,26 +8,23 @@
     "when": []
   },
   "API-002": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
   "API-003": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
   "API-004": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
@@ -95,7 +92,23 @@
     "when": []
   },
   "API-013": {
-    "strength": "must",
+    "strength": "retired",
+    "scope": [
+      "web-api",
+      "blazor"
+    ],
+    "when": []
+  },
+  "API-014": {
+    "strength": "should",
+    "scope": [
+      "web-api",
+      "blazor"
+    ],
+    "when": []
+  },
+  "API-015": {
+    "strength": "should",
     "scope": [
       "web-api",
       "blazor"
@@ -103,7 +116,7 @@
     "when": []
   },
   "ARC-001": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "web-api",
       "blazor"
@@ -111,7 +124,7 @@
     "when": []
   },
   "ARC-002": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "web-api",
       "blazor"
@@ -119,7 +132,7 @@
     "when": []
   },
   "ARC-003": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -133,28 +146,28 @@
     "when": []
   },
   "ARC-005": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "ARC-006": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "ARC-007": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "ARC-008": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -189,7 +202,7 @@
     "when": []
   },
   "ARC-013": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -248,6 +261,27 @@
   },
   "ARC-021": {
     "strength": "should",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "ARC-022": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "ARC-023": {
+    "strength": "should",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "ARC-024": {
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -624,35 +658,35 @@
     "when": []
   },
   "COM-002": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-003": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-004": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-005": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-006": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -660,6 +694,20 @@
   },
   "COM-007": {
     "strength": "must",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "COM-008": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "COM-009": {
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -701,28 +749,28 @@
     "when": []
   },
   "CRF-006": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "CRF-007": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "CRF-008": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "CRF-009": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -750,10 +798,9 @@
     "when": []
   },
   "CRF-013": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
@@ -813,7 +860,56 @@
     "when": []
   },
   "CRF-021": {
-    "strength": "must",
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "CRF-022": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "CRF-023": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "CRF-024": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "CRF-025": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "CRF-026": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "CRF-027": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "CRF-028": {
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -1153,23 +1249,18 @@
     ]
   },
   "DAT-007": {
-    "strength": "must",
-    "scope": [
-      "web-api",
-      "blazor"
-    ],
-    "when": [
-      "has-server-database"
-    ]
-  },
-  "DAT-008": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
-    "when": [
-      "has-database"
-    ]
+    "when": []
+  },
+  "DAT-008": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
   },
   "DAT-009": {
     "strength": "should",
@@ -1296,7 +1387,7 @@
     "when": []
   },
   "DOD-002": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -1310,7 +1401,7 @@
     "when": []
   },
   "DOD-004": {
-    "strength": "must",
+    "strength": "retired",
     "scope": [
       "core"
     ],
@@ -1324,7 +1415,42 @@
     "when": []
   },
   "DOD-006": {
-    "strength": "must",
+    "strength": "retired",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "DOD-007": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "DOD-008": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "DOD-009": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "DOD-010": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "DOD-011": {
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -1360,6 +1486,27 @@
   },
   "GIT-005": {
     "strength": "must",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "GIT-006": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "GIT-007": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "GIT-008": {
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -1519,18 +1666,16 @@
     "when": []
   },
   "OPS-001": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
   "OPS-002": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
@@ -1551,18 +1696,16 @@
     "when": []
   },
   "OPS-005": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
   "OPS-006": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
@@ -1600,7 +1743,7 @@
     "when": []
   },
   "OPS-011": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -1647,15 +1790,22 @@
     ],
     "when": []
   },
+  "OPS-018": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
   "SEC-001": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "SEC-002": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -1669,29 +1819,25 @@
     "when": []
   },
   "SEC-004": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "SEC-005": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
-    "when": [
-      "is-commercial"
-    ]
+    "when": []
   },
   "SEC-006": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
-    "when": [
-      "is-public-repo"
-    ]
+    "when": []
   },
   "SEC-007": {
     "strength": "retired",
@@ -1730,36 +1876,35 @@
     "when": []
   },
   "SEC-011": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api",
-      "blazor"
+      "core"
     ],
     "when": []
   },
   "SEC-012": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "SEC-013": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
-      "web-api"
+      "core"
     ],
     "when": []
   },
   "SEC-014": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "SEC-015": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -1845,6 +1990,42 @@
     ],
     "when": []
   },
+  "SEC-026": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "SEC-027": {
+    "strength": "should",
+    "scope": [
+      "web-api",
+      "blazor"
+    ],
+    "when": []
+  },
+  "SEC-028": {
+    "strength": "must",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "SEC-029": {
+    "strength": "should",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "SEC-030": {
+    "strength": "must",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
   "STY-001": {
     "strength": "retired",
     "scope": [
@@ -1860,7 +2041,7 @@
     "when": []
   },
   "STY-003": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -1871,12 +2052,7 @@
     "scope": [
       "core"
     ],
-    "when": [],
-    "diagnostics": [
-      "IDE1006",
-      "IDE0290"
-    ],
-    "layer": "owner"
+    "when": []
   },
   "STY-005": {
     "strength": "must",
@@ -1915,29 +2091,18 @@
     "layer": "outside"
   },
   "STY-008": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "STY-009": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
-    "when": [],
-    "diagnostics": [
-      "CA1051",
-      "CA1002",
-      "CA2227",
-      "CA1711",
-      "CA2225",
-      "CA1815",
-      "CA1819",
-      "IDE0250"
-    ],
-    "layer": "owner"
+    "when": []
   },
   "STY-010": {
     "strength": "should",
@@ -1947,7 +2112,7 @@
     "when": []
   },
   "STY-011": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2035,7 +2200,7 @@
     "layer": "outside"
   },
   "STY-014": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2049,7 +2214,7 @@
     "when": []
   },
   "STY-016": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2076,29 +2241,57 @@
     ],
     "when": []
   },
-  "SUP-001": {
+  "STY-020": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "STY-021": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "STY-022": {
     "strength": "must",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "STY-023": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "SUP-001": {
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "SUP-002": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "SUP-003": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
     "when": []
   },
   "SUP-004": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2119,7 +2312,7 @@
     "when": []
   },
   "SUP-007": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2156,7 +2349,7 @@
     "when": []
   },
   "SUP-012": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2204,6 +2397,27 @@
     ],
     "when": []
   },
+  "SUP-019": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "SUP-020": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "SUP-021": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
   "TST-001": {
     "strength": "must",
     "scope": [
@@ -2212,7 +2426,7 @@
     "when": []
   },
   "TST-002": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2240,7 +2454,7 @@
     "when": []
   },
   "TST-006": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2275,7 +2489,7 @@
     "when": []
   },
   "TST-011": {
-    "strength": "must",
+    "strength": "proposal",
     "scope": [
       "core"
     ],
@@ -2290,6 +2504,34 @@
   },
   "TST-013": {
     "strength": "should",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "TST-014": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "TST-015": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "TST-016": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "TST-017": {
+    "strength": "proposal",
     "scope": [
       "core"
     ],

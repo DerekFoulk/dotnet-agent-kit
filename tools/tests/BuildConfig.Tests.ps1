@@ -19,9 +19,11 @@ BeforeDiscovery {
     $violations = @(
         @{ Fixture = 'UsesVar'; Diagnostic = 'IDE0008'; Description = 'var where the type isn''t apparent from the right side, because code style is enforced on build (STY-002)' }
         # STY-007 (rules audit, owner 2026-11-12): Microsoft's C# coding conventions and identifier names pages, as gates.
-        @{ Fixture = 'ParameterInPascalCase'; Diagnostic = 'IDE1006'; Description = 'a parameter in PascalCase, where the naming rules ask for camelCase (STY-007)' }
-        @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'IDE1006'; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (the .editorconfig''s setting, which STY-004 keeps an error)' }
-        @{ Fixture = 'PrivateStaticReadonlyUnprefixed'; Diagnostic = 'IDE1006'; Description = 'a private static readonly field without the s_ prefix (STY-007)' }
+        # IDE1006 warns since the owner's policy of 2026-11-29: only STY-007, a should, lists it (proposal STY-020 held
+        # the error).
+        @{ Fixture = 'ParameterInPascalCase'; Diagnostic = 'IDE1006'; Warns = $true; Description = 'a parameter in PascalCase, where the naming rules ask for camelCase (STY-007)' }
+        @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'IDE1006'; Warns = $true; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (the .editorconfig''s setting)' }
+        @{ Fixture = 'PrivateStaticReadonlyUnprefixed'; Diagnostic = 'IDE1006'; Warns = $true; Description = 'a private static readonly field without the s_ prefix (STY-007)' }
         @{ Fixture = 'UsingBlock'; Diagnostic = 'IDE0063'; Warns = $true; Description = 'a using block where a simple using declaration does (STY-007)' }
         @{ Fixture = 'ArrayInitializer'; Diagnostic = 'IDE0300'; Warns = $true; Description = 'an array creation where a collection expression does (STY-007)' }
         @{ Fixture = 'ExplicitNew'; Diagnostic = 'IDE0090'; Warns = $true; Description = 'new with the type repeated where a target-typed new() does (STY-007)' }
@@ -31,7 +33,8 @@ BeforeDiscovery {
         @{ Fixture = 'UndocumentedPublicMember'; Diagnostic = 'CS1591'; Description = 'a public member with no XML documentation comment (STY-008)' }
         # STY-009 (Framework Design Guidelines pass, owner 2026-11-13): the Design, Naming and Usage rules, CA1815 and
         # CA1819 check internal APIs too, so they reach an app whose types CA1515 made internal; and IDE0250.
-        @{ Fixture = 'InternalVisibleField'; Diagnostic = 'CA1051'; Description = 'a visible instance field on an internal type, a Design rule (STY-009)' }
+        # CA1051 warns since the owner's policy of 2026-11-29: only CRF-014, a should, lists it (proposal STY-009 held the error).
+        @{ Fixture = 'InternalVisibleField'; Diagnostic = 'CA1051'; Warns = $true; Description = 'a visible instance field on an internal type, a Design rule (CRF-014)' }
         @{ Fixture = 'InternalIncorrectSuffix'; Diagnostic = 'CA1711'; Description = 'an internal type named with the Impl suffix, a Naming rule (STY-009)' }
         @{ Fixture = 'InternalOperatorWithoutAlternate'; Diagnostic = 'CA2225'; Description = 'an operator on an internal type with no named alternative, a Usage rule (STY-009)' }
         @{ Fixture = 'InternalStructWithoutEquals'; Diagnostic = 'CA1815'; Description = 'an internal struct that doesn''t override Equals (STY-009)' }
@@ -291,8 +294,10 @@ Describe 'Repo build configuration' -Tag 'Build' {
         # Copilot's review of PR #69: .NET doesn't verify signatures during a restore on macOS, and Microsoft advises
         # leaving it so (https://learn.microsoft.com/dotnet/core/tools/nuget-signed-package-verification). SUP-012 says
         # so plainly, and no workflow may turn verification off where it does run (Windows always, Linux by default).
+        # SUP-012 is a proposal since the owner's policy of 2026-11-29 (SUP-018 quotes Microsoft's macOS advice);
+        # nuget.config keeps its signature setting as configuration.
         It 'SUP-012 states its macOS exception' {
-            $text = Get-Content -Raw -Path (Join-Path $repoRoot 'docs' 'standards' 'supply-chain.md')
+            $text = Get-Content -Raw -Path (Join-Path $repoRoot 'docs' 'proposals' 'supply-chain.md')
             $statement = [regex]::Match($text, '(?m)^  - id: SUP-012\r?\n    statement: "(?<s>[^"]+)"').Groups['s'].Value
             $statement | Should -Not -BeNullOrEmpty
             $statement | Should -Match 'macOS'
@@ -856,7 +861,8 @@ Describe 'The sample''s pure assemblies' -Tag 'Build' {
 Describe 'CodeMetricsConfig.txt' {
     It 'sets exactly the limits CRF-008 states' {
         $root = Join-Path $PSScriptRoot '..' '..'
-        $statement = (Select-String -LiteralPath (Join-Path $root 'docs' 'standards' 'craft.md') -Pattern '^\s*statement: "Stay within the metric limits:.*').Line
+        # Proposal CRF-008 since the owner's policy of 2026-11-29; CodeMetricsConfig.txt stays as configuration.
+        $statement = (Select-String -LiteralPath (Join-Path $root 'docs' 'proposals' 'craft.md') -Pattern '^\s*statement: "Stay within the metric limits:.*').Line
         $config = @{}
         foreach ($line in Get-Content -LiteralPath (Join-Path $root 'CodeMetricsConfig.txt')) {
             if ($line -match '^\s*(?<key>CA\d{4}(\(\w+\))?)\s*:\s*(?<limit>\d+)\s*$') { $config[$Matches['key']] = $Matches['limit'] }

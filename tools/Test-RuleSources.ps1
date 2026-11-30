@@ -148,13 +148,10 @@ function Get-StrengthProblem {
 # the owner layer (ADR-0090 decision 16).
 $script:LayersForBasis = @{ authority = @('outside'); preference = @('owner') }
 
-# ADR-0090 decision 17 (the owner, 2026-11-29): the day his one policy settled the carried-over rules. An agent's part
-# he approved by approving the pull request it came in counts up to this day; after it, a part needs his own words.
-$script:PolicyDate = '2026-11-29'
-
 # ADR-0090 decision 17: a kit default says where each of its parts came from. An owner part quotes his words and says
 # when and where ("YYYY-MM-DD, where"), on a day one of the rule's 'owner, YYYY-MM-DD' sources names (CRF-003); an agent
-# part says when and where he approved it, and quotes his adopting words when that was after the policy date.
+# part says when and where he adopted it, and quotes his adopting words. The owner, 2026-11-29: approving or merging a
+# pull request, or a blanket answer, isn't adopting a rule, so an agent part without his words is a proposal instead.
 function Get-OriginProblem {
     param([Parameter(Mandatory)] [System.Collections.IDictionary] $Rule)
 
@@ -183,8 +180,8 @@ function Get-OriginProblem {
             $approved = "$($part['approved'])"
             if ($approved -notmatch '\S') { "an agent part has no 'approved': when and where the owner approved it, as 'YYYY-MM-DD, where'" }
             elseif ($approved -notmatch '^(\S+), \S' -or -not (Test-IsoDate $Matches[1])) { "an agent part's approved '$approved' must read 'YYYY-MM-DD, where'" }
-            elseif (-not $words -and [string]::CompareOrdinal($Matches[1], $script:PolicyDate) -gt 0) {
-                "an agent part approved $($Matches[1]) needs the owner's own words adopting it: approval by a pull request alone counts only up to $($script:PolicyDate) (ADR-0090 decision 17)"
+            elseif (-not $words) {
+                "an agent part has no 'words': the owner's own words adopting this part; approving or merging a pull request, or a blanket answer, isn't adopting it, so without them the part is a proposal (docs/proposals/, ADR-0090 decision 17)"
             }
         }
         else { "an origin part is by '$by', which must be owner or agent" }

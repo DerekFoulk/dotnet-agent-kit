@@ -5,5 +5,4 @@ applyTo: '**'
 
 # Testing
 
-- TST-001 (must): Write the test first: commit it failing on an assertion (red), then commit the change that makes the full suite pass (green), then refactor on green.
-- TST-002 (must): Every plan includes a test list; turn one item at a time into a failing test, never the whole list up front.
+- TST-001 (must): Write the tests first, before the code they exercise: they fail at first, then write the code under test until they pass.

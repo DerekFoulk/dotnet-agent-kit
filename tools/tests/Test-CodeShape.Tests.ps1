@@ -235,7 +235,8 @@ Describe 'Test-CodeShape.ps1' {
         # CRF-008 stated these numbers as aims until the rules audit (D-items, 2026-11-13) left them to CRF-011 alone
         # (CRF-003: one source); a copy in CRF-008 would drift again.
         It "aren't restated in CRF-008" {
-            $craft = Get-Content -Raw (Join-Path $script:kitRoot 'docs/standards/craft.md')
+            # CRF-008 is a proposal since the owner's policy of 2026-11-29.
+            $craft = Get-Content -Raw (Join-Path $script:kitRoot 'docs/proposals/craft.md')
             $statement = [regex]::Match($craft, '(?m)^  - id: CRF-008\r?\n    statement: "(?<s>[^"]+)"').Groups['s'].Value
             $statement | Should -Not -BeNullOrEmpty -Because 'the test must find CRF-008 to check it'
 

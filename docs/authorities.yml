@@ -46,42 +46,12 @@ sources:
       - https://cheatsheetseries.owasp.org/
       - https://api-security.owasp.org/
       - https://github.com/OWASP/
-  - name: RFC Editor
-    publisher: IETF (Internet Engineering Task Force)
-    class: authority
-    covers: HTTP problem details for API errors (RFC 9457)
-    match:
-      - https://www.rfc-editor.org/
   - name: Martin Fowler's site
     publisher: Martin Fowler
     class: practitioner
     covers: YAGNI and evolutionary design
     match:
       - https://martinfowler.com/
-  - name: The Pragmatic Programmer, tips
-    publisher: Andrew Hunt and David Thomas
-    class: practitioner
-    covers: DRY (don't repeat yourself)
-    match:
-      - https://pragprog.com/
-  - name: Principles of OOD, archived
-    publisher: Robert C. Martin
-    class: practitioner
-    covers: SOLID and the package principles
-    match:
-      - http://butunclebob.com/
-  - name: From STUPID to SOLID Code!
-    publisher: William Durand
-    class: practitioner
-    covers: the STUPID anti-patterns
-    match:
-      - https://williamdurand.fr/
-  - name: Wikipedia
-    publisher: Wikipedia contributors
-    class: practitioner
-    covers: summaries of Robert C. Martin's SOLID and acyclic dependencies principles, and Barbara Liskov's substitution principle
-    match:
-      - https://en.wikipedia.org/
   - name: Diátaxis
     publisher: Daniele Procida
     class: practitioner

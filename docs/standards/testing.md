@@ -2,21 +2,22 @@
 topic: testing
 rules:
   - id: TST-001
-    statement: "Write the test first: commit it failing on an assertion (red), then commit the change that makes the full suite pass (green), then refactor on green."
-    why: "The owner is \"a true believer in TDD\"; a test seen failing for the right reason proves it tests something."
+    statement: "Write the tests first, before the code they exercise: they fail at first, then write the code under test until they pass."
+    why: "The owner writes his tests before the code they exercise, sees them fail, then writes the code until they pass, and is \"a true believer in TDD\" (2026-10-26); on 2026-11-29 he kept this rule a must until he checks it. A test seen failing proves it tests something. The rest moved: committing the red and the green separately, the red failing on an assertion, the full suite passing at green, and refactoring on green are proposal TST-014, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17); GIT-005 holds the commit markers."
     layer: owner
     basis: preference
     status: accepted
     strength: must
     origin:
-      - part: "Write the test first: it fails, then the code under test makes it pass"
+      - part: "Write the tests first, before the code they exercise: they fail at first, then the code under test makes them pass"
         by: owner
-        words: "When I am working in my manual workflow, I will write unit tests (at least) and often other type of test (integration, functional, system, UI, etc.) before even starting the code that those tests will exercise... They fail initially, then I write the code under test until the tests turn green (pass)."
+        words: "When I am working in my manual workflow, I will write unit tests (at least) and often other type of test (integration, functional, system, UI, etc.) before even starting the code that those tests will exercise... They fail initially, then I write the code under test until the tests turn green (pass). I'm sure there's a term for that- but I am kind of a freak about that. I REALLY benefitted from TDD in my career (a self-imposed practice) and I am a true believer in TDD. I'd like to see that reflected in this application, if possible."
         said: "2026-10-26, claude.ai 'Automated stock trading software plan'"
-      - part: "Commit the red test and the green change separately, the red failing on an assertion, the green passing the full suite, then refactor on green (Canon TDD, ADR-0018)"
-        by: agent
-        approved: "2026-11-02, PR 2"
-    sources: ["owner, 2026-10-26", "ADR-0018"]
+      - part: "It's a must, pending the owner's check of 2026-11-29"
+        by: owner
+        words: "Yes, all stay as musts - but I want to check them first"
+        said: "2026-11-29, kit session (relayed by the parent session)"
+    sources: ["owner, 2026-10-26", "owner, 2026-11-29"]
     enforcement:
       - kind: gate
         in: [kit]
@@ -29,30 +30,9 @@ rules:
         how: "a change committed with no marker, and a red that crashed instead of failing an assertion, still pass, so test-first itself is advisory"
     scope: core
     paths: ["**"]
-  - id: TST-002
-    statement: "Every plan includes a test list; turn one item at a time into a failing test, never the whole list up front."
-    why: "Canon TDD: converting the whole list first locks in early design choices that later tests show were wrong. An agent took the test list from Kent Beck's Canon TDD and made it a step of every plan (brief D18, ADR-0018), and the owner approved it with the brief."
-    layer: owner
-    basis: preference
-    status: accepted
-    strength: must
-    origin:
-      - part: "Turn one item of a test list at a time into a failing test, never the whole list up front (Kent Beck's Canon TDD, brief D18)"
-        by: agent
-        approved: "2026-11-02, PR 2"
-      - part: "Every plan includes the test list"
-        by: agent
-        approved: "2026-11-02, PR 2"
-    sources: ["ADR-0018"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "the start-work and plan-checklist skills require a test list, and start-work's plan review checks the plan has one before any code; no tool can judge a plan"
-    scope: core
-    paths: ["**"]
   - id: TST-003
-    statement: "Each part of an app gets the test kinds in the brief's test matrix (unit, integration, functional, UI, architecture, contract, mutation), in one test project per production project plus the shared IntegrationTests, FunctionalTests, E2E.Tests and Architecture.Tests projects."
-    why: "The owner wants complete coverage of all test types, to the extent that is best practice. An agent wrote the matrix of kinds for each part and the project layout (brief section 6.7), and the owner approved them with the brief and asked for a check that an app has its test projects."
+    statement: "Each part of an app is covered by every kind of test, to the extent that is best practice, among them the kinds the owner named (unit, integration, functional, UI), and a check confirms that an app has each of its test projects and the necessary tests."
+    why: "The owner wants complete coverage of all test types, to the extent that is best practice (2026-10-25), named unit, integration, functional and UI tests among them (2026-11-11), and asked for a check that an app has its test projects and the necessary tests (2026-11-11); on 2026-11-29 he kept this rule a must until he checks it. The rest moved: the brief's test matrix of which kinds each part gets, architecture, contract and mutation tests among them, and the project layout are proposal TST-015, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -60,24 +40,21 @@ rules:
     origin:
       - part: "Each part of an app gets every kind of test, to the extent that's best practice"
         by: owner
-        words: "I want complete coverage of all test types (to the extent that is considered best practice/standard/convention)."
+        words: "Test gates: Not sure what you're asking, but I want complete coverage of all test types (to the extent that is considered best practice/standard/convention)."
         said: "2026-10-25, StarCitizenCcuTool session 7d44c7a2"
       - part: "The kinds include unit, integration, functional and UI tests"
         by: owner
-        words: "we are ensuring that the solution is covered by unit, integration, functional, UI, etc. tests, right? Load testing would be desirable as well!"
+        words: "Will the kit ask the user which test frameworks will be used for all of the test types the solution will need? Also, we are ensuring that the solution is covered by unit, integration, functional, UI, etc. tests, right? Load testing would be desirable as well! What do we have in-place as far as these matters?"
         said: "2026-11-11, kit session 90a76337"
-      - part: "Mutation and architecture tests among the kinds"
-        by: agent
-        approved: "2026-10-26, claude.ai 'Automated stock trading software plan'"
-        words: "As long as they don't introduce too much overhead- I'd be interested in trying them out!"
-      - part: "Which kinds each part gets (the brief's test matrix), contract tests among them"
-        by: agent
-        approved: "2026-11-02, PR 2"
-      - part: "One test project per production project plus the shared IntegrationTests, FunctionalTests, E2E.Tests and Architecture.Tests projects"
-        by: agent
-        approved: "2026-11-11, kit session 90a76337"
+      - part: "A check confirms that an app has each of its test projects and the necessary tests"
+        by: owner
         words: "Can we make something check that an app actually has each of those test projects (and the necessary tests)?"
-    sources: ["owner, 2026-10-25", "owner, 2026-10-26", "owner, 2026-11-11", "ADR-0058"]
+        said: "2026-11-11, kit session 90a76337"
+      - part: "It's a must, pending the owner's check of 2026-11-29"
+        by: owner
+        words: "Yes, all stay as musts - but I want to check them first"
+        said: "2026-11-29, kit session (relayed by the parent session)"
+    sources: ["owner, 2026-10-25", "owner, 2026-11-11", "owner, 2026-11-29", "ADR-0099"]
     enforcement:
       - kind: gate
         in: [kit]
@@ -94,24 +71,18 @@ rules:
     scope: core
     paths: ["**/*.csproj", "**/*Tests*/**"]
   - id: TST-004
-    statement: "Coverage gates: 100% line coverage for pure domain assemblies, 95% for application assemblies, 90% overall; mutation score 85% (nightly)."
-    why: "An agent proposed these thresholds, first in one project's plan and then as kit defaults, and the owner ratified them on 2026-11-04. Microsoft warns that a high coverage goal can be counterproductive; the agent recommended keeping these on purpose, for the full rigor the brief sets (brief §2), and the owner agreed (2026-11-13). The mutation score checks that the tests catch wrong code, not just run it."
+    statement: "Coverage gates: CI fails below 100% line coverage for pure domain assemblies, 95% for application assemblies and 90% overall."
+    why: "An agent proposed these thresholds, first in one project's plan and then as kit defaults, and asked whether to ratify them and make CI fail below those numbers; the owner picked \"Ratify and enforce\" (2026-11-04). Microsoft warns that a high coverage goal can be counterproductive. The mutation score of 85%, which the question named only as later, moved to proposal TST-016, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
     origin:
-      - part: "Line coverage minimums: 100% for pure domain assemblies, 95% for application assemblies, 90% overall"
+      - part: "Line coverage minimums, 100% for pure domain assemblies, 95% for application assemblies and 90% overall, with CI failing below them"
         by: agent
-        approved: "2026-11-04, kit session 90a76337, his answer to the agent's question whether to ratify the coverage gate"
-      - part: "Mutation score 85%, nightly"
-        by: agent
-        approved: "2026-11-04, kit session 90a76337, the same answer"
-      - part: "Keep the numbers over Microsoft's warning against an overly ambitious coverage goal"
-        by: agent
-        approved: "2026-11-13, kit session 90a76337"
-        words: "Yes to both"
-    sources: ["owner, 2026-11-01", "owner, 2026-11-04", "ADR-0039", "owner, 2026-11-12", "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-17"]
+        words: "Ratify and enforce (Recommended)"
+        approved: "2026-11-04, kit session 90a76337, his answer to the agent's question whether to ratify the coverage gate and make CI fail below those numbers"
+    sources: ["owner, 2026-11-04", "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices"
         retrieved: "2026-11-17"
@@ -120,14 +91,11 @@ rules:
       - kind: gate
         in: [kit, app]
         how: "ci: tools/Test-CoverageGate.ps1 in dotnet-ci.reusable.yml fails a build below the line-coverage minimums, leaving out test and benchmarks projects (tools/tests/Test-CoverageGate.Tests.ps1, ADR-0062)"
-      - kind: advisory
-        in: [kit, app]
-        how: "mutation.reusable.yml runs Stryker.NET nightly and fails below a mutation score of 85% (ADR-0039, tools/tests/MutationCi.Tests.ps1); it isn't a required check, so a low score shows as a failed nightly run, not a blocked pull request"
     scope: core
     paths: ["**/*Tests*/**"]
   - id: TST-005
-    statement: "Use the kit's test toolset: in the kit, the tools templates/app-intake.json lists for each test type (TST-007 keeps that list); in an app, the ones its docs/app-profile.md chose from it. A different tool needs an ADR."
-    why: "One toolset, listed in one place. Agents picked most of its tools and the owner approved them; he asked for Playwright over Selenium himself. FluentAssertions is swapped for AwesomeAssertions in commercial repos (ADR-0004), and Locust is the free default for load tests (ADR-0057)."
+    statement: "Browser tests use Playwright rather than Selenium; Locust is the default for load tests; and a new app's intake asks one card: use the kit's test toolset, or a different tool for a test type."
+    why: "The owner much prefers Playwright over Selenium (2026-10-24), took Locust as the free default for load tests (2026-11-12, ADR-0057), and agreed to one intake card for the toolset (2026-11-11, ADR-0058); on 2026-11-29 he kept this rule a must until he checks it. The rest moved: the kit's other tools, the list's home in templates/app-intake.json (TST-007 keeps it), an app's tools from its docs/app-profile.md, and an ADR for a different tool are proposal TST-017, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -135,51 +103,27 @@ rules:
     origin:
       - part: "Playwright, not Selenium, for browser tests"
         by: owner
-        words: "I would much prefer the use of Playwright over Selenium at this point."
+        words: "One thing that I feel is important to state is that I would much prefer the use of Playwright over Selenium at this point."
         said: "2026-10-24, claude.ai 'Star Citizen CCU chain planning'"
-      - part: "The toolset's other tools (xUnit, Moq, FluentAssertions, Bogus, bUnit, Testcontainers, ArchUnitNET, FsCheck, Stryker, WireMock.Net, Respawn, axe, BenchmarkDotNet and the rest)"
+      - part: "Locust as the default for load tests"
         by: agent
-        approved: "2026-11-02, PR 2"
-      - part: "Locust as the free default for load tests"
+        words: "Locust is fine for the default assuming it's the best free option that will run in Azure Load Testing an will do everything we need it to do. ... Okay, sounds good. Go with that."
+        approved: "2026-11-12, kit session 90a76337, his answers to the agent's recommendation of Locust as the default load-test tool"
+      - part: "A new app's intake asks one card: use the kit's test toolset, or a different tool for a test type"
         by: agent
-        approved: "2026-11-12, kit session 90a76337"
-        words: "Okay, sounds good. Go with that."
-      - part: "An app uses the tools its docs/app-profile.md chose from the kit's list"
-        by: agent
-        approved: "2026-11-11, kit session 90a76337"
         words: "I think that sounds okay. Let's roll with that for now."
-      - part: "The list lives in templates/app-intake.json, which TST-005 points to"
-        by: agent
-        approved: "2026-11-13, kit session 90a76337"
-        words: "Yes to both"
-      - part: "A different tool needs an ADR"
-        by: agent
-        approved: "2026-11-02, PR 2"
-    sources: ["ADR-0003", "ADR-0057", "ADR-0058", "owner, 2026-10-24"]
+        approved: "2026-11-11, kit session 90a76337, his answer to the agent's \"Use the kit's test toolset? (Yes / I need a different tool for...)\" card"
+      - part: "It's a must, pending the owner's check of 2026-11-29"
+        by: owner
+        words: "Yes, all stay as musts - but I want to check them first"
+        said: "2026-11-29, kit session (relayed by the parent session)"
+    sources: ["owner, 2026-10-24", "owner, 2026-11-11", "owner, 2026-11-12", "owner, 2026-11-29", "ADR-0057", "ADR-0058"]
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "no check stops a project from adding another test package; central package management keeps versions in one reviewed file, where code review checks for the ADR. (tools/tests/KitIntake.Tests.ps1 checks the intake list is complete, which is TST-007's gate, not this rule's)"
+        how: "no check stops a project from adding another test package; central package management keeps versions in one reviewed file, where code review checks the toolset. (tools/tests/KitIntake.Tests.ps1 checks the intake list is complete, which is TST-007's gate, not this rule's)"
     scope: core
     paths: ["Directory.Packages.props", "**/*.csproj"]
-  - id: TST-006
-    statement: "Every kit script and check has Pester tests, written first."
-    why: "Scripts are code. An agent applied the owner's test-first rule (TST-001) to the kit's own scripts and checks (ADR-0011), and the owner approved it with the brief."
-    layer: owner
-    basis: preference
-    status: accepted
-    strength: must
-    origin:
-      - part: "Every kit script and check has Pester tests, written first"
-        by: agent
-        approved: "2026-11-02, PR 2"
-    sources: ["owner, 2026-11-01", "ADR-0011"]
-    enforcement:
-      - kind: advisory
-        in: [kit]
-        how: "CI runs every Pester test (kit-checks.reusable.yml), but no check shows that each script has tests or that they were written first"
-    scope: core
-    paths: ["tools/**"]
   - id: TST-007
     statement: "The kit's list of test tools lives only in templates/app-intake.json: each kind of test, its tools, each tool's license and its cost label (Free, Free tier or Paid, with the price, its source and the date checked unless Free); every default is Free, or free for a non-commercial app (FluentAssertions 8, ADR-0004; ARC-012, the cost rule), and anything else that names test tools is checked against it or points to it."
     why: "One source for the tools the new-app intake offers and the standard names (CRF-003); the owner wants paid options listed with their price beside a free default."
@@ -294,41 +238,6 @@ rules:
         in: [kit, app]
         how: "no analyzer checks a test's shape; code review checks, the nightly mutation score (TST-004) exposes tests that assert too little, and the tdd-cycle skill names these practices"
     paths: ["**/*Tests*/**"]
-  - id: TST-011
-    statement: "The kit's additions to its unit tests, beyond Microsoft's best practices (TST-010, TST-013): write each test name in the three parts TST-010 recommends, the method, the scenario and the expected behavior, without underscores (AddRejectsAMissingRequestByName); arrange, act and assert in every test, as TST-013 recommends; keep try out of a test; shared setup is a helper method, not a constructor every test runs, even when every test needs the same initialization (this departs from TST-010's \"for synchronous initialization, prefer the constructor\": the kit's tests don't); and bring time, randomness and other outside state in through seams, TimeProvider for the clock (TST-010 asks for a seam where production code calls static references such as DateTime.Now)."
-    why: "The kit keeps names without underscores, an agent's recommendation the owner accepted (2026-11-09) and what CA1707 asks of every name, in place of Microsoft's Method_Scenario_ExpectedBehavior; the other points tighten TST-010 in the same spirit, so a test reads the same in every repo. Shared setup in a helper method, not a constructor every test runs, is an agent's wording the owner accepted before the rule was split (2026-11-13), and goes further than Microsoft's page, which prefers the constructor for synchronous initialization that every test in a class needs. Microsoft's page recommends arrange, act and assert (TST-013), the three-part names and a seam for static references such as the clock (TST-010); the kit makes each of them a must in every test."
-    layer: owner
-    basis: preference
-    status: accepted
-    strength: must
-    origin:
-      - part: "Test names written without underscores"
-        by: agent
-        approved: "2026-11-09, kit session 90a76337"
-        words: "For everything except the 3 replies here, I accept your recommendations..."
-      - part: "Every test name in the three parts TST-010 recommends, and arrange, act and assert in every test, as TST-013 recommends"
-        by: agent
-        approved: "2026-11-13, kit session 90a76337"
-        words: "Yes to both"
-      - part: "Keep try out of a test"
-        by: agent
-        approved: "2026-11-13, kit session 90a76337"
-        words: "Yes to both"
-      - part: "Shared setup is a helper method, not a constructor every test runs"
-        by: agent
-        approved: "2026-11-13, kit session 90a76337"
-        words: "Yes to both"
-      - part: "Time, randomness and other outside state come in through seams in every test, TimeProvider for the clock"
-        by: agent
-        approved: "2026-11-13, kit session 90a76337"
-        words: "Yes to both"
-    sources: ["owner, 2026-11-09", "owner, 2026-11-12"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "no analyzer checks a test's shape; code review checks, and ARC-008's ban gates the clock"
-    scope: core
-    paths: ["**/*Tests*/**"]
   - id: TST-012
     statement: "Avoid ordering unit tests: it's best practice, and ideally the order in which they run should not matter."
     why: "Tests that depend on each other fail for reasons the failing test doesn't show, and can't run alone or in parallel."
@@ -375,7 +284,7 @@ rules:
 
 # Testing
 
-Test-first at every level (ADR-0018). The test matrix in brief §6.7 sets which kinds of test each part of an app gets. "Acceptance test" names a purpose, not a kind of test: a test written from a requirement, usually at the functional or UI level. It's tagged with its requirement rather than given its own folder.
+Test-first at every level (TST-001, ADR-0018). The test matrix in brief §6.7, now a proposal (TST-015 in `docs/proposals/testing.md`), sets which kinds of test each part of an app gets. "Acceptance test" names a purpose, not a kind of test: a test written from a requirement, usually at the functional or UI level. It's tagged with its requirement rather than given its own folder.
 
 ## Test tools
 
@@ -393,7 +302,7 @@ Some host settings hold in every app the same way too: the health endpoints (OPS
 
 ## Mutation testing
 
-`.github/workflows/mutation.yml` runs Stryker.NET nightly with the kit's `.config/stryker-config.json` and fails below a mutation score of 85% (TST-004, ADR-0039). Then `Test-MutationReport.ps1` checks that every kill came from a test that reached the mutant, so a test that fails whatever is mutated can't fake a high score. Each run that gets as far as a report uploads it as a `mutation-report` artifact, which lists each surviving mutant.
+`.github/workflows/mutation.yml` runs Stryker.NET nightly with the kit's `.config/stryker-config.json` and fails below a mutation score of 85% (ADR-0039; the 85% is proposal TST-016, in `docs/proposals/testing.md`). Then `Test-MutationReport.ps1` checks that every kill came from a test that reached the mutant, so a test that fails whatever is mutated can't fake a high score. Each run that gets as far as a report uploads it as a `mutation-report` artifact, which lists each surviving mutant.
 
 An app needs no Stryker install, config file or tool manifest of its own: the shared workflow reads the version and settings from the kit at its pinned commit. The report artifact shows each survivor's line and change, which is what a local run would show, so apps get no local setup until one is needed (YAGNI). The kit itself has a tool manifest for working on the kit's own settings (the kit's [AGENTS.md](https://github.com/DerekFoulk/dotnet-agent-kit/blob/main/AGENTS.md#commands), Commands).
 

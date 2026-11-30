@@ -2,8 +2,8 @@
 topic: git
 rules:
   - id: GIT-001
-    statement: "Pull requests merge into main with a merge commit; squash and rebase merges are disabled."
-    why: "Keeps each red and green commit and the PR boundary in history; an agent-chosen rebase merge once forced three history rewrites."
+    statement: "Pull requests merge into main with a merge commit (no fast-forward); squash and rebase merges are disabled."
+    why: "The owner's own practice: merge commits with no fast-forward and no squashing, and no rebase merges, so history tells the story as it happened and keeps each red and green commit and the PR boundary; an agent-chosen rebase merge once forced three history rewrites. It stays a must while he checks it (2026-11-29)."
     layer: owner
     basis: preference
     status: accepted
@@ -15,9 +15,13 @@ rules:
         said: "2026-10-26, claude.ai 'Automated stock trading software plan'"
       - part: "Rebase merges disabled"
         by: owner
-        words: "I am not a huge fan of the rebase and merge"
+        words: "I have always used GitFlow with no fast-forward merges. I am not a huge fan of the rebase and merge"
         said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
-    sources: ["owner, 2026-10-26", "ADR-0007"]
+      - part: "It's a must, pending the owner's check of 2026-11-29"
+        by: owner
+        words: "Yes, all stay as musts - but I want to check them first"
+        said: "2026-11-29, kit session (relayed by the parent session)"
+    sources: ["owner, 2026-10-26", "owner, 2026-11-29", "ADR-0007"]
     enforcement:
       - kind: gate
         in: [kit, app]
@@ -25,8 +29,8 @@ rules:
     scope: core
     paths: ["**"]
   - id: GIT-002
-    statement: "Work on short-lived branches from main (GitHub Flow); every change reaches main through a pull request, never a direct push."
-    why: "An agent recommended GitHub Flow, which fits continuously delivered software, and the owner accepted it in place of the GitFlow he had asked for; the pull-request-only clause is an agent's, which he approved with PR 65."
+    statement: "Work in GitHub Flow: each change on a short-lived branch from main, merged into main through a pull request, never pushed to main directly."
+    why: "An agent recommended GitHub Flow, which fits continuously delivered software, and the owner chose it in place of the GitFlow he had used (\"2) GitHub Flow is fine\"); he then asked for main to require a pull request. It stays a must while he checks it (2026-11-29)."
     layer: owner
     basis: preference
     status: accepted
@@ -34,12 +38,17 @@ rules:
     origin:
       - part: "Work on short-lived branches from main (GitHub Flow)"
         by: agent
-        approved: "2026-10-25, StarCitizenCcuTool session 7d44c7a2"
         words: "2) GitHub Flow is fine"
+        approved: "2026-10-25, StarCitizenCcuTool session 7d44c7a2"
       - part: "Every change reaches main through a pull request, never a direct push"
         by: agent
-        approved: "2026-11-13, PR 65"
-    sources: ["owner, 2026-10-26", "ADR-0007"]
+        words: "Yes: protect main (PR required, the four checks required, linear history) and take PR #2 out of draft."
+        approved: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
+      - part: "It's a must, pending the owner's check of 2026-11-29"
+        by: owner
+        words: "Yes, all stay as musts - but I want to check them first"
+        said: "2026-11-29, kit session (relayed by the parent session)"
+    sources: ["owner, 2026-10-25", "owner, 2026-10-26", "owner, 2026-11-29", "ADR-0007"]
     enforcement:
       - kind: gate
         in: [kit, app]
@@ -47,65 +56,53 @@ rules:
     scope: core
     paths: ["**"]
   - id: GIT-003
-    statement: "Nobody force-pushes main or deletes it (GIT-002 keeps direct pushes out); agents merge a PR only as the working mode allows (in review mode, when the owner says so for that PR), never a release PR, and a change to the hard limits only on the owner's yes for that PR, which holds while the PR's own change to them stays as he saw it."
-    why: "Branch protection was approved in one project; the owner then chose auto mode by default, where the agent merges its own PRs once they're green and reviewed, and kept releases his (ADR-0035). An agent's ADR-0100, which he approved with PR 160, narrowed his yes to the hard limits (secrets, main's protection, releases, money and cloud, deletions, installs, making a repo public, what enforces them, and this rule): every other guardrail change merges in auto mode with its undo on the PR (ADR-0100)."
+    statement: "Agents merge a PR only as the working mode allows: in auto mode an agent merges its own once it is ready; in review mode, only when the owner says so for that PR. Agents never merge a release PR, and a change to the hard limits merges only on the owner's yes for that PR."
+    why: "The owner asked for auto mode by default, where the agent merges its own PRs, with an easy way back to review mode, and kept releases his (ADR-0035); he then chose to keep his yes only for changes to the hard limits (\"Yes only for the floor (Recommended)\", 2026-11-29), and to count the asks before making a repo public among them (\"Yes, add it (Recommended)\"). The rest moved to proposals: GIT-006, that nobody force-pushes or deletes main, and GIT-008, that his yes holds while the PR's own change to the hard limits stays as he saw it (ADR-0100), retired 2026-11-29 by his policy (ADR-0090 decision 17). The ruleset that blocks force-pushes and deletion stays as configuration, and changing it still needs his yes."
     layer: owner
     basis: preference
     status: accepted
     strength: must
     origin:
-      - part: "Nobody force-pushes main or deletes it"
-        by: agent
-        approved: "2026-11-09, kit session 90a76337"
-        words: "For everything except the 3 replies here, I accept your recommendations"
       - part: "Agents merge PRs by working mode: in auto mode, the agent merges its own"
         by: owner
         words: "Can default to a mode where you just keep doing what needs to be done- so I don't have to approve things and I don't have to merge PRs- you do it all?"
         said: "2026-11-08, kit session 90a76337"
       - part: "In review mode, an agent merges only when the owner says so for that PR"
-        by: agent
-        approved: "2026-11-09, kit session 90a76337"
-        words: "For everything except the 3 replies here, I accept your recommendations"
+        by: owner
+        words: "Make it easy for me to switch back to whatever \"mode\" you want to call what we've been doing recently"
+        said: "2026-11-08, kit session 90a76337"
       - part: "Never a release PR"
         by: owner
         words: "I do wish for you to not automatically complete/merge release PRs. I wish to maintain control of releases."
         said: "2026-11-08, kit session 90a76337"
-      - part: "A guardrail change merges only on the owner's yes for that PR"
-        by: agent
-        approved: "2026-11-10, kit session 90a76337"
-        words: "Sounds good. Do so."
-      - part: "Guardrail changes need no yes from him in auto mode"
+      - part: "Agents never merge the release PR"
         by: owner
-        words: "Yeah- don't ask for permissions for changing things like guardrail things and/or the permission prompts from '.claude/settings.json'."
-        said: "2026-11-15, kit session 90a76337"
-      - part: "His yes is kept for the hard limits only, and holds while the PR's own change to them stays as he saw it"
+        words: "DO NOT MERGE THE RELEASE PR"
+        said: "2026-11-09, kit session 90a76337"
+      - part: "A change to the hard limits merges only on the owner's yes for that PR"
         by: agent
-        approved: "2026-11-28, kit session 90a76337, ADR-0100's item 7 (merged in PR 160 on 2026-11-29)"
-    sources: ["ADR-0007", "ADR-0010", "ADR-0035", "owner, 2026-11-09", "owner, 2026-11-10", "owner, 2026-11-28", "ADR-0100", "owner, 2026-11-08", "owner, 2026-11-15"]
+        words: "Yes only for the floor (Recommended)"
+        approved: "2026-11-29, kit session 90a76337"
+    sources: ["owner, 2026-11-08", "owner, 2026-11-09", "owner, 2026-11-29", "ADR-0007", "ADR-0010", "ADR-0035", "ADR-0100"]
     enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "ruleset: main protection blocks force-pushes and deletion"
       - kind: advisory
         in: [kit, app]
-        how: "merging by mode, backed in review mode by the gh pr merge ask rule Set-AgentMode.ps1 adds to .claude/settings.local.json"
+        how: "merging by mode, backed in review mode by the gh pr merge ask rule Set-AgentMode.ps1 adds to .claude/settings.local.json; finish-work step 5 checks that a PR isn't a release PR (its branch doesn't start with release-please--) before any merge, and no CI check stops an agent's merge. The main protection ruleset, which blocks force-pushes and deletion of main (proposal GIT-006), stays as configuration under the hard limits"
     scope: core
     paths: ["**"]
   - id: GIT-004
     statement: "Commit subjects and PR titles are Conventional Commits, with type feat, fix, docs, style, refactor, perf, test, build, ci, chore or revert; ! or BREAKING CHANGE marks a major change. git revert's own 'Revert \"<subject>\"' form is accepted when the reverted subject is."
-    why: "Commit types drive automatic versions (ADR-0019), and the merge commit message is the PR title (ADR-0022)."
+    why: "Commit types drive automatic versions (ADR-0019), and the merge commit message is the PR title (ADR-0022). Agents wrote the rule; the owner adopted it as his own on 2026-11-29."
     layer: owner
     basis: preference
     status: accepted
     strength: must
     origin:
-      - part: "Commit subjects and PR titles are Conventional Commits, with a type prefix and ! or BREAKING CHANGE for a major change"
-        by: agent
-        approved: "2026-11-02, PR 2"
-      - part: "The closed type list (feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert) and git revert's 'Revert \"<subject>\"' form"
-        by: agent
-        approved: "2026-11-04, PR 5"
-    sources: ["ADR-0006", "ADR-0022", "ADR-0027"]
+      - part: "Commit subjects and PR titles are Conventional Commits, with the closed type list, ! or BREAKING CHANGE for a major change, and git revert's 'Revert \"<subject>\"' form"
+        by: owner
+        words: "Yes, adopt it as mine"
+        said: "2026-11-29, kit session (relayed by the parent session)"
+    sources: ["owner, 2026-11-29", "ADR-0006", "ADR-0022", "ADR-0027"]
     enforcement:
       - kind: gate
         in: [kit]
@@ -119,8 +116,8 @@ rules:
     scope: core
     paths: ["**"]
   - id: GIT-005
-    statement: "A test-first commit carries the trailer 'TDD: red' and the commit that makes it pass carries 'TDD: green', in the message's final paragraph."
-    why: "Makes the red-then-green order visible and checkable in history."
+    statement: "A test-first (red) commit carries the trailer 'TDD: red', and the commit that makes it pass carries 'TDD: green'."
+    why: "Makes the red-then-green order of the owner's own test-first practice visible and checkable in history; he picked the trailer from an agent's options. Where the trailer goes in the message moved to proposal GIT-007, retired 2026-11-29 by his policy (ADR-0090 decision 17). It stays a must while he checks it (2026-11-29)."
     layer: owner
     basis: preference
     status: accepted
@@ -130,13 +127,15 @@ rules:
         by: owner
         words: "They fail initially, then I write the code under test until the tests turn green (pass)."
         said: "2026-10-26, claude.ai 'Automated stock trading software plan'"
-      - part: "Mark the red and green commits with the trailer 'TDD: red' or 'TDD: green', so their order is checkable in history"
+      - part: "Mark the red and green commits with the trailer 'TDD: red' or 'TDD: green'"
         by: agent
-        approved: "2026-11-02, kit session 90a76337, choosing the agent's recommended trailer"
-      - part: "The trailer goes in the message's final paragraph"
-        by: agent
-        approved: "2026-11-02, PR 2"
-    sources: ["owner, 2026-11-01", "ADR-0006", "owner, 2026-10-26"]
+        words: "Trailer: TDD: red (Recommended)"
+        approved: "2026-11-02, kit session 90a76337"
+      - part: "It's a must, pending the owner's check of 2026-11-29"
+        by: owner
+        words: "Yes, all stay as musts - but I want to check them first"
+        said: "2026-11-29, kit session (relayed by the parent session)"
+    sources: ["owner, 2026-10-26", "owner, 2026-11-02", "owner, 2026-11-29", "ADR-0006"]
     enforcement:
       - kind: gate
         in: [kit]
@@ -161,4 +160,4 @@ TDD: red
 Co-Authored-By: ...
 ```
 
-Trailers must share the final paragraph. Git reads only the last paragraph as trailers, so a `TDD:` line in its own paragraph followed by `Co-Authored-By:` isn't one (ADR-0006). The red→green check also accepts the line anywhere in the body, so build steps 1 and 2 still count.
+Put the trailer in the final paragraph (proposal GIT-007, `docs/proposals/git.md`): git reads only the last paragraph as trailers, so a `TDD:` line in its own paragraph followed by `Co-Authored-By:` isn't one (ADR-0006). The red→green check also accepts the line anywhere in the body, so build steps 1 and 2 still count.

@@ -20,9 +20,12 @@ Describe 'Rules stated in several places agree' {
         }
 
         $agents = Read-Text 'AGENTS.md'
+        # The owner's policy of 2026-11-29: SEC-003 holds the asks in his words, and proposal SEC-026 the rest, so the
+        # two together are the copy "Always ask" agrees with.
+        $sec026 = Get-Between (Read-Text 'docs/proposals/security.md') 'id: SEC-026\s+statement:' '\r?\n'
         $askCopies = [ordered]@{
             'AGENTS.md "Always ask"' = Get-Between $agents 'In both modes, ask the owner first before you:' '\r?\n\r?\n'
-            'SEC-003'                = Get-Between (Read-Text 'docs/standards/security.md') 'id: SEC-003\s+statement:' '; in review mode'
+            'SEC-003'                = (Get-Between (Read-Text 'docs/standards/security.md') 'id: SEC-003\s+statement:' '; and agents never') + ' ' + (Get-Between $sec026 '' '; and in review mode')
             'README "both modes"'    = Get-Between (Read-Text 'README.md') 'In both modes, the agent asks before:' '\r?\n\r?\n'
         }
         # The guardrails, as two lists in each copy: the hard limits, which wait for the owner's yes, then the others,
@@ -92,7 +95,8 @@ Describe 'Rules stated in several places agree' {
     # 2026-11-07). The ask lists used to say "ask first", which contradicted GIT-003 (rules audit, C1).
     It 'no copy of the "always ask" list offers to ask before a release' {
         foreach ($copy in $askCopies.GetEnumerator()) {
-            $copy.Value | Should -Not -Match 'release' -Because "$($copy.Key) shouldn't offer to ask: agents never do it"
+            # SEC-003 names how releases are guarded among the hard limits a change to which waits for the owner's yes.
+            $copy.Value -replace '\(these asks, and how secrets and releases are guarded\)', '' | Should -Not -Match 'release' -Because "$($copy.Key) shouldn't offer to ask: agents never do it"
         }
     }
 
@@ -114,11 +118,11 @@ Describe 'Rules stated in several places agree' {
     }
 
     # SEC-003 is one sentence, so this list is checked against it rather than generated (ADR-0065).
-    It 'AGENTS.md "Also ask in review mode" and SEC-003''s review part both name <Item>' -ForEach @(
+    It 'AGENTS.md "Also ask in review mode" and proposal SEC-026''s review part both name <Item>' -ForEach @(
         @{ Item = 'dependenc' }, @{ Item = '\bCI\b' }, @{ Item = 'repo settings' }, @{ Item = 'outside (this|the) repo' }
     ) {
         $agentsReview = Get-Between $agents 'In review mode, also ask the owner first before you:' '\r?\n\r?\n'
-        $secReview = Get-Between (Read-Text 'docs/standards/security.md') 'in review mode, also before' ';'
+        $secReview = Get-Between $sec026 'in review mode, also before' '\."'
         $agentsReview | Should -Match $Item -Because "AGENTS.md's review-mode list should name '$Item'"
         $secReview | Should -Match $Item -Because "SEC-003's review part should name '$Item'"
     }

@@ -24,13 +24,13 @@ rules:
     paths: ["**/*.cs"]
 
   - id: ASP-002
-    statement: "Never store passwords or other sensitive data in configuration provider code or in plain text configuration files, and don't use production secrets in development or test environments. Secrets shouldn't be deployed with the app. Using environment variables to store a production connection string is recommended against, as it's not the most secure approach. In complex app configuration scenarios, grouping and reading related hierarchical configuration data with the Options pattern is recommended."
-    why: "A secret in a configuration file, in code or shipped with the app can be read by anyone who gets those files. OPS-006 and SEC-001 cover validating options and keeping secrets out of the repo."
+    statement: "Never store passwords or other sensitive data in source code or configuration files, in configuration provider code or in plain text configuration files, and never store secrets in a configuration file such as appsettings.json, which might get checked in to a source code repository; don't use production secrets in development or test environments. Secrets shouldn't be deployed with the app. Using environment variables to store a production connection string is recommended against, as it's not the most secure approach. In complex app configuration scenarios, grouping and reading related hierarchical configuration data with the Options pattern is recommended."
+    why: "A secret in a configuration file, in code or shipped with the app can be read by anyone who gets those files. Since 2026-11-29 it also holds the part of SEC-001 (now a proposal) that Microsoft states: no secrets in source code or configuration files. Proposals OPS-006 and SEC-001 hold the kit's additions: validating options, and no secret in any file or commit of any repo."
     layer: outside
     basis: authority
     status: accepted
     strength: must
-    sources: ["https://learn.microsoft.com/aspnet/core/fundamentals/configuration?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/security?view=aspnetcore-10.0, retrieved 2026-11-17"]
+    sources: ["https://learn.microsoft.com/aspnet/core/fundamentals/configuration?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0, retrieved 2026-11-29", "https://learn.microsoft.com/aspnet/core/security?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/fundamentals/configuration?view=aspnetcore-10.0"
         retrieved: "2026-11-17"
@@ -42,8 +42,14 @@ rules:
         retrieved: "2026-11-17"
         text: "In complex app configuration scenarios, we recommend grouping and reading related hierarchical configuration data using the Options pattern."
       - source: "https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-11-29"
         text: "Secrets shouldn't be deployed with the app."
+      - source: "https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0"
+        retrieved: "2026-11-29"
+        text: "Never store passwords or other sensitive data in source code or configuration files."
+      - source: "https://learn.microsoft.com/aspnet/core/security/app-secrets?view=aspnetcore-10.0"
+        retrieved: "2026-11-29"
+        text: "Never store secrets in a configuration file such as appsettings.json, which might get checked in to a source code repository."
       - source: "https://learn.microsoft.com/aspnet/core/security?view=aspnetcore-10.0"
         retrieved: "2026-11-17"
         text: "We recommend against using environment variables to store a production connection string as it's not the most secure approach."
@@ -51,7 +57,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks configuration files and provider code for secrets, and that settings are read through options classes; SEC-001's secret scan gates secrets in the repo"
+        how: "code review checks configuration files and provider code for secrets, and that settings are read through options classes; the gitleaks secret scan and GitHub secret scanning, configuration under the hard limits, stop a secret reaching the repo"
     paths: ["**/appsettings*.json", "**/Program.cs", "**/*.cs"]
 
   - id: ASP-003
