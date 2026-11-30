@@ -1546,6 +1546,30 @@ Describe 'Get-CommandGuardDecision after review round 5 of the GAP-051 follow-up
         Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
 
+    # B6 and B7: a cmdlet between the value and Select-String still gives it a file, while a lister written out in
+    # full is read as the tree it lists, as grep -r is, so a search of docs/ doesn't ask and one of ~/.ssh does.
+    It 'asks for <Command>, whose pipe gives a reader a denied file' -ForEach @(
+        @{ Command = "Write-Output (Join-Path `$HOME '.ssh/id_rsa') | Get-ItemProperty | Select-String ." }
+        @{ Command = "[IO.Path]::Combine(`$HOME, '.ssh', 'id_rsa') | Get-ItemProperty | Select-String ." }
+        @{ Command = 'Get-ChildItem ~/.ssh | Select-String .' }
+        @{ Command = 'Get-ChildItem -Recurse -Filter *.pem | Get-Content' }
+        @{ Command = 'gci -r -Filter .env | Get-Content | gh pr create --title x --body-file -' }
+        @{ Command = '$k = Get-ChildItem ~/.ssh; $k | Select-String .' }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    It 'leaves <Command> to the rules: the tree it lists holds no denied file' -ForEach @(
+        @{ Command = "Get-ChildItem -Recurse -Filter *.md docs | Select-String -Pattern 'ADR-0077'" }
+        @{ Command = "gci -r *.cs | sls 'TODO'" }
+        @{ Command = "Get-ChildItem tools -Filter *.ps1 | Select-String 'param'" }
+        @{ Command = "`$files = Get-ChildItem tools -Filter *.ps1; `$files | Select-String 'Mandatory'" }
+        @{ Command = 'Get-Item tools/KitCommandGuard.psm1 | Format-Hex | Select-Object -First 2' }
+        @{ Command = 'Get-ChildItem docs/adr -Filter *.md | Get-Content | Measure-Object -Line' }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
+    }
+
     It 'asks for <Command>, whose mode switch a default parameter value makes' -ForEach @(
         @{ Command = "`$PSDefaultParameterValues.Add('*:Mode', 'Review'); ./tools/Set-AgentMode.ps1" }
     ) {
