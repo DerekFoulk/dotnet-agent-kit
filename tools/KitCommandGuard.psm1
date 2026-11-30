@@ -298,7 +298,17 @@ function Get-PowerShellCommand {
         if (-not $runs -and -not $noFile) {
             $runs = $commandAst.Find({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and $filled.Contains((Get-PowerShellVariableName -Variable $node)) }, $true)
         }
-        if (-not $runs) { $runs = Get-PowerShellPipedItem -CommandAst $commandAst -Listed $listed }
+        if (-not $runs) {
+            $piped = Get-PowerShellPipedItem -CommandAst $commandAst -Listed $listed
+            if ($piped -is [Management.Automation.Language.Ast]) { $runs = $piped }
+            elseif ($piped) {
+                # The tree a written-out lister gives the reader, as a search of it the Read deny rules check; a
+                # recursive filter (<folder>/**/<filter>) goes apart, as Below, since a glob in a folder isn't a path.
+                $tree = [string[]] @($piped.TreeRead | Where-Object { $_ -notmatch '/\*\*/' })
+                $below = [string[]] @($piped.TreeRead | Where-Object { $_ -match '/\*\*/' })
+                [pscustomobject]@{ Words = $tree; PlainWords = $tree; Built = [object[]]::new($tree.Count); Inert = [bool[]]::new($tree.Count); Native = $false; Runs = $null; Below = $below }
+            }
+        }
         [pscustomobject]@{
             Words      = $words.ToArray()
             PlainWords = $plainWords.ToArray()
@@ -898,16 +908,96 @@ function Get-PowerShellPipedItem {
     # runs doesn't count here: routine inputs make folders that way and pipe to Out-Null (New-Item -Force "$d\x" |
     # Out-Null), and origin/main's guard didn't ask for a piped cmdlet either (ADR-0077's Known limits).
     $rename = Get-PowerShellRename -Node $CommandAst
-    if ($name -in $script:PipedPathReader -or $rename.Unknown -or $rename.Names.Contains($name)) { return $before[0] }
-    if ($name -in 'get-content', 'gc', 'cat', 'type') {
-        return @($before | Where-Object { $_ -isnot [Management.Automation.Language.CommandAst] -or -not (Test-PowerShellProgram -CommandAst $_) }) | Select-Object -First 1
+    if ($rename.Unknown -or $rename.Names.Contains($name)) { return $before[0] }
+    $giver = $null
+    if ($name -in $script:PipedPathReader) { $giver = $before[0] }
+    elseif ($name -in 'get-content', 'gc', 'cat', 'type') {
+        $giver = @($before | Where-Object { $_ -isnot [Management.Automation.Language.CommandAst] -or -not (Test-PowerShellProgram -CommandAst $_) }) | Select-Object -First 1
     }
-    if ($name -in 'select-string', 'sls', 'format-hex', 'fhx') {
+    elseif ($name -in 'select-string', 'sls', 'format-hex', 'fhx') {
+        # What lists items, in it or in a variable such a command filled, and any other cmdlet but a NoFileCommand,
+        # Get-Content or a script, whose objects can carry a file's PSPath (Get-ItemProperty; review round 5).
         $lists = { param($n) ($n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -and ($n.GetCommandName() -replace '\A.*\\', '').ToLowerInvariant() -in $script:ItemLister) -or
             ($n -is [Management.Automation.Language.VariableExpressionAst] -and $Listed.Contains((Get-PowerShellVariableName -Variable $n))) }
-        return @($before | Where-Object { $_.Find($lists, $true) }) | Select-Object -First 1
+        $gives = { param($e) $e -is [Management.Automation.Language.CommandAst] -and -not (Test-PowerShellProgram -CommandAst $e) -and -not (Test-PowerShellNoFileCommand -CommandAst $e) -and
+            $e.GetCommandName() -and ($e.GetCommandName() -replace '\A.*\\', '') -notmatch '\A(?i:Get-Content|gc|cat|type)\z|[\\/]|\.psm?1\z' }
+        $giver = @($before | Where-Object { $_.Find($lists, $true) -or (& $gives $_) }) | Select-Object -First 1
     }
-    $null
+    if (-not $giver) { return $null }
+    # A lister written out in full that starts the pipe, with nothing but NoFileCommands after it, reads the tree it
+    # lists: the deny rules check that tree, as grep -r's (review round 5), instead of asking.
+    $tree = if ($giver -eq $before[0]) { Get-PowerShellListerTree -Element $giver }
+    if ($null -ne $tree -and -not @($before | Select-Object -Skip 1 | Where-Object { $_ -isnot [Management.Automation.Language.CommandAst] -or -not (Test-PowerShellNoFileCommand -CommandAst $_) }).Count) {
+        return [pscustomobject]@{ TreeRead = $tree }
+    }
+    $giver
+}
+
+# The words of a search that reads the tree a lister lists, for the Read deny rules to check, from a pipeline element
+# that is Get-ChildItem or Get-Item (ItemLister) with every argument written out, or a variable the input sets once to
+# such a lister's output alone; $null for anything else. Its paths are -Path, -LiteralPath or its first operand ("."
+# when none), each with its -Filter or -Include (Get-ChildItem's second operand) after it, below "**" with -Recurse or
+# -Depth: Get-ChildItem -Recurse -Filter *.pem is read as Select-String over ./**/*.pem.
+function Get-PowerShellListerTree {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Element)
+
+    $lister = $Element
+    if ($Element -is [Management.Automation.Language.CommandExpressionAst] -and $Element.Expression -is [Management.Automation.Language.VariableExpressionAst]) {
+        $root = $Element
+        while ($root.Parent) { $root = $root.Parent }
+        $variableName = Get-PowerShellVariableName -Variable $Element.Expression
+        $sets = @($root.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left -is [Management.Automation.Language.VariableExpressionAst] -and (Get-PowerShellVariableName -Variable $n.Left) -eq $variableName }, $true))
+        if ($sets.Count -ne 1 -or $sets[0].Right -isnot [Management.Automation.Language.PipelineAst] -or @($sets[0].Right.PipelineElements).Count -ne 1) { return $null }
+        $lister = $sets[0].Right.PipelineElements[0]
+    }
+    if ($lister -isnot [Management.Automation.Language.CommandAst] -or -not $lister.GetCommandName() -or
+        ($lister.GetCommandName() -replace '\A.*\\', '').ToLowerInvariant() -notin $script:ItemLister) { return $null }
+    $text = { param($e)
+        if ($e -is [Management.Automation.Language.StringConstantExpressionAst]) { return , @($e.Value) }
+        if ($e -is [Management.Automation.Language.ArrayLiteralAst] -and -not @($e.Elements | Where-Object { $_ -isnot [Management.Automation.Language.StringConstantExpressionAst] }).Count) { return , @($e.Elements.Value) }
+        $null
+    }
+    $paths = [Collections.Generic.List[string]]::new()
+    $filters = [Collections.Generic.List[string]]::new()
+    $recurse = $false
+    $operand = 0
+    $elements = @($lister.CommandElements | Select-Object -Skip 1)
+    for ($i = 0; $i -lt $elements.Count; $i++) {
+        $e = $elements[$i]
+        if ($e -is [Management.Automation.Language.CommandParameterAst]) {
+            $parameter = $e.ParameterName
+            if ($parameter -match '\A(?i:Recurse|r|Depth)\z') { $recurse = $true }
+            $valued = $parameter -match '\A(?i:Path|LiteralPath|PSPath|LP|Filter|Include|Exclude|Depth|Attributes|ErrorAction|ea|WarningAction|wa|InformationAction|infa|OutBuffer|ob)\z'
+            if (-not $valued) {
+                # A switch (File, Directory, Force, Name, Hidden), or its value joined to it (-Recurse:$true).
+                if ($e.Argument -and -not (Test-PowerShellLiteral -Element $e.Argument)) { return $null }
+                continue
+            }
+            $value = if ($e.Argument) { $e.Argument } elseif ($i + 1 -lt $elements.Count) { $i++; $elements[$i] }
+            if ($null -eq $value) { return $null }
+            if ($parameter -match '\A(?i:Depth|Attributes|ErrorAction|ea|WarningAction|wa|InformationAction|infa|OutBuffer|ob|Exclude)\z') {
+                if (-not (Test-PowerShellLiteral -Element $value) -or $value.Find({ param($v) $v -is [Management.Automation.Language.VariableExpressionAst] }, $true)) { return $null }
+                continue
+            }
+            $values = & $text $value
+            if ($null -eq $values) { return $null }
+            if ($parameter -match '\A(?i:Filter|Include)\z') { $filters.AddRange([string[]] $values) } else { $paths.AddRange([string[]] $values) }
+            continue
+        }
+        $values = & $text $e
+        if ($null -eq $values) { return $null }
+        if ($operand -eq 0) { $paths.AddRange([string[]] $values) } elseif ($operand -eq 1) { $filters.AddRange([string[]] $values) } else { return $null }
+        $operand++
+    }
+    if (-not $paths.Count) { $paths.Add('.') }
+    # Select-String's first operand is its pattern, which the deny check skips; the paths after it are files.
+    $words = [Collections.Generic.List[string]]::new([string[]] @('Select-String', '.'))
+    foreach ($path in $paths) {
+        $folder = $path.TrimEnd('\', '/')
+        if (-not $filters.Count) { $words.Add($path); continue }
+        foreach ($filter in $filters) { $words.Add($(if ($recurse) { "$folder/**/$filter" } else { "$folder/$filter" })) }
+    }
+    , $words.ToArray()
 }
 
 # The cmdlets that take -Path from a plain string in the pipeline (ValueFromPipeline) and read, copy or move the file it
@@ -2338,8 +2428,28 @@ function Get-DeniedRead {
     $program = if ($start -lt $Resolved.Words.Count) { $Resolved.Words[$start].Replace('\', '/') } else { '' }
     $program = [regex]::Replace($program.Substring($program.LastIndexOf('/') + 1), '(?i)\.exe\z', '')
     $tree = $program -in $script:TreeReader
-    foreach ($candidate in Get-ReadCandidate -Resolved $Resolved -Tool $Tool -WorkingDirectory $directory -HomeDirectory $homeDirectory) {
+    $below = @(if ($Resolved.PSObject.Properties['Below']) { $Resolved.Below })
+    foreach ($candidate in @($below) + @(Get-ReadCandidate -Resolved $Resolved -Tool $Tool -WorkingDirectory $directory -HomeDirectory $homeDirectory)) {
         $path = if ($candidate -match '\A~(?=[\\/]|\z)') { $homeDirectory + $candidate.Substring(1) } else { $candidate }
+        # A recursive lister's tree with its filter (Get-PowerShellListerTree: <folder>/**/<filter>, Below) meets a
+        # rule when a name the filter matches can be one the rule's last part covers, anywhere below the folder: each
+        # side's globs read as "x" or nothing, matched against the other.
+        if ($candidate -in $below -and $path -match '\A(?<folder>.*)/\*\*/(?<filter>[^/]+)\z') {
+            $folder = $Matches['folder']
+            $filter = [Management.Automation.WildcardPattern]::new($Matches['filter'], [Management.Automation.WildcardOptions]::IgnoreCase)
+            $fromFilter = @(($Matches['filter'] -replace '[*?]', 'x'), ($Matches['filter'] -replace '[*?]', '')) | Where-Object { $_ }
+            foreach ($rule in $rules) {
+                $last = ($rule.Rule -replace '\A\w+\((.*)\)\z', '$1').Replace('\', '/').Split('/')[-1]
+                $fromRule = @(($last -replace '[*?]', 'x'), ($last -replace '[*?]', '')) | Where-Object { $_ -and $filter.IsMatch($_) }
+                foreach ($name in @($fromRule) + @($fromFilter)) {
+                    foreach ($below in "$folder/$name", "$folder/x/$name") {
+                        try { $full = ConvertTo-PosixPath -Path ([IO.Path]::GetFullPath($below, $directory)) } catch { continue }
+                        if ($rule.Regex.IsMatch($full)) { return "$candidate, which the Read deny rule ""$($rule.Rule)"" covers" }
+                    }
+                }
+            }
+            continue
+        }
         try { $full = ConvertTo-PosixPath -Path ([IO.Path]::GetFullPath($path, $directory)) } catch { continue }
         foreach ($rule in $rules) {
             if ($rule.Regex.IsMatch($full) -or ($tree -and $rule.Literal -and $rule.Literal.StartsWith("$full/", [StringComparison]::OrdinalIgnoreCase))) {
