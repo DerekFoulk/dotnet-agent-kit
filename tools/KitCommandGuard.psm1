@@ -100,11 +100,18 @@ function Test-AskedCommand {
     $open = @($built | Where-Object { -not ($_ -lt $inert.Count -and $inert[$_]) })
     $names = @($words[$start]) + @(Get-PlainPathWord -Words @($words[$start]) -WorkingDirectory $WorkingDirectory)
     $rest = @($words | Select-Object -Skip ($start + 1))
-    $places = @(Get-SubcommandPlace -Words $words -Start ($start + 1))
-    # The script pwsh runs is its -File's value, wherever that comes (pwsh -WorkingDirectory . -File x.ps1), spelled
-    # with one dash or two (--file).
+    # The built words that can split into several: in Bash, one with an unquoted expansion, a glob or a brace
+    # expansion ("$W" can't); in PowerShell, any (a variable can hold a list).
+    $splits = if ($Resolved.PSObject.Properties['Shapes']) {
+        @($built | Where-Object { $_ -lt @($Resolved.Shapes).Count -and $Resolved.Shapes[$_] -and (@($Resolved.Shapes[$_].Expansions).Count -or $Resolved.Shapes[$_].Glob -or $Resolved.Shapes[$_].Brace) })
+    }
+    else { $built }
+    $places = @(Get-SubcommandPlace -Words $words -Start ($start + 1) -Open $splits)
+    # The script pwsh runs can be any word after it: the value of -File, or the first word that isn't an option's, which
+    # the guard can't tell apart from an option's value without pwsh's own list of options (review round 9: pwsh
+    # -ExecutionPolicy Bypass -NoProfile "./tools$r").
     if ($words[$start].Replace('\', '/') -match '(?:\A|/)(?i:pwsh|powershell)(?:\.exe)?\z') {
-        $places += @(for ($i = $start + 1; $i + 1 -lt $words.Count; $i++) { if ($words[$i] -match '\A--?(?i:f|fi|fil|file)\z') { $i + 1 } })
+        $places += @(($start + 1)..($words.Count - 1) | Where-Object { $_ -gt $start -and $_ -lt $words.Count })
     }
     $builtSubcommand = [bool] @($places | Where-Object { $Resolved.Built[$_] }).Count
     foreach ($command in $Asked) {
@@ -130,7 +137,12 @@ $script:ValuedGlobalOption = @{
 # value, and again with each option that has no "=" taking the next word as its value. An option of git's or gh's that
 # always takes one (ValuedGlobalOption) takes it in both readings.
 function Get-SubcommandPlace {
-    param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [int] $Start)
+    param(
+        [Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words, [Parameter(Mandatory)] [int] $Start,
+        # The places of built words that can split (review round 9: git -C $x, where $x holds ". reset --hard"): a
+        # valued global option takes such a word only in the reading where every option takes the next word.
+        [int[]] $Open = @()
+    )
 
     $program = ''
     if ($Start -ge 1 -and $Start - 1 -lt $Words.Count) {
@@ -142,7 +154,7 @@ function Get-SubcommandPlace {
         $i = $Start
         while ($i -lt $Words.Count -and $Words[$i].StartsWith('-')) {
             $hasNext = $i + 1 -lt $Words.Count
-            $takes = $hasNext -and ($Words[$i] -cin $always -or ($valued -and -not $Words[$i].Contains('=') -and -not $Words[$i + 1].StartsWith('-')))
+            $takes = $hasNext -and (($Words[$i] -cin $always -and ($i + 1) -notin $Open) -or ($valued -and -not $Words[$i].Contains('=') -and -not $Words[$i + 1].StartsWith('-')))
             $i += if ($takes) { 2 } else { 1 }
         }
         if ($i -lt $Words.Count) { $i }
@@ -459,8 +471,11 @@ function Test-BashNamesIfs {
     # Also a $"…" string and a line continuation, which Bash takes out before it reads a name (I$""FS, I\<newline>FS),
     # and an array subscript built from an expansion, which Bash evaluates as arithmetic that can assign any name
     # (a=( [$x$y=3]=1 ), [[ -v a[$x$y=3] ]]; review round 7).
-    $Command.Contains("`$'") -or $Command.Contains('$"') -or $Command -match '\\\r?\n' -or $Command -match '(?:\w|\(\s*)\[[^\]]*\$' -or
-    ($Command -replace '[''"\\]', '') -match '(?<![A-Za-z0-9_])IFS(?![A-Za-z0-9_])'
+    # And arithmetic Bash runs on a value the guard doesn't read (review round 9): a subscript that names a variable,
+    # whose value Bash evaluates in turn (read z; [[ -v a[z] ]]), or an integer variable Bash evaluates an assignment
+    # to as arithmetic (RANDOM=$x$y=3).
+    $Command.Contains("`$'") -or $Command.Contains('$"') -or $Command -match '\\\r?\n' -or $Command -match '(?:\w|\(\s*)\[[^\]]*[$A-Za-z_]' -or
+    ($Command -replace '[''"\\]', '') -match '(?<![A-Za-z0-9_])(?:IFS|RANDOM|SRANDOM|OPTIND|HISTCMD)(?![A-Za-z0-9_])'
 }
 
 # The variables Bash sets or changes itself as it runs (Bash's manual, "Shell Variables" and "Special Parameters"), so
@@ -506,6 +521,9 @@ function Get-BashFixedVariable {
     $later = @($Commands | Select-Object -Skip $count)
     foreach ($one in $assigned) {
         if ($one.Name -cin $script:BashOwnVariable -or $one.Name -cmatch '\ABASH_') { continue }
+        # A name the run assigns twice keeps the first value when a cd between them fails (review round 9:
+        # r=--force; cd /nonexist && r=x), so neither is its value.
+        if (@($assigned | Where-Object { $_.Name -ceq $one.Name }).Count -gt 1) { continue }
         $text = $one.Value
         if ($text.Length -ge 2 -and $text[0] -in "'", '"') { $text = $text.Substring(1, $text.Length - 2) }
         $fixed[$one.Name] = $text
@@ -530,7 +548,10 @@ function Test-BashSetsName {
         if ($resolved.Runs -and $resolved.Runs -match $named) { return $true }
         $start = Get-BashInnerStart -Words $words
         $program = if ($start -lt $words.Count) { $words[$start] } else { '' }
-        if ($program -cin 'eval', 'source', '.', 'trap') { return $true }
+        # A program built as it runs could be any of these (review round 9: c=eval; $c R=-XDELETE), and an alias
+        # runs text the guard doesn't read as a command (alias s='r=--hard').
+        if ($start -lt $words.Count -and $start -lt @($resolved.Built).Count -and $resolved.Built[$start]) { return $true }
+        if ($program -cin 'eval', 'source', '.', 'trap', 'alias') { return $true }
         $nameref = $program -cin 'declare', 'typeset', 'local' -and @($words | Where-Object { $_ -cmatch '\A-[A-Za-z]*n' }).Count
         # mapfile's -C runs a callback, code the guard doesn't read.
         $callback = $program -cin 'mapfile', 'readarray' -and @($words | Where-Object { $_ -cmatch '\A-[A-Za-z]*C' }).Count
@@ -570,7 +591,10 @@ function Set-BashInertWord {
         if (-not $loops.ContainsKey($name)) { $loops[$name] = [Collections.Generic.HashSet[int]]::new() }
         [void] $loops[$name].Add($k)
         $list = @($resolved.Shapes | Select-Object -Skip ($start + 3))
-        if (@($list | Where-Object { $_.QuotedRisk -or $_.Glob -or $_.Brace }).Count) { [void] $unsafe.Add($name) }
+        # An unquoted expansion's fields go through pathname expansion, and a tilde takes a folder's name, either of
+        # which can hold white space the input itself made (review round 9: touch 'a --force'; for b in $(echo '*')).
+        $tilde = @($resolved.Words | Select-Object -Skip ($start + 3) | Where-Object { $_.Contains('~') }).Count
+        if ($tilde -or @($list | Where-Object { $_.QuotedRisk -or $_.Glob -or $_.Brace -or @($_.Expansions).Count }).Count) { [void] $unsafe.Add($name) }
     }
     foreach ($entry in $loops.GetEnumerator()) {
         if ($unsafe.Contains($entry.Key)) { continue }
@@ -709,7 +733,9 @@ function Add-BashFixedValue {
 
     if (-not $Reader.Fixed.ContainsKey($Name)) { return $false }
     $value = $Reader.Fixed[$Name]
-    if (-not $Quoted -and ($value -eq '' -or $value -match '[\s*?\[]')) { return $false }
+    # Unquoted, a value with white space splits, and one with a glob, a parenthesis (an extglob: !(x), @(-)), a "!" or a
+    # backslash can expand to other words (review round 9).
+    if (-not $Quoted -and ($value -eq '' -or $value -match '[\s*?\[\]()!\\]')) { return $false }
     # Quoted, so its text isn't read as a brace expression or a reserved word, which Bash doesn't do to a value.
     Add-BashText -Builder $Builder -Text $value -Quoted
     $true

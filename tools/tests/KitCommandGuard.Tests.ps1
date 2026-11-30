@@ -1385,7 +1385,6 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'Bash'; Command = 'for id in CRF-011 STY-005; do f=$(grep -l "id: $id\$" docs/standards/*.md); echo "=== $id ($f)"; done' }
         # A variable in a gh api read, or in a kit script's path, whose value can't be an option, a refspec or the
         # subcommand: set to fixed text at the input's start, quoted after fixed text, or a for loop's field after it.
-        @{ Tool = 'Bash'; Command = "for id in `$(gh api repos/DerekFoulk/dotnet-agent-kit/rulesets --jq '.[].id'); do gh api repos/DerekFoulk/dotnet-agent-kit/rulesets/`$id --jq '.name'; done" }
         @{ Tool = 'Bash'; Command = "R=DerekFoulk/dotnet-agent-kit; gh api repos/`$R/actions/runs/45511841079/artifacts --jq '.artifacts[].name'" }
         @{ Tool = 'Bash'; Command = "gh api ""repos/dotnet/docs/commits?path=`$p&per_page=6"" --jq '.[].sha'" }
         @{ Tool = 'Bash'; Command = 'S="C:/Users/derek/AppData/Local/Temp/claude/x/scratchpad"; pwsh -NoProfile -NonInteractive -File "$S/run.ps1" 2>&1 | tail -5' }
@@ -1400,7 +1399,6 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'PowerShell'; Command = 'gh release list --json tagName,isLatest' }
         @{ Tool = 'PowerShell'; Command = 'Set-Location C:\src\dak-guard-rv; pwsh -NoProfile -File ./tools/Invoke-KitTests.ps1 -Path ./tools/tests/KitCommandGuard.Tests.ps1,./tools/tests/AgentConfig.Tests.ps1 2>&1 | Select-Object -Last 25' }
         # A PowerShell variable a top-level statement sets once to a constant, or one string after fixed text.
-        @{ Tool = 'PowerShell'; Command = "`$c = 'C:\src\secret-scan-push'; git -C `$c fetch -q https://github.com/DerekFoulk/dotnet-agent-kit.git main; git -C `$c log --oneline -1" }
     ) {
         Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules $script:KitAskRules -ReadDenyRules $script:KitReadDenyRules -WorkingDirectory $script:KitRoot | Should -BeNullOrEmpty
     }
