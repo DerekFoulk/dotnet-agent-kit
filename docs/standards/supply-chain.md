@@ -3,7 +3,7 @@ topic: supply-chain
 rules:
   - id: SUP-005
     statement: "Use the latest stable version of C# and .NET, not a prerelease."
-    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. Pinning the SDK in global.json with rollForward latestPatch was the agent's, and is proposal SUP-019 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). It stays a must until he checks it (2026-11-29)."
+    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. Pinning the SDK in global.json with rollForward latestPatch was the agent's, and is proposal SUP-019 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
     layer: owner
     basis: preference
     status: accepted
@@ -13,11 +13,11 @@ rules:
         by: owner
         words: "I try to use the latest stable version of C# and .NET too. All of the things that a platinum-standard solution would do- I need you to."
         said: "2026-10-27, StarCitizenCcuTool session 7d44c7a2"
-      - part: "It's a must, pending the owner's check of 2026-11-29"
+      - part: "It's a kit default, a must"
         by: agent
-        words: "Yes, all stay as musts - but I want to check them first"
-        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
-    sources: ["owner, 2026-10-27", "owner, 2026-11-29"]
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-10-27", "owner, 2026-11-29"]
     scope: core
     enforcement:
       - kind: advisory
@@ -26,7 +26,7 @@ rules:
     paths: ["global.json", "Directory.Build.props", "**/*.csproj"]
   - id: SUP-006
     statement: "Builds take their version only from git tags through MinVer; release-please's .release-please-manifest.json is the one version record outside tags, and no build reads it."
-    why: "Release tags are the single source of version numbers (ADR-0019), and release-please needs its manifest to propose the next version (ADR-0022). The owner picked this wording from the agent's options (2026-11-04). CHANGELOG.md, which release-please also writes and an agent named here after review in PR 9, is proposal SUP-020 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). It stays a must until he checks it (2026-11-29)."
+    why: "Release tags are the single source of version numbers (ADR-0019), and release-please needs its manifest to propose the next version (ADR-0022). The owner picked this wording from the agent's options (2026-11-04). CHANGELOG.md, which release-please also writes and an agent named here after review in PR 9, is proposal SUP-020 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
     layer: owner
     basis: preference
     status: accepted
@@ -40,11 +40,11 @@ rules:
         by: agent
         words: "Allow the manifest (Recommended)"
         approved: "2026-11-04, kit session 90a76337, picking the agent's option for rewording SUP-006"
-      - part: "It's a must, pending the owner's check of 2026-11-29"
+      - part: "It's a kit default, a must"
         by: agent
-        words: "Yes, all stay as musts - but I want to check them first"
-        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
-    sources: ["ADR-0019", "ADR-0022", "owner, 2026-11-04", "owner, 2026-11-29"]
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "ADR-0019", "ADR-0022", "owner, 2026-11-04", "owner, 2026-11-29"]
     scope: core
     enforcement:
       - kind: gate
@@ -53,7 +53,7 @@ rules:
     paths: ["Directory.Build.props", "Directory.Packages.props", "release-please-config.json", ".release-please-manifest.json"]
   - id: SUP-008
     statement: "Dependabot keeps every dependency current, GitHub Actions, packages and the tools CI downloads (such as PMD and the gitleaks image) alike, so no tool is an outlier, waiting 7 days before proposing a version and 14 for a major."
-    why: "A release that's pulled or found compromised in its first days never reaches a PR. The owner chose the waits (2026-11-09) and pushed back on a tool Dependabot couldn't watch, which would be an outlier (2026-11-12, ADR-0060). Pinning GitHub Actions to a full commit SHA, and keeping the 14 days to a NuGet or SDK major, were the agent's, and are proposal SUP-021 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). It stays a must until he checks it (2026-11-29)."
+    why: "A release that's pulled or found compromised in its first days never reaches a PR. The owner chose the waits (2026-11-09) and pushed back on a tool Dependabot couldn't watch, which would be an outlier (2026-11-12, ADR-0060). Pinning GitHub Actions to a full commit SHA, and keeping the 14 days to a NuGet or SDK major, were the agent's, and are proposal SUP-021 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
     layer: owner
     basis: preference
     status: accepted
@@ -67,11 +67,11 @@ rules:
         by: agent
         words: "Yes, 7 and 14"
         approved: "2026-11-09, kit session 90a76337, answering the agent's ask to wait 7 days, and 14 for majors (PR 33)"
-      - part: "It's a must, pending the owner's check of 2026-11-29"
+      - part: "It's a kit default, a must"
         by: agent
-        words: "Yes, all stay as musts - but I want to check them first"
-        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
-    sources: ["owner, 2026-11-09", "owner, 2026-11-12", "owner, 2026-11-29", "ADR-0041", "ADR-0060"]
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-11-09", "owner, 2026-11-12", "owner, 2026-11-29", "ADR-0041", "ADR-0060"]
     scope: core
     enforcement:
       - kind: gate
@@ -270,4 +270,4 @@ rules:
 
 # Supply chain
 
-Dependencies and build tools can be trusted (brief §7, backed by OpenSSF guidance). An agent wrote this checklist. Under the owner's policy of 2026-11-29 (ADR-0090 decision 17), a kit rule here holds only his own words or a wording he adopted: SUP-005, SUP-006 and SUP-008, each a must until he checks it. The agent's parts of the old rules are proposals in `docs/proposals/supply-chain.md`: SUP-001 to SUP-004, SUP-007 and SUP-012 moved there, less the parts SUP-013, SUP-015 and SUP-018 hold, and SUP-019 to SUP-021 hold the parts SUP-005, SUP-006 and SUP-008 lost; the configuration they describe (lock files, central package management, source mapping, the audit, signature validation, SHA pins) is unchanged. `origin` gives dates in UTC, so a decision on a Pacific evening carries the next day's date there. SUP-009 and SUP-010 came later, so they're `should` until he makes one a `must` (ADR-0090). SUP-013 to SUP-018 each say only what the cited pages say, with the quotes, and each has its page's strength; SUP-013, SUP-014 and SUP-015 hold the restore, audit and deprecated-package gates the retired rules had.
+Dependencies and build tools can be trusted (brief §7, backed by OpenSSF guidance). An agent wrote this checklist. Under the owner's policy of 2026-11-29 (ADR-0090 decision 17), a kit rule here holds only his own words or a wording he adopted: SUP-005, SUP-006 and SUP-008, each a must he made a kit default on 2026-11-30. The agent's parts of the old rules are proposals in `docs/proposals/supply-chain.md`: SUP-001 to SUP-004, SUP-007 and SUP-012 moved there, less the parts SUP-013, SUP-015 and SUP-018 hold, and SUP-019 to SUP-021 hold the parts SUP-005, SUP-006 and SUP-008 lost; the configuration they describe (lock files, central package management, source mapping, the audit, signature validation, SHA pins) is unchanged. `origin` gives dates in UTC, so a decision on a Pacific evening carries the next day's date there. SUP-009 and SUP-010 came later, so they're `should` until he makes one a `must` (ADR-0090). SUP-013 to SUP-018 each say only what the cited pages say, with the quotes, and each has its page's strength; SUP-013, SUP-014 and SUP-015 hold the restore, audit and deprecated-package gates the retired rules had.

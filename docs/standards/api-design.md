@@ -351,7 +351,7 @@ An app can mix styles, for example an HTTP API for its UI and SignalR for live u
 
 ## Calling other APIs
 
-- **Generated clients:** when an app calls an HTTP API that publishes an OpenAPI document, generate the client with Kiota (Microsoft's generator, a .NET tool). Installing a tool is the owner's call. Register the client through `IHttpClientFactory`, so it gets the resilience defaults (OPS-003).
+- **Generated clients:** when an app calls an HTTP API that publishes an OpenAPI document, generate the client with Kiota (Microsoft's generator, a .NET tool). Installing a tool is the owner's call. Register the client through `IHttpClientFactory`, so it gets the resilience defaults (OPS-007; proposal OPS-018).
 - **Calls between the app's own services** follow the same rules as any other client.
 
 ## Pending ratification

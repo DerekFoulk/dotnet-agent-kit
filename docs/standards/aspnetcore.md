@@ -604,7 +604,7 @@ rules:
 
   - id: ASP-024
     statement: "A delegating handler for an HttpClient must be registered in DI as a transient service, rather than singleton or scoped."
-    why: "A delegating handler can't be reused across HTTP client pipelines, so a singleton one throws when it's reused. OPS-003 already requires IHttpClientFactory."
+    why: "A delegating handler can't be reused across HTTP client pipelines, so a singleton one throws when it's reused. OPS-007 already asks for IHttpClientFactory."
     layer: outside
     basis: authority
     status: accepted
@@ -629,4 +629,4 @@ rules:
 
 What Microsoft's ASP.NET Core documentation says an app should do, beyond what the kit's API (API-), security (SEC-), operations (OPS-), data (DAT-) and craft (CRF-) rules already state. Each rule says only what its cited page says, at that page's strength, and stores the sentence that says it.
 
-Every rule here has its page's strength (ADR-0090). Pages whose guidance an existing rule already carries are not repeated: the best practices page (OPS-007), the Kestrel and HTTPS pages (SEC-011), JWT bearer tokens (SEC-008), error handling (API-002), the options and HttpClient pages (OPS-006, OPS-003) and the general dependency injection guidelines (CRF-020). The Identity UI rule for Blazor apps is BLZ-015.
+Every rule here has its page's strength (ADR-0090). Pages whose guidance an existing rule already carries are not repeated: the best practices page (OPS-007), the Kestrel and HTTPS pages (SEC-011), JWT bearer tokens (SEC-008), error handling (API-002), the options and HttpClient pages (OPS-006, OPS-007) and the general dependency injection guidelines (CRF-020). The Identity UI rule for Blazor apps is BLZ-015.

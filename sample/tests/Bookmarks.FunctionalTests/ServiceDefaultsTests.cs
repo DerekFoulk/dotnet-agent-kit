@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 namespace Bookmarks.FunctionalTests;
 
 /// <summary>
-/// The service defaults' entry points (OPS-001 to OPS-003, ADR-0037). What they set up is tested by concern:
+/// The service defaults' entry points (OPS-007 and OPS-010, and proposals OPS-001, OPS-002 and OPS-018, ADR-0037). What they set up is tested by concern:
 /// <see cref="HealthEndpointTests"/>, and the kit's shared HealthTests, TelemetryTests and ResilienceTests
 /// (tools/AppTests/Functional).
 /// </summary>

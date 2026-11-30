@@ -149,11 +149,11 @@ rules:
     paths: ["**/*.cs"]
   - id: CRF-012
     statement: "Aim for the rule of ten: up to ten folders, ten files per folder, ten members per type and ten lines per method, and one type per file (up to ten for developers who prefer that)."
-    why: "Small units are easier to read, name and change; the owner aims for ten everywhere, and says he doesn't always get there but gets close (2026-11-12). His words read as a should; on 2026-11-29 he kept it a must until he checks it. That more than ten is a reason to look for a split, not a defect, is an agent's framing, now proposal CRF-028 (docs/proposals/craft.md), moved there on 2026-11-29 by his policy (ADR-0090 decision 17). It isn't a named standard: the closest are Jeff Bay's Object Calisthenics (rule 6, keep all entities small), Rhyous's 10/100 principle and the c2 wiki's discussions of short methods. CRF-011 (a should) caps the statements in a member, the members in a type and the lines in a file, above ten."
+    why: "Small units are easier to read, name and change; the owner aims for ten everywhere, and says he doesn't always get there but gets close (2026-11-12). His words read as a should, and on 2026-11-30 he made it his personal preference rather than a kit default, so it's a should here until a developer's own preferences file (ADR-0091) can hold it. That more than ten is a reason to look for a split, not a defect, is an agent's framing, now proposal CRF-028 (docs/proposals/craft.md), moved there on 2026-11-29 by his policy (ADR-0090 decision 17). It isn't a named standard: the closest are Jeff Bay's Object Calisthenics (rule 6, keep all entities small), Rhyous's 10/100 principle and the c2 wiki's discussions of short methods. CRF-011 (a should) caps the statements in a member, the members in a type and the lines in a file, above ten."
     layer: owner
     basis: preference
     status: accepted
-    strength: must
+    strength: should
     origin:
       - part: "Aim for up to ten everywhere: folders, files per folder, members per type, lines per method"
         by: owner
@@ -163,10 +163,10 @@ rules:
         by: owner
         words: "one type per file (but some developers don't subscribe to that and elect for up to ten types per file)"
         said: "2026-11-12, kit session 90a76337 (queued message)"
-      - part: "It's a must, pending the owner's check of 2026-11-29"
+      - part: "It's the owner's personal preference, a should, not a kit default"
         by: agent
-        words: "Yes, all stay as musts - but I want to check them first"
-        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-11-12", "owner, 2026-11-29"]
     enforcement:
       - kind: advisory
@@ -426,7 +426,7 @@ Where Microsoft's [Architectural principles](https://learn.microsoft.com/en-us/d
 | CA1505, maintainability index | same | a type or one of its members under the limit |
 | CA1509, the limits file itself | `.globalconfig` | an entry in `CodeMetricsConfig.txt` the rules can't read |
 | The other rules `latest-all` leaves off | `.globalconfig` (which lists them), and `Directory.Build.props` for CA1017's `ComVisible(false)` and CA1014's `CLSCompliant(false)` | code that breaks one of them (proposal STY-003) |
-| RS0030, banned APIs | `BannedSymbols.txt`, read by `Microsoft.CodeAnalysis.BannedApiAnalyzers`, and `BannedSymbols.Pure.txt` too in a project that sets `PureAssembly` (ARC-008, ADR-0080) | `BindingFlags.NonPublic`, `[UnsafeAccessor]`, and the other routes into non-public members found so far; the file's other sections ban APIs for other rules, each naming its own (SEC-014, ARC-008, OPS-003, STY-011, STY-009); the pure file bans randomness, file, network, environment and process access |
+| RS0030, banned APIs | `BannedSymbols.txt`, read by `Microsoft.CodeAnalysis.BannedApiAnalyzers`, and `BannedSymbols.Pure.txt` too in a project that sets `PureAssembly` (ARC-008, ADR-0080) | `BindingFlags.NonPublic`, `[UnsafeAccessor]`, and the other routes into non-public members found so far; the file's other sections ban APIs for other rules, each naming its own (SEC-014, ARC-008, OPS-007, STY-011, STY-009); the pure file bans randomness, file, network, environment and process access |
 | Duplicate code (CRF-003) | `tools/Test-Duplication.ps1`, which runs PMD's copy-paste detector (CPD) in `dotnet-ci.reusable.yml` | a run of tokens repeated in hand-written C#, ignoring using directives, attributes and runs of literals; ADR-0051 sets the length |
 | Nesting, statements per member, file length, members per type, public types per file and LCOM4 (CRF-011, a should) | `tools/Test-CodeShape.ps1`, which runs the kit's Kit.CodeShape tool in `dotnet-ci.reusable.yml` | a member nested too deep or with too many statements, a file too long or with more than one public type, a type with too many members, or a type whose methods form more than one group that shares no state; it also reports STY-005's nullable rules (a `#nullable` directive, an unlabelled `!` outside a test project, a file marked generated that is neither one of EF Core's own migration files in `Migrations` nor a `.resx` file's designer) as `STY005` |
 | Namespace cycles (CRF-007, a proposal; the test still fails until it's changed to warn) | the kit's shared `NamespaceCycleTests` (ArchUnitNET, tools/AppTests), compiled into the sample's and every app's Architecture.Tests (ADR-0081) | a cycle among each root namespace the app's assemblies share and the namespaces under it |

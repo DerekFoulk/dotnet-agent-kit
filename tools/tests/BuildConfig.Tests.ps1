@@ -110,7 +110,7 @@ BeforeDiscovery {
         @{ Fixture = 'PureEnvironmentAccess'; Diagnostic = 'RS0030'; Symbol = 'DateTime.ToUniversalTime()'; Description = 'DateTime.ToUniversalTime, which reads the machine''s time zone, in an assembly marked pure (ARC-008)' }
         @{ Fixture = 'PureEnvironmentAccess'; Diagnostic = 'RS0030'; Symbol = 'DateTimeOffset.ToLocalTime()'; Description = 'DateTimeOffset.ToLocalTime, which reads the machine''s time zone, in an assembly marked pure (ARC-008)' }
         @{ Fixture = 'PureEnvironmentAccess'; Diagnostic = 'RS0030'; Symbol = 'TimeZoneInfo.ConvertTimeToUtc(DateTime)'; Description = 'TimeZoneInfo.ConvertTimeToUtc with no zone, which reads the machine''s, in an assembly marked pure (ARC-008)' }
-        @{ Fixture = 'HttpClientConstructed'; Diagnostic = 'RS0030'; Symbol = 'HttpClient.HttpClient('; Description = 'an HttpClient built by hand, not by IHttpClientFactory (OPS-003)' }
+        @{ Fixture = 'HttpClientConstructed'; Diagnostic = 'RS0030'; Symbol = 'HttpClient.HttpClient('; Description = 'an HttpClient built by hand, not by IHttpClientFactory (OPS-007)' }
         @{ Fixture = 'BlockingWait'; Diagnostic = 'RS0030'; Symbol = 'Task.Wait('; Description = 'Task.Wait (STY-011)' }
         @{ Fixture = 'BlockingWait'; Diagnostic = 'RS0030'; Symbol = 'Task<TResult>.Result'; Description = 'Task<T>.Result (STY-011)' }
         @{ Fixture = 'BlockingWait'; Diagnostic = 'RS0030'; Symbol = 'Task.WaitAll('; Description = 'Task.WaitAll (STY-011)' }
@@ -771,7 +771,7 @@ Describe 'BannedSymbols.txt' {
         Test-DocumentationId -Id $Id | Should -BeFalse
     }
 
-    # Review 1 of PR 94: STY-011 and OPS-003 ban these in every overload, and the fixtures call one each, so a row that
+    # Review 1 of PR 94: Proposal STY-011 and OPS-007 ban these in every overload, and the fixtures call one each, so a row that
     # goes missing, or an overload a later .NET adds, fails here instead of going unbanned.
     It 'bans every public overload of <Member>' -ForEach @(
         @{ Member = 'System.Threading.Tasks.Task.Wait' }

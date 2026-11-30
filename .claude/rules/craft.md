@@ -7,6 +7,6 @@
 - CRF-003 (must): Follow DRY, one of the good fundamentals, always (CRF-015 holds Microsoft's guidance on it).
 - CRF-004 (must): Keep it simple (KISS), and don't build what isn't needed yet (YAGNI).
 - CRF-010 (must): Use every third-party library, tool and service as its authors intend: as its official docs describe for the version in use, through its documented extension points, never by reflection into its internals (CRF-019 holds Microsoft's guidance for .NET's own).
-- CRF-012 (must): Aim for the rule of ten: up to ten folders, ten files per folder, ten members per type and ten lines per method, and one type per file (up to ten for developers who prefer that).
+- CRF-012 (should): Aim for the rule of ten: up to ten folders, ten files per folder, ten members per type and ten lines per method, and one type per file (up to ten for developers who prefer that).
 - CRF-015 (should): An application should avoid specifying behavior related to a particular concept in multiple places (DRY): rather than duplicating logic, encapsulate it in one programming construct that is the single authority over that behavior, and have every other part that needs it use that construct. Avoid binding together behavior that is only coincidentally repetitive.
 - CRF-019 (must): Avoid accessing or relying on the internal implementation details of the runtime and libraries, which is bad practice in general and not supported by .NET; don't assume any given nonpublic member in the BCL will always be present or will have a specific shape.

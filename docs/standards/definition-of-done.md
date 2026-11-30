@@ -3,7 +3,7 @@ topic: definition-of-done
 rules:
   - id: DOD-001
     statement: "Before a pull request is done, every build warning, including a should rule's finding that CI shows as a warning, is fixed or labelled where it lives as a reasoned exception, and nothing reaches main with a failing required check."
-    why: "A shared, checkable meaning of done stops premature done reports. The owner chose that the main protection ruleset require CI's checks once they ran green (2026-11-02), that warnings from outside any project fail CI too (2026-11-04), and that before a PR is done an agent fixes or labels each warning (2026-11-29); on 2026-11-29 he kept this rule a must until he checks it. The rest moved: every CI gate beyond the required checks, docs and ADRs in the same PR, and a failed should-rule test fixed, never skipped, are proposal DOD-007, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
+    why: "A shared, checkable meaning of done stops premature done reports. The owner chose that the main protection ruleset require CI's checks once they ran green (2026-11-02), that warnings from outside any project fail CI too (2026-11-04), and that before a PR is done an agent fixes or labels each warning (2026-11-29); on 2026-11-30 he made it a kit default, a must. The rest moved: every CI gate beyond the required checks, docs and ADRs in the same PR, and a failed should-rule test fixed, never skipped, are proposal DOD-007, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -21,11 +21,11 @@ rules:
         by: agent
         words: "Fix or label each (Recommended)"
         approved: "2026-11-29, kit session 90a76337, his answer to the agent's question how DOD-001's zero warnings should work with should-rule checks warning"
-      - part: "It's a must, pending the owner's check of 2026-11-29"
+      - part: "It's a kit default, a must"
         by: agent
-        words: "Yes, all stay as musts - but I want to check them first"
-        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
-    sources: ["owner, 2026-11-02", "owner, 2026-11-04", "owner, 2026-11-29"]
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-11-02", "owner, 2026-11-04", "owner, 2026-11-29"]
     enforcement:
       - kind: gate
         in: [kit, app]

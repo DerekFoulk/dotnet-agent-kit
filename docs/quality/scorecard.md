@@ -154,7 +154,7 @@ areas:
       - "https://learn.microsoft.com/en-us/azure/well-architected/reliability/, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks, retrieved 2026-11-07"
-    rules: [OPS-010, OPS-003, OPS-008, OPS-009, DAT-003, DAT-004, DAT-015, DAT-016, ASP-008, ASP-019, ASP-020, ASP-024, BLZ-005, BLZ-010, BLZ-018, BLZ-020, CS-001, CS-013, CS-022, CS-026, CS-027, CS-038, HST-001, HST-002, HST-004, MAU-007, MAU-008, MAU-011, MAU-014, NET-002, OPS-016, DAT-020, DAT-021, BLZ-017]
+    rules: [OPS-010, OPS-008, OPS-009, DAT-003, DAT-004, DAT-015, DAT-016, ASP-008, ASP-019, ASP-020, ASP-024, BLZ-005, BLZ-010, BLZ-018, BLZ-020, CS-001, CS-013, CS-022, CS-026, CS-027, CS-038, HST-001, HST-002, HST-004, MAU-007, MAU-008, MAU-011, MAU-014, NET-002, OPS-016, DAT-020, DAT-021, BLZ-017]
     gaps:
       - id: GAP-007
         gap: "No service defaults: apps don't get health checks or HTTP resilience (timeouts and retries) from the kit. Closed by ADR-0037: the sample's ServiceDefaults project and OPS-002, OPS-003 (accepted 2026-11-09)."
@@ -333,12 +333,12 @@ Each area in the front matter above has:
 | Area | Rules in force | Must | Should | Consider | Checked by a tool | Advisory | Open gaps |
 |---|---|---|---|---|---|---|---|
 | Architecture | 23 | 7 | 16 | 0 | 7 | 16 | 4 |
-| Craft | 15 | 9 | 6 | 0 | 7 | 8 | 0 |
+| Craft | 15 | 8 | 7 | 0 | 7 | 8 | 0 |
 | Proportion | 4 | 3 | 1 | 0 | 1 | 3 | 0 |
 | Code | 37 | 12 | 25 | 0 | 8 | 29 | 0 |
 | Tests | 12 | 6 | 6 | 0 | 6 | 6 | 2 |
 | Security | 48 | 34 | 14 | 0 | 10 | 38 | 2 |
-| Reliability | 34 | 19 | 14 | 1 | 3 | 31 | 1 |
+| Reliability | 33 | 18 | 14 | 1 | 3 | 30 | 1 |
 | Observability | 2 | 2 | 0 | 0 | 1 | 1 | 1 |
 | API design | 10 | 2 | 8 | 0 | 5 | 5 | 0 |
 | Performance | 23 | 9 | 14 | 0 | 2 | 21 | 0 |
@@ -348,14 +348,14 @@ Each area in the front matter above has:
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
 | Process | 9 | 9 | 0 | 0 | 5 | 4 | 0 |
 
-**Overall:** 243 rules in force (125 must, 117 should, 1 consider), 64 checked by a tool and 179 advisory; 16 open gaps.
+**Overall:** 242 rules in force (123 must, 118 should, 1 consider), 64 checked by a tool and 178 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
-| Core (every app type) | 129 | 69 | 59 | 1 |
-| ASP.NET Core Web API | 191 | 100 | 90 | 1 |
-| Blazor Web App | 211 | 108 | 102 | 1 |
-| .NET MAUI | 153 | 78 | 74 | 1 |
+| Core (every app type) | 129 | 68 | 60 | 1 |
+| ASP.NET Core Web API | 190 | 98 | 91 | 1 |
+| Blazor Web App | 210 | 106 | 103 | 1 |
+| .NET MAUI | 153 | 77 | 75 | 1 |
 
 Open gaps:
 

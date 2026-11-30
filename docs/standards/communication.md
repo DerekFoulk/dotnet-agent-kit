@@ -13,11 +13,11 @@ rules:
         by: owner
         words: "I would love your recommendations on things like this throughout the project."
         said: "2026-10-25, StarCitizenCcuTool session 7d44c7a2"
-      - part: "It's a must, pending the owner's check of 2026-11-29"
+      - part: "It's a kit default, a must"
         by: agent
-        words: "Yes, all stay as musts - but I want to check them first"
-        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
-    sources: ["owner, 2026-10-25", "owner, 2026-11-29"]
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-10-25", "owner, 2026-11-29"]
     enforcement:
       - kind: advisory
         in: [kit, app]

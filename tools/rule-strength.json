@@ -791,7 +791,7 @@
     "when": []
   },
   "CRF-012": {
-    "strength": "must",
+    "strength": "should",
     "scope": [
       "core"
     ],
@@ -1680,7 +1680,7 @@
     "when": []
   },
   "OPS-003": {
-    "strength": "must",
+    "strength": "retired",
     "scope": [
       "web-api",
       "blazor"

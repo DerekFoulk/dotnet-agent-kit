@@ -3,26 +3,16 @@ topic: operations
 rules:
   - id: OPS-003
     statement: "Get every HttpClient from IHttpClientFactory (the owner's preference; OPS-007 quotes Microsoft's \"Do use HttpClientFactory to retrieve HttpClient instances\")."
-    why: "The owner prefers IHttpClientFactory, which he takes to be the recommended way (2026-11-16), and OPS-007 quotes Microsoft saying so. The standard resilience handler from the ServiceDefaults project, retrying only safe methods, and the cookie case's SocketsHttpHandler, ResilienceHandler and ADR were the agent's, and are proposal OPS-018 now; removing the default handler before adding another, and a long-lived client per cookie container, are OPS-008's. Retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). It stays a must until he checks it (2026-11-29)."
+    why: "The owner prefers IHttpClientFactory, which he takes to be the recommended way (2026-11-16), and OPS-007 quotes Microsoft saying so (\"Do use HttpClientFactory to retrieve HttpClient instances\"). The resilience handler and the cookie case are proposal OPS-018 and OPS-008. Retired 2026-11-30 (the owner's decision on the musts he checked): OPS-007 holds it, at Microsoft's must (CRF-003)."
     layer: owner
     basis: preference
-    status: accepted
-    strength: must
-    origin:
-      - part: "Every HttpClient comes from IHttpClientFactory"
-        by: owner
-        words: "I prefer using HttpClientFactory, isn't that the recommended solution? Am I misunderstanding?"
-        said: "2026-11-16, kit session 90a76337"
-      - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: agent
-        words: "Yes, all stay as musts - but I want to check them first"
-        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
-    sources: ["owner, 2026-11-16", "owner, 2026-11-29"]
+    status: retired
+    sources: ["owner, 2026-11-16", "owner, 2026-11-30"]
     scope: [web-api, blazor]
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that every HttpClient comes from IHttpClientFactory; OPS-007's build gate bans HttpClient's constructors (RS0030)"
+        how: "none: retired; OPS-007 holds it, and its build gate bans HttpClient's constructors (RS0030)"
     paths: ["**/*.cs", "BannedSymbols.txt"]
   - id: OPS-004
     statement: "Every app keeps a runbook at docs/runbook.md, started from the kit's template: a Status line (Draft or In use), a Last reviewed date, a reference section on where it runs, and one how-to guide each for deploying a release, rolling one back, checking its health, reading its telemetry, restoring its data and responding to an incident; before the app's first production deployment every placeholder is filled in and the status set to In use, and the runbook is reviewed whenever how the app is deployed, hosted or stores data changes."
