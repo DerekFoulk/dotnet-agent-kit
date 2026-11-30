@@ -34,9 +34,37 @@ internal sealed class AppUnderTest : IAsyncDisposable
     /// </summary>
     public async Task OpenAsync(string path)
     {
+        System.Collections.Concurrent.ConcurrentQueue<string> events = new();
+        System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        Page.Request += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} request {r.Method} {r.Url}");
+        Page.RequestFinished += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} finished {r.Url}");
+        Page.RequestFailed += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} FAILED {r.Url} {r.Failure}");
+        Page.Response += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} response {r.Status} {r.Url} {string.Join(';', r.Headers.Select(h => h.Key + '=' + h.Value))}");
+        Page.Console += (_, m) => events.Enqueue($"{clock.ElapsedMilliseconds} console {m.Type}: {m.Text}");
+        Page.PageError += (_, e) => events.Enqueue($"{clock.ElapsedMilliseconds} pageerror {e}");
+        Page.Crash += (_, _) => events.Enqueue($"{clock.ElapsedMilliseconds} CRASH");
+        Page.Load += (_, _) => events.Enqueue($"{clock.ElapsedMilliseconds} load");
+        Page.DOMContentLoaded += (_, _) => events.Enqueue($"{clock.ElapsedMilliseconds} domcontentloaded");
         IResponse? response = await Page.GotoAsync(path);
         response.Should().NotBeNull();
         response!.Status.Should().Be(200, "{0} should load", path);
+        if (!events.Any(e => e.Contains("blazor.web", StringComparison.Ordinal)))
+        {
+            string html = await Page.ContentAsync();
+            string body = string.Empty;
+            try
+            {
+                body = await response.TextAsync();
+            }
+            catch (PlaywrightException e)
+            {
+                body = "(no body: " + e.Message + ")";
+            }
+
+            string serverHeaders = string.Join(';', (await response.AllHeadersAsync()).Select(h => h.Key + '=' + h.Value));
+            throw new InvalidOperationException(
+                $"NOJS {Address}{path}\nEVENTS\n{string.Join('\n', events)}\nHEADERS {serverHeaders}\nDOM ({html.Length} chars)\n{html}\nBODY ({body.Length} chars)\n{body}");
+        }
     }
 
     public static async Task<AppUnderTest> StartAsync()

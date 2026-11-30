@@ -1,6 +1,6 @@
-# A diagnostic, never merged: can Docker publish a host port that a process already listens on at 127.0.0.1, and
-# does a new loopback connection to that port then reach the container instead of the process?
-name: Diag ports
+# A diagnostic, never merged: runs the solution's tests as CI does, again and again on several runners, so a page that
+# loads without blazor.web.js shows what the browser got (AppUnderTest's NOJS report).
+name: Diag loop
 
 on:
   pull_request:
@@ -9,63 +9,27 @@ permissions:
   contents: read
 
 jobs:
-  ports:
+  loop:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - name: Docker and kernel settings
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        shell: pwsh
         run: |
-          docker version --format '{{.Server.Version}}'
-          cat /etc/docker/daemon.json || true
-          docker info --format '{{json .}}' | python3 -c 'import json,sys; d=json.load(sys.stdin); print({k: d.get(k) for k in ["FirewallBackend","DefaultRuntime","CgroupVersion"]})' || true
-          ps -eo args | grep -i [d]ocker-proxy | head -3 || true
-          ps -eo args | grep [d]ockerd
-          sysctl net.ipv4.ip_local_port_range net.ipv4.conf.all.route_localnet net.ipv4.conf.lo.route_localnet
-          sudo iptables -t nat -S 2>/dev/null | head -30 || true
-          sudo nft list ruleset 2>/dev/null | grep -n -i "dnat\|127.0.0" | head -30 || true
-      - name: Publish a port a process already listens on
+          $filter = Join-Path $env:RUNNER_TEMP 'without-ui.slnf'
+          ./tools/Get-UiProject.ps1 -Solution dotnet-agent-kit.slnx -FilterPath $filter | Out-Null
+          dotnet restore $filter --locked-mode
+          dotnet build $filter --no-restore --configuration Release
+      - name: Test again and again
+        shell: pwsh
         run: |
-          docker pull -q testcontainers/helloworld:1.3.0
-          python3 - <<'EOF'
-          import socket, subprocess, threading, http.server, urllib.request
-          class H(http.server.BaseHTTPRequestHandler):
-              def do_GET(self):
-                  self.send_response(200); self.end_headers(); self.wfile.write(b"the listener")
-              def log_message(self, *a): pass
-          srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
-          port = srv.server_address[1]
-          threading.Thread(target=srv.serve_forever, daemon=True).start()
-          print("listener on 127.0.0.1:%d" % port)
-          print("before:", urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=5).read())
-          r = subprocess.run(["docker", "run", "-d", "-p", "%d:8080" % port, "testcontainers/helloworld:1.3.0"], capture_output=True, text=True)
-          print("docker run exit", r.returncode, r.stdout.strip(), r.stderr.strip())
-          import time; time.sleep(3)
-          for i in range(3):
-              try:
-                  print("after:", urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=5).read()[:80])
-              except Exception as e:
-                  print("after: error", repr(e))
-          EOF
-      - name: Random published ports against many loopback listeners
-        run: |
-          python3 - <<'EOF'
-          import socket, subprocess, json
-          listeners = []
-          for i in range(2000):
-              s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-              s.bind(("127.0.0.1", 0)); s.listen(); listeners.append(s)
-          ports = {s.getsockname()[1] for s in listeners}
-          print("listeners:", len(ports), "odd:", sum(p % 2 for p in ports), "range", min(ports), max(ports))
-          hits = []
-          published = []
-          for i in range(40):
-              r = subprocess.run(["docker", "run", "-d", "-p", "8080", "testcontainers/helloworld:1.3.0"], capture_output=True, text=True)
-              if r.returncode != 0:
-                  print("run failed:", r.stderr.strip()); continue
-              cid = r.stdout.strip()
-              out = subprocess.run(["docker", "port", cid, "8080"], capture_output=True, text=True).stdout.split()
-              for line in out:
-                  p = int(line.rsplit(":", 1)[1]); published.append(p)
-                  if p in ports: hits.append(p)
-          print("published:", sorted(set(published)))
-          print("published ports a 127.0.0.1 listener already held:", sorted(set(hits)))
-          EOF
+          $filter = Join-Path $env:RUNNER_TEMP 'without-ui.slnf'
+          $loop = "for i in `$(seq 1 14); do echo ""=== iteration `$i""; dotnet test --solution '$filter' --no-build --configuration Release > `$RUNNER_TEMP/out-`$i.txt 2>&1; grep -E 'NOJS|failed |Locator expected' `$RUNNER_TEMP/out-`$i.txt | head -5; if grep -q 'NOJS\|Locator expected' `$RUNNER_TEMP/out-`$i.txt; then cat `$RUNNER_TEMP/out-`$i.txt | grep -v 'Fluent\|Xceed\|license\|subscription'; fi; done"
+          ./tools/Invoke-WithPlaywrightImage.ps1 -Solution dotnet-agent-kit.slnx -Pin .config/playwright/Dockerfile -Share $env:RUNNER_TEMP -- bash -c "RUNNER_TEMP='$env:RUNNER_TEMP'; $loop"
