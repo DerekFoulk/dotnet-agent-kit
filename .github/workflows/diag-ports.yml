@@ -21,7 +21,12 @@ jobs:
         with:
           global-json-file: global.json
       - name: Build
-        run: dotnet build fixtures/WebUi/tests/Kit.WebUi.E2E.Tests --configuration Release
+        shell: pwsh
+        run: |
+          $filter = Join-Path $env:RUNNER_TEMP 'without-ui.slnf'
+          ./tools/Get-UiProject.ps1 -Solution dotnet-agent-kit.slnx -FilterPath $filter | Out-Null
+          dotnet restore $filter --locked-mode
+          dotnet build fixtures/WebUi/tests/Kit.WebUi.E2E.Tests --no-restore --configuration Release
       - name: Test once
         shell: pwsh
         run: |
