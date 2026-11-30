@@ -73,7 +73,8 @@ foreach ($report in $reports) {
             continue
         }
         $counts = $false
-        # A test every one of whose rules the app profile rules out is skipped, not a should rule's warning.
+        # A test every one of whose rules the app profile rules out, or is a proposal (ADR-0090 decision 17), is skipped,
+        # not a should rule's warning.
         $skips = @($rules | Where-Object { Get-RuleSkip -Id $_ -Path $StrengthPath -ProfilePath $ProfilePath })
         foreach ($rule in $rules) {
             if (Write-RuleFinding -Id $rule -Message $message -Path $StrengthPath -ProfilePath $ProfilePath) { $counts = $true }
@@ -83,7 +84,7 @@ foreach ($report in $reports) {
 }
 
 if ($failures) {
-    Write-Host "`n$failures failure(s) fail the tests; $warnings failed test(s) of should rules are warnings, and $skipped of rules the app profile rules out are skipped." -ForegroundColor Red
+    Write-Host "`n$failures failure(s) fail the tests; $warnings failed test(s) of should rules are warnings, and $skipped of rules the app profile rules out, or of proposals, are skipped." -ForegroundColor Red
     exit 1
 }
 "No failure fails the tests: $warnings warning(s) and $skipped skipped, across $($reports.Count) report(s)."

@@ -483,6 +483,23 @@ types:
             Get-Content -Raw -LiteralPath (Join-Path $root '.claude' 'rules' 'security.md') -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
         }
 
+        # A proposal keeps the id of the rule it came from, which leaves docs/standards; one id in both would leave a
+        # check unable to tell whether its finding fails or skips (review round 3 of PR 169).
+        It 'stops when a proposal has the id of a rule' {
+            $root = New-Repo
+            $proposals = Join-Path $root 'docs' 'proposals'
+            New-Item -ItemType Directory -Path $proposals | Out-Null
+            $frontMatter = ConvertTo-Yaml ([ordered]@{ topic = 'git'; proposals = @(
+                        [ordered]@{ id = 'GIT-001'; statement = 'Merge.'; strength = 'must'; origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = '2026-11-01, PR 2' }) }
+                    ) })
+            Set-Content -Path (Join-Path $proposals 'git.md') -Value "---`n$frontMatter---`n`n# Git proposals`n"
+
+            Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 1
+
+            Should -Invoke Write-Host -ParameterFilter { "$Object" -match 'Proposal GIT-001 has the id of a rule or another proposal' }
+            Join-Path $root 'tools' 'rule-strength.json' | Should -Not -Exist
+        }
+
         It 'writes a rule''s diagnostics to tools/rule-strength.json when it lists any' {
             $root = New-Repo
             $listed = New-Rule -Id 'STY-007' -Statement 'Naming.' -Strength 'should'

@@ -14,9 +14,9 @@ rules:
         words: "I try to use the latest stable version of C# and .NET too. All of the things that a platinum-standard solution would do- I need you to."
         said: "2026-10-27, StarCitizenCcuTool session 7d44c7a2"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-10-27", "owner, 2026-11-29"]
     scope: core
     enforcement:
@@ -41,9 +41,9 @@ rules:
         words: "Allow the manifest (Recommended)"
         approved: "2026-11-04, kit session 90a76337, picking the agent's option for rewording SUP-006"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["ADR-0019", "ADR-0022", "owner, 2026-11-04", "owner, 2026-11-29"]
     scope: core
     enforcement:
@@ -68,9 +68,9 @@ rules:
         words: "Yes, 7 and 14"
         approved: "2026-11-09, kit session 90a76337, answering the agent's ask to wait 7 days, and 14 for majors (PR 33)"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-11-09", "owner, 2026-11-12", "owner, 2026-11-29", "ADR-0041", "ADR-0060"]
     scope: core
     enforcement:

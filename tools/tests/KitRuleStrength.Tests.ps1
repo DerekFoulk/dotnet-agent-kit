@@ -39,12 +39,9 @@ Describe 'KitRuleStrength.psm1' {
             @{ Id = 'STY-005'; Strength = 'must' }
             @{ Id = 'NET-002'; Strength = 'consider' }
             @{ Id = 'OLD-001'; Strength = 'retired' }
-) {
+            @{ Id = 'SEC-001'; Strength = 'proposal' }
+        ) {
             Get-RuleStrength -Id $Id -Path $script:strengthFile | Should -BeExactly $Strength
-        }
-
-        It 'reads a proposal''s entry, which has no gate' {
-            { Get-RuleStrength -Id 'SEC-001' -Path $script:strengthFile } | Should -Not -Throw
         }
 
         It 'throws for an id the file doesn''t list, so a typo can''t switch a gate off' {

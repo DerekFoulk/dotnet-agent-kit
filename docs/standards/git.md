@@ -18,9 +18,9 @@ rules:
         words: "I have always used GitFlow with no fast-forward merges. I am not a huge fan of the rebase and merge"
         said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-10-26", "owner, 2026-11-29", "ADR-0007"]
     enforcement:
       - kind: gate
@@ -45,9 +45,9 @@ rules:
         words: "Yes: protect main (PR required, the four checks required, linear history) and take PR #2 out of draft."
         approved: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-10-25", "owner, 2026-10-26", "owner, 2026-11-29", "ADR-0007"]
     enforcement:
       - kind: gate
@@ -99,9 +99,9 @@ rules:
     strength: must
     origin:
       - part: "Commit subjects and PR titles are Conventional Commits, with the closed type list, ! or BREAKING CHANGE for a major change, and git revert's 'Revert \"<subject>\"' form"
-        by: owner
+        by: agent
         words: "Yes, adopt it as mine"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-11-29", "ADR-0006", "ADR-0022", "ADR-0027"]
     enforcement:
       - kind: gate
@@ -132,9 +132,9 @@ rules:
         words: "Trailer: TDD: red (Recommended)"
         approved: "2026-11-02, kit session 90a76337"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-10-26", "owner, 2026-11-02", "owner, 2026-11-29", "ADR-0006"]
     enforcement:
       - kind: gate

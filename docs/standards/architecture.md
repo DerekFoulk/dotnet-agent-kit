@@ -14,9 +14,9 @@ rules:
         words: "Some other preferred tools of mine include ... and MAUI (not Blazor Hybrid (MAUI) for the mobile applications)."
         said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-10-26", "owner, 2026-11-29", "ADR-0008"]
     enforcement:
       - kind: advisory

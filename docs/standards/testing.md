@@ -14,9 +14,9 @@ rules:
         words: "When I am working in my manual workflow, I will write unit tests (at least) and often other type of test (integration, functional, system, UI, etc.) before even starting the code that those tests will exercise... They fail initially, then I write the code under test until the tests turn green (pass). I'm sure there's a term for that- but I am kind of a freak about that. I REALLY benefitted from TDD in my career (a self-imposed practice) and I am a true believer in TDD. I'd like to see that reflected in this application, if possible."
         said: "2026-10-26, claude.ai 'Automated stock trading software plan'"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-10-26", "owner, 2026-11-29"]
     enforcement:
       - kind: gate
@@ -51,9 +51,9 @@ rules:
         words: "Can we make something check that an app actually has each of those test projects (and the necessary tests)?"
         said: "2026-11-11, kit session 90a76337"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-10-25", "owner, 2026-11-11", "owner, 2026-11-29", "ADR-0099"]
     enforcement:
       - kind: gate
@@ -114,9 +114,9 @@ rules:
         words: "I think that sounds okay. Let's roll with that for now."
         approved: "2026-11-11, kit session 90a76337, his answer to the agent's \"Use the kit's test toolset? (Yes / I need a different tool for...)\" card"
       - part: "It's a must, pending the owner's check of 2026-11-29"
-        by: owner
+        by: agent
         words: "Yes, all stay as musts - but I want to check them first"
-        said: "2026-11-29, kit session (relayed by the parent session)"
+        approved: "2026-11-29, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
     sources: ["owner, 2026-10-24", "owner, 2026-11-11", "owner, 2026-11-12", "owner, 2026-11-29", "ADR-0057", "ADR-0058"]
     enforcement:
       - kind: advisory

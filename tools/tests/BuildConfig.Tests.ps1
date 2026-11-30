@@ -22,7 +22,8 @@ BeforeDiscovery {
         # IDE1006 warns since the owner's policy of 2026-11-29: only STY-007, a should, lists it (proposal STY-020 held
         # the error).
         @{ Fixture = 'ParameterInPascalCase'; Diagnostic = 'IDE1006'; Warns = $true; Description = 'a parameter in PascalCase, where the naming rules ask for camelCase (STY-007)' }
-        @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'IDE1006'; Warns = $true; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (the .editorconfig''s setting)' }
+        # IDE1006 only warns there, but CA1707 still rejects the underscore.
+        @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'CA1707'; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (the .editorconfig''s setting, IDE1006, a warning), and CA1707 rejects the underscore' }
         @{ Fixture = 'PrivateStaticReadonlyUnprefixed'; Diagnostic = 'IDE1006'; Warns = $true; Description = 'a private static readonly field without the s_ prefix (STY-007)' }
         @{ Fixture = 'UsingBlock'; Diagnostic = 'IDE0063'; Warns = $true; Description = 'a using block where a simple using declaration does (STY-007)' }
         @{ Fixture = 'ArrayInitializer'; Diagnostic = 'IDE0300'; Warns = $true; Description = 'an array creation where a collection expression does (STY-007)' }
