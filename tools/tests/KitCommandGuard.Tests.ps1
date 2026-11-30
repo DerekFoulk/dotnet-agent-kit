@@ -1022,6 +1022,36 @@ Describe 'Get-CommandGuardDecision for gh''s -R or --repo before its subcommand'
     }
 }
 
+Describe 'Get-CommandGuardDecision for git''s global options before its subcommand' {
+    # Review round 1 of the GAP-051 follow-up: git takes -C, -c, --git-dir and the like before the subcommand, where
+    # "git reset --hard *" and "git clean *", which start at git, don't meet it.
+    It 'asks in <Tool> for <Command>, which an ask rule covers once its global options are taken out' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'git -C /c/src/x clean -fdx' }
+        @{ Tool = 'Bash'; Command = 'git -C /c/src/x reset --hard origin/main' }
+        @{ Tool = 'Bash'; Command = 'git -C . -c core.x=y reset --hard' }
+        @{ Tool = 'Bash'; Command = 'git --git-dir=.git --work-tree . reset --hard' }
+        @{ Tool = 'Bash'; Command = 'git --no-pager clean -fdx' }
+        @{ Tool = 'PowerShell'; Command = 'git -C C:\src\x reset --hard origin/main' }
+        @{ Tool = 'PowerShell'; Command = 'git -C C:\src\x clean -fd' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    It 'leaves <Command> in <Tool> to the rules: with its global options taken out, it''s a read' -ForEach @(
+        @{ Tool = 'Bash'; Command = 'git -C /c/src/x status --short' }
+        @{ Tool = 'PowerShell'; Command = 'git -C C:\src\x log --oneline -1' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -BeNullOrEmpty
+    }
+
+    # The script pwsh runs is the value of its -File, wherever that comes; a value built there can leave tools/.
+    It 'asks for <Command>, whose script pwsh runs is built' -ForEach @(
+        @{ Command = 'pwsh -NoProfile -WorkingDirectory . -File "./x/$S/y.ps1"' }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
+    }
+}
+
 Describe 'Get-CommandGuardDecision for a kit script that runs a command' {
     # Review of the rebased branch: Invoke-WithPlaywrightImage.ps1 runs the words after its own parameters on the host
     # when no project uses Playwright, under the ./tools/* allow.
