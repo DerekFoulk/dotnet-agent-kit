@@ -145,10 +145,56 @@ function Get-StrengthProblem {
 # the owner layer (ADR-0090 decision 16).
 $script:LayersForBasis = @{ authority = @('outside'); preference = @('owner') }
 
+# ADR-0090 decision 17 (the owner, 2026-11-29): the day his one policy settled the carried-over rules. An agent's part
+# he approved by approving the pull request it came in counts up to this day; after it, a part needs his own words.
+$script:PolicyDate = '2026-11-29'
+
+# ADR-0090 decision 17: a kit default says where each of its parts came from. An owner part quotes his words and says
+# when and where ("YYYY-MM-DD, where"), on a day one of the rule's 'owner, YYYY-MM-DD' sources names (CRF-003); an agent
+# part says when and where he approved it, and quotes his adopting words when that was after the policy date.
+function Get-OriginProblem {
+    param([Parameter(Mandatory)] [System.Collections.IDictionary] $Rule)
+
+    if (-not $Rule.Contains('origin')) { return }
+    $origin = $Rule['origin']
+    if ($origin -is [string] -or $origin -is [System.Collections.IDictionary] -or $origin -isnot [System.Collections.IEnumerable]) {
+        return "origin must be a list of parts, each with part, by (owner or agent), and words and said, or approved (ADR-0090 decision 17)"
+    }
+    $ownerDays = @(@($(if ($Rule.Contains('sources')) { $Rule['sources'] })) | ForEach-Object { "$_" } | Where-Object { $_ -match '^owner, (\S+)$' } | ForEach-Object { $_ -replace '^owner, ', '' })
+    foreach ($part in @($origin)) {
+        if ($part -isnot [System.Collections.IDictionary]) {
+            "origin part '$part' must have part, by, and words and said, or approved"
+            continue
+        }
+        if ("$($part['part'])" -notmatch '\S') { "an origin part has no 'part': what this part of the rule says" }
+        $by = "$($part['by'])"
+        $words = "$($part['words'])" -match '\S'
+        if ($by -ceq 'owner') {
+            if (-not $words) { "an owner part has no 'words': the owner's own words, verbatim" }
+            $said = "$($part['said'])"
+            if ($said -notmatch '\S') { "an owner part has no 'said': when and where he said it, as 'YYYY-MM-DD, where'" }
+            elseif ($said -notmatch '^(\S+), \S' -or -not (Test-IsoDate $Matches[1])) { "an owner part's said '$said' must read 'YYYY-MM-DD, where'" }
+            elseif ($Matches[1] -notin $ownerDays) { "an owner part is said $($Matches[1]), but no 'owner, $($Matches[1])' is among the rule's sources" }
+        }
+        elseif ($by -ceq 'agent') {
+            $approved = "$($part['approved'])"
+            if ($approved -notmatch '\S') { "an agent part has no 'approved': when and where the owner approved it, as 'YYYY-MM-DD, where'" }
+            elseif ($approved -notmatch '^(\S+), \S' -or -not (Test-IsoDate $Matches[1])) { "an agent part's approved '$approved' must read 'YYYY-MM-DD, where'" }
+            elseif (-not $words -and [string]::CompareOrdinal($Matches[1], $script:PolicyDate) -gt 0) {
+                "an agent part approved $($Matches[1]) needs the owner's own words adopting it: approval by a pull request alone counts only up to $($script:PolicyDate) (ADR-0090 decision 17)"
+            }
+        }
+        else { "an origin part is by '$by', which must be owner or agent" }
+    }
+}
+
 function Get-RatifiedProblem {
     param([Parameter(Mandatory)] [System.Collections.IDictionary] $Rule, [Parameter(Mandatory)] [string] $AdrPath)
 
     $hasRatified = $Rule.Contains('ratified') -and "$($Rule['ratified'])" -match '\S'
+    # ADR-0090 decision 17: a traced origin records the owner's approval, so it stands in for ratified.
+    $hasOrigin = $Rule.Contains('origin') -and (Test-Present $Rule['origin'])
+    if (-not $hasRatified -and $hasOrigin) { return }
     if (-not $hasRatified) {
         # ADR-0090: an agent can add a kit rule at should, and only the owner moves one to must.
         if ("$($Rule['basis'])" -eq 'preference' -and "$($Rule['strength'])" -ceq 'must' -and "$($Rule['status'])" -ne 'retired') {
@@ -469,6 +515,9 @@ function Get-RuleSourceProblem {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message
             }
             foreach ($message in @(Get-StrengthProblem -Rule $rule)) {
+                New-Problem -File $file.Name -RuleId $ruleId -Message $message
+            }
+            foreach ($message in @(Get-OriginProblem -Rule $rule)) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message
             }
             foreach ($message in @(Get-RatifiedProblem -Rule $rule -AdrPath $AdrPath)) {
