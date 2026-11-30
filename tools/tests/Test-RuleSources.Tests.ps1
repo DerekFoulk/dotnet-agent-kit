@@ -419,11 +419,10 @@ conditions:
         }
 
         # ADR-0090 decision 17 (the owner, 2026-11-29): a kit default says where each part came from, the owner's own words
-        # or an agent's text he approved, so origin stands in for ratified.
+        # or an agent's text he explicitly adopted in his own words, so origin stands in for ratified.
         It 'accepts a kit must whose origin is <Case>, with no ratified' -ForEach @(
             @{ Case = 'the owner''s words'; Part = [ordered]@{ part = 'Merge commits'; by = 'owner'; words = 'I have always used GitFlow with no fast-forward merges.'; said = '2026-10-26, StarCitizenCcuTool session 7d44c7a2' } }
-            @{ Case = 'an agent part approved by PR before the policy'; Part = [ordered]@{ part = 'Merge commits'; by = 'agent'; approved = '2026-11-15, PR 88' } }
-            @{ Case = 'an agent part approved later in his words'; Part = [ordered]@{ part = 'Merge commits'; by = 'agent'; approved = '2026-12-02, kit session 1234'; words = 'Yes, make it a must.' } }
+            @{ Case = 'an agent part he adopted in his words'; Part = [ordered]@{ part = 'Merge commits'; by = 'agent'; approved = '2026-11-10, kit session 1234'; words = 'Sounds good. Do so.' } }
         ) {
             New-StandardsFile -Rules @(New-Rule -Override @{ strength = 'must'; origin = @($Part) })
 
@@ -440,7 +439,9 @@ conditions:
             @{ Case = 'owner part said on a day its sources don''t name'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; words = 'Merge.'; said = '2026-11-02, here' }); Expected = "*said 2026-11-02*owner, 2026-11-02*sources*" }
             @{ Case = 'agent part with no approved'; Origin = @([ordered]@{ part = 'p'; by = 'agent' }); Expected = "*agent part*approved*" }
             @{ Case = 'agent part approved with no date'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = 'PR 88' }); Expected = "*approved 'PR 88'*YYYY-MM-DD, where*" }
-            @{ Case = 'agent part approved after the policy with no words'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = '2026-12-02, PR 200' }); Expected = "*approved 2026-12-02*owner's own words*2026-11-29*" }
+            # The owner, 2026-11-29: approving or merging a pull request, or a blanket answer, isn't adopting a rule.
+            @{ Case = 'agent part approved only by a pull request'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = '2026-11-15, PR 88' }); Expected = "*agent part*no 'words'*adopting*pull request*" }
+            @{ Case = 'agent part approved after the policy with no words'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = '2026-12-02, PR 200' }); Expected = "*agent part*no 'words'*adopting*pull request*" }
         ) {
             New-StandardsFile -Rules @(New-Rule -Override @{ origin = $Origin })
 
