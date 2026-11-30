@@ -1571,6 +1571,23 @@ Describe 'Get-CommandGuardDecision after review round 6 of the GAP-051 follow-up
     }
 }
 
+Describe 'Get-CommandGuardDecision after review round 10 of the GAP-051 follow-up' {
+    # B1 to B5: arithmetic in [[ ]] or a subscript Bash reads past quotes, a glob that expands a word to an option,
+    # "${!p@}", which splits in quotes, and git's -c, whose value can define the subcommand.
+    It 'asks for <Command>, whose Bash word or subcommand the guard can''t read as written' -ForEach @(
+        @{ Command = 'x=I; y=FS; r=reset3--hard; z=$x$y=3; [[ 1 && z -eq 0 ]]; git $r' }
+        @{ Command = 'x=I; y=FS; r=reset3--hard; z=$x$y=3; a=(1 [z]=2); git $r' }
+        @{ Command = 'x=I; y=FS; r=reset3--hard; z=$x$y=3; [[ -v "a"[z] ]]; git $r' }
+        @{ Command = 'git push origin [-]-"$r"' }
+        @{ Command = 'for b in force; do git push origin [-]-$b; done' }
+        @{ Command = 'd=-; git push origin $d[-]force' }
+        @{ Command = 'p=.; push=1; git -C "${!p@}" origin --force' }
+        @{ Command = 'git -c "alias.x=$(cat f)" x' }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
+    }
+}
+
 Describe 'Get-CommandGuardDecision after review round 9 of the GAP-051 follow-up' {
     # B1 and B7: a built word after git's or gh's valued option can split into the subcommand, and pwsh takes its
     # script after any of its options.
