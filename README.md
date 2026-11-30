@@ -128,18 +128,20 @@ flowchart TB
 
 ## Whose rules win
 
-When two rules disagree, the higher layer wins. This is a summary; `AGENTS.md`, "Whose rules win", is the source. Each rule's `layer` field says which layer it belongs to.
+When two rules disagree, the higher layer wins. This is a summary; `AGENTS.md`, "Whose rules win", is the source. A rule's `layer` field says which of the kit's two layers it belongs to: `owner` for the kit defaults, `outside` for the quoted authorities. A developer's own preferences live in their own file, outside the kit (`docs/preferences.md`).
 
 ```mermaid
 flowchart TB
     accTitle: Whose rules win
-    accDescr: Three layers, from strongest to weakest. First the floor, legal, safety, security, privacy and license compliance, which is never overridden. Second the owner, what the owner stated or ratified, including accepted ADRs. Third outside authorities such as Microsoft Learn, the Azure Well-Architected Framework and OWASP, where the more specific source wins and a real conflict goes to an ADR.
-    F["1 · Floor<br/>legal, safety, security, privacy, licenses<br/>never overridden"]
-    O["2 · Owner<br/>what the owner stated or ratified,<br/>including accepted ADRs"]
-    A["3 · Outside authorities<br/>Microsoft Learn, Well-Architected, OWASP, W3C<br/>the more specific wins; a real conflict gets an ADR"]
-    F -- "outranks" --> O
-    O -- "outranks" --> A
+    accDescr: Three layers, from strongest to weakest. First a developer's own preferences, personal or team, which can make any rule below stricter or looser, with a reason for loosening. Second the kit defaults, the rules the owner adopted, each with its origin: his own words, or an agent's text he approved. Third outside authorities such as Microsoft Learn, the Azure Well-Architected Framework and OWASP, quoted word for word at their own strength, where the more specific source wins and a real conflict goes to an ADR.
+    P["1 · A developer's own preferences<br/>personal or team; stricter or looser,<br/>with a reason for looser"]
+    K["2 · Kit defaults<br/>what the owner adopted, each with its origin:<br/>his words, or an agent's text he approved"]
+    A["3 · Outside authorities<br/>Microsoft Learn, Well-Architected, OWASP, W3C, quoted<br/>the more specific wins; a real conflict gets an ADR"]
+    P -- "outranks" --> K
+    K -- "outranks" --> A
 ```
+
+Whatever the layer, the hard limits and "Always ask" in `AGENTS.md` still bind every agent. An agent's proposal isn't a rule: proposals live in [`docs/proposals/`](docs/proposals/), with no checks, until the owner adopts one.
 
 A rule's `basis` says why it exists, which is a separate question from its layer:
 
