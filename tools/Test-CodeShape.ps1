@@ -1,12 +1,15 @@
 #Requires -Version 7.6
 <#
 .SYNOPSIS
-    Fails when C# code breaks a CRF-011 limit that no analyzer checks: nesting, statements per member, file length,
-    members per type, public types per file or LCOM4 (ADR-0050, ADR-0071); or breaks STY-005's nullable rules: a
-    #nullable directive, a null-forgiving operator (!) with no "// CRF-001 safety net: <reason>" comment on its line or
-    the line above, or a file marked as generated code other than EF Core's own migration files in a Migrations folder
-    (a .resx file's designer excepted). Code under an #if the evaluation doesn't define, such as NET10_0_OR_GREATER, isn't read, so a ! there
-    isn't checked.
+    Reports C# code that breaks a CRF-011 limit that no analyzer checks: nesting, statements per member, file length,
+    members per type, public types per file or LCOM4 (ADR-0050, ADR-0071); a #nullable directive outside EF Core's own
+    migration files in a Migrations folder (STY-013, as STY013); and what proposal STY-021 asks for (as STY021): a
+    null-forgiving operator (!) outside a test project with no "// CRF-001 safety net: <reason>" comment on its line or
+    the line above (STY-005 lets test projects leave it out), or a file marked as generated code other than EF Core's
+    own migration files (a .resx file's designer excepted). Each finding's rule decides what it does: a must rule's
+    fails the check, a should rule's warns, and a proposal's, or a rule the app's profile rules out, is skipped with a
+    notice (ADR-0090). Code under an #if the evaluation doesn't define, such as NET10_0_OR_GREATER, isn't read, so a !
+    there isn't checked.
 
 .DESCRIPTION
     Lists the .slnx solution's projects (KitSolution.psm1) and skips any that isn't C#. For each, it asks MSBuild for
@@ -155,7 +158,7 @@ function Write-CodeShapeResult {
 
     if ($ExitCode -ne 1) { return $ExitCode }
     if ($counted + $warned + $skipped -eq 0) { return 1 }
-    $notJudged = if ($skipped) { "; $skipped more not judged, because their rule doesn't apply to this app" } else { '' }
+    $notJudged = if ($skipped) { "; $skipped more not judged, because their rule doesn't apply to this app or is a proposal" } else { '' }
     if ($counted) {
         $more = if ($warned) { "; $warned more were warnings, because their rule is a should rule" } else { '' }
         $more += $notJudged
@@ -163,7 +166,7 @@ function Write-CodeShapeResult {
         return 1
     }
     if (-not $warned) {
-        Write-Host "`n$skipped code shape finding(s) not judged, because their rule doesn't apply to this app (see each notice)." -ForegroundColor Yellow
+        Write-Host "`n$skipped code shape finding(s) not judged, because their rule doesn't apply to this app or is a proposal (see each notice)." -ForegroundColor Yellow
         return 0
     }
     Write-Host "`n$warned code shape finding(s), shown as warnings because their rule is a should rule; they'd fail the check at must$notJudged." -ForegroundColor Yellow

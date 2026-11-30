@@ -6,6 +6,9 @@ internal static class RuleCodes
     /// <summary>CRF-011's limits.</summary>
     public const string Shape = "CRF011";
 
-    /// <summary>STY-005's nullable rules.</summary>
-    public const string Nullable = "STY005";
+    /// <summary>STY-013's end state of a nullable migration: no #nullable directive.</summary>
+    public const string NullableDirective = "STY013";
+
+    /// <summary>Proposal STY-021: a labelled null-forgiving operator, and no hand-made generated marker.</summary>
+    public const string NullableLabel = "STY021";
 }
