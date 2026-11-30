@@ -926,6 +926,10 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         @{ Command = "nal gl Get-Content; git commit -m (gl)" }
         @{ Command = "`${function:Join-Path} = { Get-Content @args }; Join-Path ('.e' + 'nv')" }
         @{ Command = "Set-Item alias:Write-Output Get-Content; Write-Output ('.e' + 'nv')" }
+        # Review round 3: the alias: drive by another spelling, a path built as it runs, or a drive of its own.
+        @{ Command = "Set-Item A``lias:Write-Output Get-Content; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "`$d = 'Ali'; Set-Item ""`${d}as:Write-Output"" Get-Content; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "New-PSDrive -Name a -PSProvider Alias -Root '' | Out-Null; Set-Item a:Write-Output Get-Content; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
     ) {
         Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
