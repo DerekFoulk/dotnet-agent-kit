@@ -1570,6 +1570,19 @@ Describe 'Get-CommandGuardDecision after review round 5 of the GAP-051 follow-up
         Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
     }
 
+    # B2: Bash splits an unquoted value at IFS's characters, and sets $_ and its other special variables itself.
+    It 'asks for <Command>, whose Bash value isn''t the text it was set to' -ForEach @(
+        @{ Command = 'IFS=,; r=reset,--hard; git $r' }
+        @{ Command = 'IFS=,; r=clean,-fdx; git $r' }
+        @{ Command = 'IFS=,; r=x,:main; git push origin $r' }
+        @{ Command = 'IFS=,; r=release,delete,v1; gh $r' }
+        @{ Command = 'declare IFS=,; r=a,-f; git push origin $r' }
+        @{ Command = '_=x; : -f; git push origin $_' }
+        @{ Command = 'OLDPWD=x; cd -- -f; cd x; git push origin $OLDPWD' }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
     It 'asks for <Command>, whose mode switch a default parameter value makes' -ForEach @(
         @{ Command = "`$PSDefaultParameterValues.Add('*:Mode', 'Review'); ./tools/Set-AgentMode.ps1" }
     ) {
