@@ -1032,15 +1032,25 @@ function Get-BashInnerStart {
         $word = $Words[$i]
         $next = if ($i + 1 -lt $Words.Count) { $Words[$i + 1] } else { '' }
         if ($word -cin $reserved -or $word -match '^[A-Za-z_][A-Za-z0-9_]*\+?=') { $i++; continue }
-        # env by its path too (/usr/bin/env), which runs the same program.
-        if ($word.Replace('\', '/') -cmatch '/env\z') { $word = 'env' }
+        # env by its path too (/usr/bin/env), or its .exe name (review round 12), which runs the same program.
+        if ($word.Replace('\', '/') -cmatch '(?:\A|/)env(?:\.exe)?\z') { $word = 'env' }
         if (-not $wrappers.ContainsKey($word) -or ($word -ceq 'command' -and $next -cin '-v', '-V') -or ($word -ceq 'xargs' -and $next.StartsWith('-'))) { break }
         $wrapper = $wrappers[$word]
         $at = $i
         $i++
         while ($i -lt $Words.Count -and $Words[$i].StartsWith('-') -and $Words[$i] -ne '-') {
             $option = $Words[$i]
-            if ($word -ceq 'env' -and $option -cmatch '\A(?:-[^-]*S|--sp)') { return $at }
+            # -S is a short option only before any option that takes a value, whose value is the rest of the cluster
+            # (env -uS: -u's value is S; review round 12).
+            if ($word -ceq 'env') {
+                if ($option -cmatch '\A--sp') { return $at }
+                if ($option -cmatch '\A-[^-]') {
+                    foreach ($letter in $option.Substring(1).ToCharArray()) {
+                        if ($letter -ceq 'S') { return $at }
+                        if ("-$letter" -cin $wrapper.Valued) { break }
+                    }
+                }
+            }
             # In a cluster of short options, as getopt reads one, the first that takes a value takes the rest of the word
             # (env -Cu: -C's value is u), or the next word when it's the last (env -iu X).
             $takes = $option -cin $wrapper.Valued
@@ -1180,7 +1190,9 @@ function Expand-PathGlob {
     if ($leaf -notmatch '[*?[]' -or $folder -match '[*?[]') { return }
     try {
         # Inside the try: Join-Path checks the path with the FileSystem provider, which throws for a folder name no
-        # Windows path can hold (a regex's "|" or quote: "https://x/(a|b)/[^ ]*"). Such a folder holds no file to match.
+        # Windows path can hold (a regex's "|" or quote: "https://x/(a|b)/[^ ]*"). The guard matches no file there,
+        # though Git Bash can hold such a folder, by storing those characters as private-use code points, which the
+        # guard doesn't map (ADR-0077's Known limits; review round 12).
         $directory = Join-Path $WorkingDirectory $folder
         # A file either shell would expand the glob to: PowerShell's wildcards or Bash's pattern matching, whose
         # bracket expressions also negate ([!x], [^x]) and name classes ([[:upper:]]), read as a superset by
