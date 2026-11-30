@@ -1599,3 +1599,62 @@ Describe 'Get-CommandGuardDecision after review round 5 of the GAP-051 follow-up
         Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
 }
+
+Describe 'Get-CommandGuardDecision after review round 6 of the GAP-051 follow-up' {
+    # B1 and B2: every provider writer, a piped one too, can set a variable through the Variable drive, and a command
+    # the guard doesn't know (Update-TypeData) can turn a pure method into code.
+    It 'asks for <Command>, whose variable or method a command the guard doesn''t read changes' -ForEach @(
+        @{ Command = "`$m = 'x'; `$a = 'Variable'; `$n = '-f'; cp ""`${a}:n"" ""`${a}:m""; git push origin `$m" }
+        @{ Command = "`$m = 'x'; `$a = 'Variable'; `$n = '-f'; rm ""`${a}:m""; ren ""`${a}:n"" m; git push origin `$m" }
+        @{ Command = "`$m = 'x'; `$a = 'Variable'; cd ""`${a}:""; si m '-f'; cd C:\; git push origin `$m" }
+        @{ Command = "`$m = 'x'; `$a = 'Variable'; ""`${a}:"" | Set-Location; si m '-f'; git push origin `$m" }
+        @{ Command = "`$f = 'x.txt'; `$a = 'Variable'; `$n = '.env'; cp ""`${a}:n"" ""`${a}:f""; [IO.File]::ReadAllText(`$f)" }
+        @{ Command = "Update-TypeData -AppendPath ./t.types.ps1xml; git commit -m 'a'.Trim()" }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # B3: Bash removes quotes and escapes before it reads a name, so IFS hides behind them.
+    It 'asks for <Command>, which sets IFS by another spelling' -ForEach @(
+        @{ Command = "r=x,-f; declare I''FS=,; git push origin `$r" }
+        @{ Command = "declare I''FS=,; for b in a,-f; do git push origin x`$b; done" }
+        @{ Command = 'r=reset,--hard; declare I\FS=,; git $r' }
+        @{ Command = "r=reset,--hard; declare `$'I\x46S'=,; git `$r" }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # B4 to B7: a lister the guard can't read in full (a parameter by a prefix or one it doesn't know, a glob in its
+    # path, a folder outside the project) leaves its pipe as origin/main judged it, where code after it asks.
+    It 'asks for <Command>, whose lister reaches a denied file' -ForEach @(
+        @{ Command = 'Get-ChildItem -Filt id_rsa ~/.ssh | Select-String . | ForEach-Object { $_.Line }' }
+        @{ Command = 'Get-ChildItem -Rec -Fil *.pem | Select-String . | ForEach-Object { $_.Line }' }
+        @{ Command = 'Get-ChildItem -ProgressAction SilentlyContinue ~/.ssh | Select-String . | ForEach-Object { $_.Line }' }
+        @{ Command = 'Get-ChildItem ~/.ssh -Filter id_* | Select-String . | ForEach-Object { $_.Line }' }
+        @{ Command = 'Get-Item ~/.ssh/* | Select-String . | ForEach-Object { $_.Line }' }
+        @{ Command = 'Get-ChildItem *.pem -Recurse | Select-String . | ForEach-Object { $_.Line }' }
+        @{ Command = 'Get-ChildItem -Recurse ~ -Filter id_rsa | Select-String . | ForEach-Object { $_.Line }' }
+        @{ Command = 'Get-ChildItem -Recurse -Path C:\nope, . -Filter .e?v | Select-String . | ForEach-Object { $_.Line }' }
+        @{ Command = 'Get-ChildItem -Recurse -Path C:\nope, . -Filter .e?v | Get-Content' }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # S1: a lister by a fixed variable, one of a folder the guard can't read (as on origin/main), and Get-Content
+    # between a lister and its reader don't ask.
+    It 'leaves <Command> to the rules: its lister reads no denied file the guard can see' -ForEach @(
+        @{ Command = "`$d = 'docs'; Get-ChildItem `$d -Recurse -Filter *.md | Select-String 'ADR'" }
+        @{ Command = "Get-ChildItem `$env:TEMP -Filter *.log | Select-String 'error'" }
+        @{ Command = "Get-ChildItem -Recurse -Filter *.md docs | Get-Content | Select-String 'x'" }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Get-CommandGuardDecision after review round 5, continued' {
+    It 'asks for <Command>, whose mode switch a default parameter value makes, again' -ForEach @(
+        @{ Command = "`$PSDefaultParameterValues.Add('*:Mode', 'Review'); ./tools/Set-AgentMode.ps1" }
+    ) {
+        Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+}
