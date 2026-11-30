@@ -623,32 +623,90 @@ function Test-PowerShellNoFileCommand {
     ($name -replace '\A.*\\', '').ToLowerInvariant() -in $script:NoFileCommand
 }
 
-# Whether the input a node is in can give a command's name to another command (review rounds 2 and 3), read from its
-# parse, not its text: it defines a function; runs Set-Alias, New-Alias, Import-Alias or New-PSDrive (a drive of the
-# Alias provider by another name); runs a cmdlet that writes an item (Set-Item, New-Item, Copy-Item, Rename-Item,
-# Move-Item) with a path built as it runs, which can be alias: or function:; or holds a string whose value (with its
-# escapes read: A`lias:) starts with alias: or function:, or a variable on either drive (${function:Join-Path}). Then
-# no name the guard trusts (NoFileCommand, the current folder's Get-Location) means what it says, and a piped cmdlet
-# may read what it's given. A commit message that mentions "alias:" doesn't count: only a string that starts with it.
-# With -Named, a built item path doesn't count, only the forms that name the rename: the pipeline check uses it, since
-# routine inputs create folders by built paths and pipe to Out-Null (New-Item -Force "$d\x" | Out-Null), and
-# origin/main's guard didn't ask for a piped cmdlet either.
-function Test-PowerShellRenamed {
-    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node, [switch] $Named)
+# The PowerShell cmdlets that write an item, its content or its properties, or change the location, with their
+# built-in aliases (about_Providers' provider cmdlets, less those that only read): any of them, given the alias: or
+# function: drive, can give a command's name to another command, or make a later one do so (Set-Location alias:).
+$script:ProviderWriter = '\A(?i:Set-Item|si|New-Item|ni|md|mkdir|Copy-Item|cpi|copy|cp|Move-Item|mi|move|mv|Rename-Item|rni|ren|Remove-Item|ri|rm|del|erase|rd|rmdir|Clear-Item|cli|Set-Content|sc|Add-Content|ac|Clear-Content|clc|Set-ItemProperty|sp|New-ItemProperty|Rename-ItemProperty|rnp|Copy-ItemProperty|cpp|Move-ItemProperty|mp|Remove-ItemProperty|rp|Clear-ItemProperty|clp|Set-Location|sl|cd|chdir|Push-Location|pushd|Pop-Location|popd)\z'
+
+# A path on the Alias or Function provider's drive, by its drive name or provider-qualified
+# (Microsoft.PowerShell.Core\Alias::), with the name after it: the command it renames, or nothing for the drive itself.
+$script:RenameDrive = '\A(?i:(?:[\w.]+\\)?(?:alias|function))::?(?<name>.*)\z'
+
+# What the input a node is in can rename (review round 3 and its scoped review), read from its parse: Any when it can
+# give some command's name to another command; Names, the names it gives, where the input spells them; Unknown when
+# it gives a name it doesn't spell. It renames by:
+# - a function it defines, by the function's name;
+# - Set-Alias or New-Alias, by the alias's name (-Name or the first operand), and Import-Alias, by names it doesn't
+#   spell;
+# - New-PSDrive, unless -PSProvider (or the second operand) is written out as another provider (FileSystem);
+# - a variable on either drive (${function:Join-Path} = ...), by its name;
+# - a cmdlet that writes an item or changes the location (ProviderWriter) given a path on either drive (escapes read,
+#   so A`lias: counts), by the name after the drive, or by names it doesn't spell for the drive itself; and given a
+#   path built as it runs, or one that comes down the pipeline, which can be on either drive, by names it doesn't spell
+#   either, though only Any counts these (below).
+# A string elsewhere doesn't rename (a commit message that says "function:", Get-ChildItem function:).
+function Get-PowerShellRename {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
 
     $root = $Node
     while ($root.Parent) { $root = $root.Parent }
-    $drive = '\A(?i:alias|function):'
-    [bool] $root.Find({ param($n)
-            if ($n -is [Management.Automation.Language.FunctionDefinitionAst]) { return $true }
-            if ($n -is [Management.Automation.Language.VariableExpressionAst]) { return $n.VariablePath.IsDriveQualified -and $n.VariablePath.DriveName -match '\A(?i:alias|function)\z' }
-            if ($n -is [Management.Automation.Language.StringConstantExpressionAst] -or $n -is [Management.Automation.Language.ExpandableStringExpressionAst]) { return $n.Value -match $drive }
-            if ($n -isnot [Management.Automation.Language.CommandAst] -or -not $n.GetCommandName()) { return $false }
-            $name = $n.GetCommandName() -replace '\A.*\\', ''
-            if ($name -match '\A(?i:Set-Alias|sal|New-Alias|nal|Import-Alias|ipal|New-PSDrive|ndr|mount)\z') { return $true }
-            -not $Named -and $name -match '\A(?i:Set-Item|si|New-Item|ni|Copy-Item|cpi|copy|cp|Rename-Item|rni|ren|Move-Item|mi|move|mv)\z' -and
-            [bool] @($n.CommandElements | Select-Object -Skip 1 | Where-Object { -not (Test-PowerShellLiteral -Element $_) -or $_.Find({ param($v) $v -is [Management.Automation.Language.VariableExpressionAst] }, $true) }).Count
-        }, $true)
+    $rename = [pscustomobject]@{ Any = $false; Unknown = $false; Names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase) }
+    $add = { param([string] $Name) $rename.Any = $true; if ($Name) { [void] $rename.Names.Add(($Name -replace '\A(?i:global|script|local|private):', '')) } else { $rename.Unknown = $true } }
+    $isVariable = { param($v) $v -is [Management.Automation.Language.VariableExpressionAst] }
+    foreach ($n in $root.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -or $n -is [Management.Automation.Language.VariableExpressionAst] -or $n -is [Management.Automation.Language.CommandAst] }, $true)) {
+        if ($n -is [Management.Automation.Language.FunctionDefinitionAst]) { & $add $n.Name; continue }
+        if ($n -is [Management.Automation.Language.VariableExpressionAst]) {
+            if ($n.VariablePath.IsDriveQualified -and $n.VariablePath.DriveName -match '\A(?i:alias|function)\z') { & $add ($n.VariablePath.UserPath -replace '\A[^:]*:', '') }
+            continue
+        }
+        $name = $n.GetCommandName()
+        if (-not $name) { continue }
+        $name = $name -replace '\A.*\\', ''
+        $elements = @($n.CommandElements | Select-Object -Skip 1)
+        # A parameter's value by its name (a prefix of it, as PowerShell takes one), or else the operand at a place.
+        $valueOf = { param([string] $Parameter, [int] $Position)
+            for ($i = 0; $i -lt $elements.Count; $i++) {
+                $e = $elements[$i]
+                if ($e -is [Management.Automation.Language.CommandParameterAst] -and $Parameter.StartsWith($e.ParameterName, [StringComparison]::OrdinalIgnoreCase)) {
+                    if ($e.Argument) { return $e.Argument }
+                    if ($i + 1 -lt $elements.Count) { return $elements[$i + 1] }
+                }
+            }
+            # The operands, past each parameter and its value: a switch these cmdlets take has none.
+            $plain = @(for ($i = 0; $i -lt $elements.Count; $i++) {
+                    $e = $elements[$i]
+                    if ($e -is [Management.Automation.Language.CommandParameterAst]) { if (-not $e.Argument -and $e.ParameterName -notmatch '\A(?i:Force|PassThru|WhatIf|Confirm|Persist|Verbose|Debug)\z') { $i++ }; continue }
+                    $e
+                })
+            if ($Position -lt $plain.Count) { $plain[$Position] }
+        }
+        $text = { param($e) if ($e -is [Management.Automation.Language.StringConstantExpressionAst] -and -not $e.Find($isVariable, $true)) { $e.Value } }
+        if ($name -match '\A(?i:Set-Alias|sal|New-Alias|nal)\z') { & $add (& $text (& $valueOf 'Name' 0)); continue }
+        if ($name -match '\A(?i:Import-Alias|ipal)\z') { & $add $null; continue }
+        if ($name -match '\A(?i:New-PSDrive|ndr|mount)\z') {
+            $provider = & $text (& $valueOf 'PSProvider' 1)
+            if (-not $provider -or $provider -match '\A(?i:(?:[\w.]+\\)?(?:alias|function))\z') { & $add $null }
+            continue
+        }
+        if ($name -notmatch $script:ProviderWriter) { continue }
+        $piped = $n.Parent -is [Management.Automation.Language.PipelineAst] -and $n.Parent.PipelineElements.IndexOf($n) -gt 0
+        $built = $piped -or [bool] @($elements | Where-Object { $_ -isnot [Management.Automation.Language.CommandParameterAst] -and (-not (Test-PowerShellLiteral -Element $_) -or $_.Find($isVariable, $true)) }).Count -or
+            [bool] @($elements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.Argument -and (-not (Test-PowerShellLiteral -Element $_.Argument) -or $_.Argument.Find($isVariable, $true)) }).Count
+        if ($built) { $rename.Any = $true }
+        foreach ($string in $n.FindAll({ param($s) $s -is [Management.Automation.Language.StringConstantExpressionAst] -or $s -is [Management.Automation.Language.ExpandableStringExpressionAst] }, $true)) {
+            $match = [regex]::Match([string] $string.Value, $script:RenameDrive)
+            if ($match.Success) { & $add $match.Groups['name'].Value.Trim('\', '/') }
+        }
+    }
+    $rename
+}
+
+# Whether the input a node is in can give any command's name to another command (Get-PowerShellRename). Then no name
+# the guard trusts (NoFileCommand, the current folder's Get-Location) means what it says.
+function Test-PowerShellRenamed {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
+
+    (Get-PowerShellRename -Node $Node).Any
 }
 
 # Whether code only computes a value: every command in it is a NoFileCommand, it redirects nothing to a file, and it
@@ -725,7 +783,11 @@ function Get-PowerShellPipedItem {
     if ($at -lt 1 -or -not $name -or $CommandAst.InvocationOperator -eq 'Dot') { return $null }
     $name = ($name -replace '\A.*\\', '').ToLowerInvariant()
     $before = @($pipeline.PipelineElements | Select-Object -First $at)
-    if ($name -in $script:PipedPathReader -or (Test-PowerShellRenamed -Node $CommandAst -Named)) { return $before[0] }
+    # A cmdlet the input renames, by a name it spells or one it doesn't, may read what it's given. A path built as it
+    # runs doesn't count here: routine inputs make folders that way and pipe to Out-Null (New-Item -Force "$d\x" |
+    # Out-Null), and origin/main's guard didn't ask for a piped cmdlet either (ADR-0077's Known limits).
+    $rename = Get-PowerShellRename -Node $CommandAst
+    if ($name -in $script:PipedPathReader -or $rename.Unknown -or $rename.Names.Contains($name)) { return $before[0] }
     if ($name -in 'get-content', 'gc', 'cat', 'type') {
         return @($before | Where-Object { $_ -isnot [Management.Automation.Language.CommandAst] -or -not (Test-PowerShellProgram -CommandAst $_) }) | Select-Object -First 1
     }
