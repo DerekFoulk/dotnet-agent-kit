@@ -944,12 +944,12 @@ Describe 'Export-KitApp' {
         $app['$schema'] | Should -BeExactly 'https://json.schemastore.org/claude-code-settings.json'
     }
 
-    It 'stops with a clear error when the kit''s settings have no permissions object, in <Case>' -ForEach @(
-        @{ Case = 'an object without one'; Text = '{"x":1}' }
+    It 'stops with a clear error when the kit''s settings or their permissions aren''t an object, in <Case>' -ForEach @(
         @{ Case = 'a permissions list'; Text = '{"permissions":[]}' }
+        @{ Case = 'a null permissions'; Text = '{"permissions":null}' }
         @{ Case = 'a top-level list'; Text = '[]' }
     ) {
-        { Get-KitAppSettingsText -SettingsText $Text -AppTools 'Set-AgentMode.ps1' } | Should -Throw '*has no "permissions" object*'
+        { Get-KitAppSettingsText -SettingsText $Text -AppTools 'Set-AgentMode.ps1' } | Should -Throw '*isn''t a JSON object, or its "permissions" isn''t one*'
     }
 
     # Review 2 of PR 32: ConvertTo-Json's -Depth 10 wrote anything deeper as a type name, with only a warning.

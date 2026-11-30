@@ -6,9 +6,9 @@
 .DESCRIPTION
     The app gets the kit's build files, agent files, rules and checking scripts exactly as they are at the
     chosen commit, so an app pinned to a kit version has that version's files. Two exceptions:
-    Directory.Packages.props leaves out the sample app's packages, and .claude/settings.json leaves out the
+    Directory.Packages.props leaves out the sample app's packages, and .claude/settings.json leaves out any
     allow and ask rules for kit scripts the app doesn't get (./tools/New-KitApp), since they could never fire
-    there. The files come from a clean checkout of the commit (a temporary git worktree), never from the kit's
+    there. Since ADR-0102 the kit's settings have no permission rules and no hooks, so an app's have none either. The files come from a clean checkout of the commit (a temporary git worktree), never from the kit's
     working tree, so an unfinished local edit can't slip into an app.
 
     New-KitApp (PR D2b) calls this, then creates the GitHub repo. It passes -AppProfile, the intake's
@@ -269,23 +269,25 @@ function Update-KitAppHookPath {
 }
 
 # The kit's .claude/settings.json for an app: every setting as it is, except the allow and ask rules that are
-# kit-only. Worked out from the tools an app gets, so a rule for a new kit-only script is dropped without being
+# kit-only, if it has any. Worked out from the tools an app gets, so a rule for a new kit-only script is dropped without being
 # listed anywhere. Deny rules are never dropped: they only ever protect.
 function Get-KitAppSettingsText {
     param([Parameter(Mandatory)] [string] $SettingsText, [Parameter(Mandatory)] [string[]] $AppTools)
 
     # -DateKind String: otherwise ISO dates become DateTime and are written back in this machine's time zone.
     $settings = $SettingsText | ConvertFrom-Json -AsHashtable -DateKind String
-    if ($settings -isnot [Collections.IDictionary] -or $settings['permissions'] -isnot [Collections.IDictionary]) {
-        throw "The kit's .claude/settings.json has no ""permissions"" object."
+    if ($settings -isnot [Collections.IDictionary] -or ($settings.Contains('permissions') -and $settings['permissions'] -isnot [Collections.IDictionary])) {
+        throw "The kit's .claude/settings.json isn't a JSON object, or its ""permissions"" isn't one."
     }
+    # Since ADR-0102 the kit's settings have no "permissions" object, and an app's have none either.
+    $permissions = if ($settings.Contains('permissions')) { $settings['permissions'] } else { @{} }
     foreach ($list in 'allow', 'ask') {
-        if ($settings['permissions'].Contains($list)) {
-            $rules = $settings['permissions'][$list]
+        if ($permissions.Contains($list)) {
+            $rules = $permissions[$list]
             if ($rules -isnot [Collections.IList] -or @($rules | Where-Object { $_ -isnot [string] -or $_ -eq '' }).Count) {
                 throw "In the kit's .claude/settings.json, ""permissions.$list"" isn't a list of rules."
             }
-            $settings['permissions'][$list] = @($settings['permissions'][$list] | Where-Object { -not (Test-KitOnlyRule -Rule $_ -AppTools $AppTools) })
+            $permissions[$list] = @($rules | Where-Object { -not (Test-KitOnlyRule -Rule $_ -AppTools $AppTools) })
         }
     }
     Update-KitAppHookPath -Settings $settings -AppTools $AppTools
