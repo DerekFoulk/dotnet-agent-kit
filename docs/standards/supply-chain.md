@@ -105,7 +105,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: scorecard.yml in the kit and in the app template call scorecard.reusable.yml, which reads the repo's visibility from the API and skips a private repo; tools/tests/SharedCi.Tests.ps1 checks the triggers, the permissions, the pins, the skip and each publishing restriction; while this rule is a should, a failed check is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13), except the pins, which SUP-008, a must, checks too"
+        how: "ci: scorecard.yml in the kit and in the app template call scorecard.reusable.yml, which reads the repo's visibility from the API and skips a private repo; tools/tests/SharedCi.Tests.ps1 checks the triggers, the permissions, the pins, the skip and each publishing restriction; while this rule is a should, a failed check is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13); the test also checks the SHA pins, which proposal SUP-021 holds, so its tags are SUP-010 and SUP-021"
       - kind: advisory
         in: [app]
         how: "an app made before it adds the template's scorecard.yml by hand (WorkflowByHand)"

@@ -89,7 +89,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that only a project whose name ends in Tests uses the operator unlabelled; tools/Test-CodeShape.ps1 leaves test projects out when it reports an unlabelled one (STY005), the label STY-021 proposes"
+        how: "code review checks that only a project whose name ends in Tests uses the operator unlabelled; tools/Test-CodeShape.ps1 leaves test projects out when it reports an unlabelled one (STY021, the label STY-021 proposes, a finding the check skips with a notice)"
     scope: core
     paths: ["**/*.cs"]
   - id: STY-006
@@ -319,7 +319,7 @@ rules:
         how: "build: Nullable enable; tools/tests/BuildConfig.Tests.ps1 (NullableViolation fixture); while this rule is a should, the nullable warnings it lists stay warnings, in the build and in CI (the generated block in Directory.Build.props, ADR-0090 decision 13)"
       - kind: gate
         in: [kit, app]
-        how: "ci: tools/Test-CodeShape.ps1, in dotnet-ci.reusable.yml's code shape step, reports a #nullable directive in any file but EF Core's own migration files (<timestamp>_<Name>.cs, its Designer file and the model snapshot, in a Migrations folder) as STY005; Kit.CodeShape.Tests covers it"
+        how: "ci: tools/Test-CodeShape.ps1, in dotnet-ci.reusable.yml's code shape step, reports a #nullable directive in any file but EF Core's own migration files (<timestamp>_<Name>.cs, its Designer file and the model snapshot, in a Migrations folder) as STY013; while this rule is a should, a finding is a warning (tools/rule-strength.json, ADR-0090 decision 13); Kit.CodeShape.Tests and tools/tests/Test-CodeShape.Tests.ps1 cover it"
     scope: core
     paths: ["**/*.cs", "Directory.Build.props"]
   - id: STY-017
