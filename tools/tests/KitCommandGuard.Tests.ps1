@@ -1568,6 +1568,20 @@ Describe 'Get-CommandGuardDecision after review round 6 of the GAP-051 follow-up
     }
 }
 
+Describe 'Get-CommandGuardDecision after review round 13 of the GAP-051 follow-up' {
+    # B1: a native program gets a comma list split at the white space in its text, so such a list isn't one fixed
+    # word; C1: Git Bash finds env in any case.
+    It 'asks in <Tool> for <Command>, whose subcommand a spaced list or env by another case hides' -ForEach @(
+        @{ Tool = 'PowerShell'; Command = 'git -c a.b=c, reset --hard' }
+        @{ Tool = 'PowerShell'; Command = 'git -c a.b=c, clean -fdx' }
+        @{ Tool = 'PowerShell'; Command = 'gh -R o/r, release delete v1' }
+        @{ Tool = 'Bash'; Command = 'Env.EXE git clean -fdx' }
+        @{ Tool = 'Bash'; Command = '/usr/bin/ENV git reset --hard' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -Match $script:AskedForAReason
+    }
+}
+
 Describe 'Get-CommandGuardDecision after review round 10 of the GAP-051 follow-up' {
     # B1 to B5: arithmetic in [[ ]] or a subscript Bash reads past quotes, a glob that expands a word to an option,
     # "${!p@}", which splits in quotes, and git's -c, whose value can define the subcommand.
