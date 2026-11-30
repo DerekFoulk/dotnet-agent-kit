@@ -1,5 +1,5 @@
 # A diagnostic, never merged: runs the solution's tests as CI does, again and again on several runners, so a page that
-# loads without blazor.web.js shows what the browser got (AppUnderTest's NOJS report).
+# loads without blazor.web.js shows what the browser got (AppUnderTest's NOJS|INTERACTIVE FAIL|Locator expected report).
 name: Diag loop
 
 on:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3, 4, 5, 6, 7, 8]
+        runner: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -31,5 +31,5 @@ jobs:
         shell: pwsh
         run: |
           $filter = Join-Path $env:RUNNER_TEMP 'without-ui.slnf'
-          $loop = "for i in `$(seq 1 14); do echo ""=== iteration `$i""; dotnet test --solution '$filter' --no-build --configuration Release > `$RUNNER_TEMP/out-`$i.txt 2>&1; grep -E 'NOJS|failed |Locator expected' `$RUNNER_TEMP/out-`$i.txt | head -5; if grep -q 'NOJS\|Locator expected' `$RUNNER_TEMP/out-`$i.txt; then cat `$RUNNER_TEMP/out-`$i.txt | grep -v 'Fluent\|Xceed\|license\|subscription'; fi; done"
+          $loop = "for i in `$(seq 1 14); do echo ""=== iteration `$i""; dotnet test --solution '$filter' --no-build --configuration Release > `$RUNNER_TEMP/out-`$i.txt 2>&1; grep -E 'NOJS|INTERACTIVE FAIL|Locator expected|failed |Locator expected' `$RUNNER_TEMP/out-`$i.txt | head -5; if grep -q 'NOJS\|Locator expected' `$RUNNER_TEMP/out-`$i.txt; then cat `$RUNNER_TEMP/out-`$i.txt | grep -v 'Fluent\|Xceed\|license\|subscription'; fi; done"
           ./tools/Invoke-WithPlaywrightImage.ps1 -Solution dotnet-agent-kit.slnx -Pin .config/playwright/Dockerfile -Share $env:RUNNER_TEMP -- bash -c "RUNNER_TEMP='$env:RUNNER_TEMP'; $loop"

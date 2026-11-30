@@ -21,7 +21,15 @@ public sealed class InteractiveTests
         await app.OpenAsync(Path);
         ILocator button = app.Page.GetByRole(AriaRole.Button, new() { Name = ButtonName });
         ILocator status = app.Page.GetByRole(AriaRole.Status);
-        await Assertions.Expect(button).ToBeEnabledAsync();
+        try
+        {
+            await Assertions.Expect(button).ToBeEnabledAsync();
+        }
+        catch (PlaywrightException e)
+        {
+            throw new InvalidOperationException($"INTERACTIVE FAIL {e.Message}\nEVENTS\n{string.Join('\n', app.Events)}\nDOM\n{await app.Page.ContentAsync()}", e);
+        }
+
         await Assertions.Expect(status).ToHaveTextAsync("Clicked 0 times");
 
         await button.ClickAsync();

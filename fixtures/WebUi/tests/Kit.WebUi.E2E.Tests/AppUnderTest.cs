@@ -28,18 +28,26 @@ internal sealed class AppUnderTest : IAsyncDisposable
     /// <summary>The context's one page, with the app's address as its base, so tests go to "/" or "checks".</summary>
     public IPage Page => _context.Pages[0];
 
+    /// <summary>Diagnostic: what the browser saw.</summary>
+    public System.Collections.Concurrent.ConcurrentQueue<string> Events { get; } = new();
+
     /// <summary>
     /// Opens a page of the app and checks it loaded: axe finds nothing wrong with an error page, so a test that only
     /// ran axe would pass on a broken app.
     /// </summary>
     public async Task OpenAsync(string path)
     {
-        System.Collections.Concurrent.ConcurrentQueue<string> events = new();
+        System.Collections.Concurrent.ConcurrentQueue<string> events = Events;
         System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+        events.Enqueue($"0 open {Address}{path}");
         Page.Request += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} request {r.Method} {r.Url}");
-        Page.RequestFinished += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} finished {r.Url}");
-        Page.RequestFailed += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} FAILED {r.Url} {r.Failure}");
-        Page.Response += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} response {r.Status} {r.Url} {string.Join(';', r.Headers.Select(h => h.Key + '=' + h.Value))}");
+        Page.RequestFinished += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} finished {r.Url} timing {System.Text.Json.JsonSerializer.Serialize(r.Timing)}");
+        Page.RequestFailed += (_, r) => events.Enqueue($"{clock.ElapsedMilliseconds} FAILED {r.Url} {r.Failure} timing {System.Text.Json.JsonSerializer.Serialize(r.Timing)}");
+        Page.Response += (_, r) =>
+        {
+            events.Enqueue($"{clock.ElapsedMilliseconds} response {r.Status} {r.Url} sw={r.FromServiceWorker} {string.Join(';', r.Headers.Select(h => h.Key + '=' + h.Value))}");
+            _ = r.ServerAddrAsync().ContinueWith(t => events.Enqueue($"{clock.ElapsedMilliseconds} serveraddr {r.Url} {(t.IsCompletedSuccessfully ? t.GetAwaiter().GetResult()?.IpAddress + ":" + t.GetAwaiter().GetResult()?.Port : t.Exception?.GetBaseException().Message)}"), TaskScheduler.Default);
+        };
         Page.Console += (_, m) => events.Enqueue($"{clock.ElapsedMilliseconds} console {m.Type}: {m.Text}");
         Page.PageError += (_, e) => events.Enqueue($"{clock.ElapsedMilliseconds} pageerror {e}");
         Page.Crash += (_, _) => events.Enqueue($"{clock.ElapsedMilliseconds} CRASH");
@@ -48,7 +56,8 @@ internal sealed class AppUnderTest : IAsyncDisposable
         IResponse? response = await Page.GotoAsync(path);
         response.Should().NotBeNull();
         response!.Status.Should().Be(200, "{0} should load", path);
-        if (!events.Any(e => e.Contains("blazor.web", StringComparison.Ordinal)))
+        if (!events.Any(e => e.Contains("response 200", StringComparison.Ordinal) && e.Contains("blazor.web", StringComparison.Ordinal)
+            && e.Contains($"x-diag={Address.Port}/", StringComparison.Ordinal)))
         {
             string html = await Page.ContentAsync();
             string body = string.Empty;

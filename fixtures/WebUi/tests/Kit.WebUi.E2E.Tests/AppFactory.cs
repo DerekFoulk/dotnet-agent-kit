@@ -22,5 +22,21 @@ internal class AppFactory : WebApplicationFactory<Program>
         builder.UseContentRoot(ProjectFolder.Find(AppContext.BaseDirectory, typeof(Program).Assembly.GetName().Name!));
         builder.ConfigureServices(services =>
             services.AddSingleton<IStartupFilter>(provider => new LoopbackAddressFilter(provider.GetRequiredService<IServer>())));
+        builder.ConfigureServices(services => services.AddSingleton<IStartupFilter>(new DiagHeaders()));
+        builder.ConfigureLogging(logging => Microsoft.Extensions.Logging.FilterLoggingBuilderExtensions.AddFilter(logging, "Microsoft.AspNetCore.Server.Kestrel", Microsoft.Extensions.Logging.LogLevel.Debug));
+    }
+
+    // Diagnostic: every response names the port and connection that served it.
+    private sealed class DiagHeaders : IStartupFilter
+    {
+        public Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> Configure(Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> next) => app =>
+        {
+            Microsoft.AspNetCore.Builder.UseExtensions.Use(app, async (Microsoft.AspNetCore.Http.HttpContext context, Func<Task> following) =>
+            {
+                context.Response.Headers["X-Diag"] = $"{context.Connection.LocalPort}/{context.Connection.Id}/{context.Connection.RemotePort}";
+                await following();
+            });
+            next(app);
+        };
     }
 }
