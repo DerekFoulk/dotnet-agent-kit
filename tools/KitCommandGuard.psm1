@@ -1107,17 +1107,29 @@ function New-BashReader {
     [pscustomobject]@{ Text = $Text; Index = 0; Commands = $Commands; Heredocs = [Collections.Generic.List[object]]::new(); ListAdded = $false; Fixed = $Fixed }
 }
 
+# The variables Bash sets or changes itself as it runs (Bash's manual, "Shell Variables" and "Special Parameters"), so
+# none holds what an assignment gave it: $_ is the last command's last argument, OLDPWD the folder cd left, and the
+# rest are counters, clocks or Bash's own state. Every BASH_ name counts too.
+$script:BashOwnVariable = @(
+    '_', 'IFS', 'OLDPWD', 'PWD', 'RANDOM', 'SRANDOM', 'SECONDS', 'LINENO', 'EPOCHSECONDS', 'EPOCHREALTIME', 'BASHPID',
+    'PPID', 'UID', 'EUID', 'GROUPS', 'FUNCNAME', 'PIPESTATUS', 'REPLY', 'OPTARG', 'OPTIND', 'HISTCMD', 'COLUMNS', 'LINES',
+    'DIRSTACK', 'SHLVL', 'COMP_WORDS', 'COMP_CWORD', 'COMP_LINE', 'COMP_POINT', 'MAPFILE', 'HOSTNAME', 'HOSTTYPE',
+    'MACHTYPE', 'OSTYPE'
+)
+
 # The variables a Bash input's first commands set to fixed text, by name, with their values: each NAME=value (or
 # export NAME=value) in the run of commands at the input's start that only assign or cd to fixed text, joined by ";",
 # "&&" or a line break, so each runs before anything else (an assignment always succeeds). A value is fixed text when
 # it's single-quoted, double-quoted with no $, backquote, backslash or !, or plain with none of those, no quote, no
 # space, no ~ (an assignment expands it) and no glob or brace. A name counts only when no later command could set it
-# (Test-BashSetsName). A function from the environment that sets it isn't seen (ADR-0077's Known limits). IFS is
-# never read as fixed.
+# (Test-BashSetsName). A function from the environment that sets it isn't seen (ADR-0077's Known limits). In an input
+# that names IFS, no value is read as fixed, since Bash splits an unquoted one at IFS's characters (review round 5:
+# IFS=,; r=reset,--hard; git $r); nor is a variable Bash sets itself (BashOwnVariable).
 function Get-BashFixedVariable {
     param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Command, [Parameter(Mandatory)] [AllowEmptyCollection()] [Collections.Generic.List[object]] $Commands)
 
     $fixed = @{}
+    if ($Command -match '\bIFS\b') { return $fixed }
     $value = '(?:''[^'']*''|"[^"$`\\!]*"|[^\s;&|<>()$`"''\\~*?\[\]{}!#]*)'
     $assignment = "(?<name>[A-Za-z_][A-Za-z0-9_]*)=(?<value>$value)"
     $item = "\G[ \t]*(?:cd[ \t]+$value|(?:export[ \t]+)?(?<set>$assignment(?:[ \t]+$assignment)*))[ \t]*(?:;|&&|\r?\n)"
@@ -1137,7 +1149,7 @@ function Get-BashFixedVariable {
     # The commands after the run: those the run's items made come first, one each.
     $later = @($Commands | Select-Object -Skip $count)
     foreach ($one in $assigned) {
-        if ($one.Name -ceq 'IFS') { continue }
+        if ($one.Name -cin $script:BashOwnVariable -or $one.Name -cmatch '\ABASH_') { continue }
         $text = $one.Value
         if ($text.Length -ge 2 -and $text[0] -in "'", '"') { $text = $text.Substring(1, $text.Length - 2) }
         $fixed[$one.Name] = $text
