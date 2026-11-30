@@ -198,7 +198,8 @@ function Get-PowerShellCommand {
 
     $fixed = Get-PowerShellFixedVariable -Ast $ast
     $filled = Get-PowerShellFilledVariable -Ast $ast
-    $isCommand = { param($node) $node -is [Management.Automation.Language.CommandAst] }
+    $legacy = $Command -match '(?i)PSNativeCommandArgumentPassing'
+    $isCommand ={ param($node) $node -is [Management.Automation.Language.CommandAst] }
     # A variable that names a provider path, such as ${C:\repo\.env}, reads that item as the input runs, as Get-Content
     # would, and a method call can read a file or run a program as a command can, wherever either sits: in an
     # argument, in a pipeline's input, in an assignment a later argument uses, or alone, as the output. Every command
@@ -271,7 +272,8 @@ function Get-PowerShellCommand {
             # Assigned first: $( ) of an if that writes nothing would add an empty entry, not $null.
             $builtBy = if ($variable) { $variable.Extent.Text } elseif (-not (Test-PowerShellLiteral -Element $element)) { $element.Extent.Text } else { $null }
             $built.Add($builtBy)
-            $inert.Add([bool] $builtBy -and (Test-PowerShellOneString -Element $element))
+            # Not in an input that sets how PowerShell passes arguments: Legacy mode splits a string at its quotes.
+            $inert.Add([bool] $builtBy -and -not $legacy -and (Test-PowerShellOneString -Element $element))
         }
         while ($inert.Count -lt $words.Count) { $inert.Add($false) }
         $name = $words[$nameAt]
@@ -308,11 +310,18 @@ function Get-PowerShellFixedVariable {
     param([Parameter(Mandatory)] [Management.Automation.Language.ScriptBlockAst] $Ast)
 
     $fixed = [Collections.Generic.Dictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
-    if (-not $Ast.EndBlock -or $Ast.Extent.Text -match '(?i)variable:|\[ref\]') { return $fixed }
-    $setter = '^(?i:Invoke-Expression|iex|Set-Variable|sv|New-Variable|nv|Clear-Variable|clv|Remove-Variable|rv|Tee-Object|tee)$'
+    if (-not $Ast.EndBlock -or $Ast.Extent.Text -match '(?i)variable:|\[ref\]|PSDefaultParameterValues|ExecutionContext|PSCmdlet') { return $fixed }
+    $setter = '^(?i:Invoke-Expression|iex|Set-Variable|sv|New-Variable|nv|Clear-Variable|clv|Remove-Variable|rv|Get-Variable|gv|Tee-Object|tee)$'
+    # The provider cmdlets, which can reach the variable: drive through a path built as they run.
+    $provider = '^(?i:Set-Content|sc|Add-Content|ac|Clear-Content|clc|New-Item|ni|Set-Item|si|Clear-Item|cli|Remove-Item|ri|del|Rename-Item|rni|Copy-Item|cpi|copy|Move-Item|mi|move|Set-ItemProperty|sp)$'
     $common = '^(?i:OutV|ov$|PipelineV|pv$|ErrorV|ev$|WarningV|wv$|InformationV|iv$)'
     foreach ($commandAst in $Ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] }, $true)) {
-        if ($commandAst.InvocationOperator -eq 'Dot' -or $commandAst.GetCommandName() -match $setter) { return $fixed }
+        # A command whose name is built as it runs (& $c) could be any of these.
+        $name = $commandAst.GetCommandName()
+        if ($commandAst.InvocationOperator -eq 'Dot' -or -not $name) { return $fixed }
+        $name = $name -replace '\A.*\\', ''
+        if ($name -match $setter) { return $fixed }
+        if ($name -match $provider -and @($commandAst.CommandElements | Select-Object -Skip 1 | Where-Object { -not (Test-PowerShellLiteral -Element $_) -or $_.Find({ param($n) $n -is [Management.Automation.Language.VariableExpressionAst] }, $true) }).Count) { return $fixed }
         if (@($commandAst.CommandElements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -match $common }).Count) { return $fixed }
     }
     $automatic = '_', 'PSItem', 'args', 'input', 'Matches', 'this', 'foreach', 'switch', 'PSBoundParameters', 'MyInvocation', 'null', 'true', 'false', 'LASTEXITCODE', 'PSCmdlet'
@@ -748,16 +757,21 @@ function Get-BashFixedVariable {
 function Test-BashSetsName {
     param([Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Commands, [Parameter(Mandatory)] [string] $Name)
 
-    $writers = 'read', 'mapfile', 'readarray', 'declare', 'typeset', 'local', 'readonly', 'export', 'getopts', 'unset', 'let', 'printf'
+    $writers = 'read', 'mapfile', 'readarray', 'declare', 'typeset', 'local', 'readonly', 'export', 'getopts', 'unset', 'let', 'printf', 'wait'
     $escaped = [regex]::Escape($Name)
+    $named = "(?<![A-Za-z0-9_])$escaped(?![A-Za-z0-9_])"
     foreach ($resolved in $Commands) {
         $words = $resolved.Words
-        if ($resolved.Runs -and $resolved.Runs -match "(?<![A-Za-z0-9_])$escaped(?![A-Za-z0-9_])") { return $true }
+        if ($resolved.Runs -and $resolved.Runs -match $named) { return $true }
         $start = Get-BashInnerStart -Words $words
         $program = if ($start -lt $words.Count) { $words[$start] } else { '' }
         if ($program -cin 'eval', 'source', '.', 'trap') { return $true }
         $nameref = $program -cin 'declare', 'typeset', 'local' -and @($words | Where-Object { $_ -cmatch '\A-[A-Za-z]*n' }).Count
-        if ($nameref -or ($program -cin $writers -and @($resolved.Built | Where-Object { $_ }).Count)) { return $true }
+        # mapfile's -C runs a callback, code the guard doesn't read.
+        $callback = $program -cin 'mapfile', 'readarray' -and @($words | Where-Object { $_ -cmatch '\A-[A-Za-z]*C' }).Count
+        if ($nameref -or $callback -or ($program -cin $writers -and @($resolved.Built | Where-Object { $_ }).Count)) { return $true }
+        # A writer may take the name joined to its option (printf -vr, read -ar, wait -pr): any word naming it counts.
+        if ($program -cin $writers -and @($words | Select-Object -Skip ($start + 1) | Where-Object { $_ -cmatch $named -or $_ -cmatch "\A-[A-Za-z0-9]*$escaped\z" }).Count) { return $true }
         foreach ($word in $words) {
             if ($word -ceq $Name -or $word -cmatch "\A$escaped(?:\+?=|\[)" -or $word -cmatch "\$\{$escaped(?:\[[^\]]*\])?:?=") { return $true }
         }
@@ -1444,20 +1458,25 @@ function Get-BashInnerStart {
         # The guard's own addition (the GAP-051 follow-up): env runs the command after its options and assignments,
         # which the loop below skips. Its -S splits a string into a command, which the guard doesn't read (ADR-0077's
         # Known limits), so env -S is left as it is.
-        env     = @{ Valued = '-u', '--unset', '-C', '--chdir'; Operand = $false }
+        env     = @{ Valued = '-u', '--unset', '-C', '--chdir', '-a', '--argv0', '-P'; Operand = $false }
     }
     $i = 0
     while ($i -lt $Words.Count) {
         $word = $Words[$i]
         $next = if ($i + 1 -lt $Words.Count) { $Words[$i + 1] } else { '' }
         if ($word -cin $reserved -or $word -match '^[A-Za-z_][A-Za-z0-9_]*\+?=') { $i++; continue }
+        # env by its path too (/usr/bin/env), which runs the same program.
+        if ($word.Replace('\', '/') -cmatch '/env\z') { $word = 'env' }
         if (-not $wrappers.ContainsKey($word) -or ($word -ceq 'command' -and $next -cin '-v', '-V') -or ($word -ceq 'xargs' -and $next.StartsWith('-'))) { break }
         $wrapper = $wrappers[$word]
         $at = $i
         $i++
         while ($i -lt $Words.Count -and $Words[$i].StartsWith('-') -and $Words[$i] -ne '-') {
-            if ($word -ceq 'env' -and $Words[$i] -cmatch '\A(?:-[^-]*S|--sp)') { return $at }
-            $i += if ($Words[$i] -cin $wrapper.Valued) { 2 } else { 1 }
+            $option = $Words[$i]
+            if ($word -ceq 'env' -and $option -cmatch '\A(?:-[^-]*S|--sp)') { return $at }
+            # A cluster of short options whose last one takes a value (env -iu X) takes the next word, as one does.
+            $takes = $option -cin $wrapper.Valued -or ($option -cmatch '\A-[A-Za-z]{2,}\z' -and "-$($option[-1])" -cin $wrapper.Valued)
+            $i += if ($takes) { 2 } else { 1 }
         }
         if ($wrapper.Operand) { $i++ }
     }
