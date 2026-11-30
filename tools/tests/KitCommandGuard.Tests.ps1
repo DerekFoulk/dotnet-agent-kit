@@ -508,6 +508,10 @@ Describe 'Get-CommandGuardDecision for Bash' {
         @{ Command = 'env -iu X git clean -fdx' }
         @{ Command = 'env -a x git clean -fdx' }
         @{ Command = 'env --argv0 x git reset --hard' }
+        # Review round 2, C3: in a cluster, the first option that takes a value takes the rest of the word.
+        @{ Command = 'env -Cu git clean -fdx' }
+        @{ Command = 'env -au git reset --hard' }
+        @{ Command = 'env -iC. git clean -fdx' }
     ) {
         Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
     }
@@ -1091,6 +1095,9 @@ Describe 'Get-CommandGuardDecision for git''s global options before its subcomma
         @{ Tool = 'Bash'; Command = 'git --no-pager clean -fdx' }
         @{ Tool = 'PowerShell'; Command = 'git -C C:\src\x reset --hard origin/main' }
         @{ Tool = 'PowerShell'; Command = 'git -C C:\src\x clean -fd' }
+        # Review round 2, S2: --attr-source takes its tree-ish as the next word.
+        @{ Tool = 'Bash'; Command = 'git --attr-source HEAD reset --hard' }
+        @{ Tool = 'PowerShell'; Command = 'git --attr-source HEAD clean -fdx' }
     ) {
         Get-KitDecision -Tool $Tool -Command $Command | Should -Match $script:AskedForAReason
     }
@@ -1105,6 +1112,9 @@ Describe 'Get-CommandGuardDecision for git''s global options before its subcomma
     # The script pwsh runs is the value of its -File, wherever that comes; a value built there can leave tools/.
     It 'asks for <Command>, whose script pwsh runs is built' -ForEach @(
         @{ Command = 'pwsh -NoProfile -WorkingDirectory . -File "./x/$S/y.ps1"' }
+        # Review round 2, S1: pwsh takes --file too.
+        @{ Command = 'pwsh -NoProfile -WorkingDirectory . --file "./tools$(cat f)/x.ps1"' }
+        @{ Command = 'pwsh -NoProfile -ExecutionPolicy Bypass --file "./tools$(cat f)/x.ps1"' }
     ) {
         Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
     }
