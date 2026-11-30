@@ -9,7 +9,7 @@ areas:
     sources:
       - "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures, retrieved 2026-11-07"
       - "ADR-0008"
-    rules: [ARC-001, ARC-002, ARC-003, ARC-004, ARC-007, ARC-008, ARC-018, ARC-010, ARC-011, ARC-012, ARC-013, CRF-006, CRF-018, CRF-017, CRF-007, DAT-001, DAT-002, API-008, ARC-014, ARC-016, ARC-017, ASP-012, BLZ-001, BLZ-007, BLZ-024, BLZ-026, HST-005, MAU-015, MAU-001]
+    rules: [ARC-001, ARC-002, ARC-020, ARC-003, ARC-004, ARC-007, ARC-008, ARC-018, ARC-010, ARC-011, ARC-012, ARC-013, ARC-021, CRF-006, CRF-018, CRF-017, CRF-007, DAT-001, DAT-002, API-008, ARC-014, ARC-016, ARC-017, ASP-012, BLZ-001, BLZ-007, BLZ-024, BLZ-026, HST-005, MAU-015, MAU-001]
     gaps:
       - id: GAP-039
         gap: "ARC-008 says assemblies marked pure use no randomness, file or network access except through injected abstractions, but nothing says how an assembly is marked pure, and no ban list holds the APIs it may not call (Random, File, the network classes and the rest), so that part of the rule has no check. A BannedSymbols file that only pure assemblies add, proved by a fixture, would make it a gate (rules audit, 2026-11-12). The clock is done: BannedSymbols.txt bans reading it directly in every project (.NET best-practices pass, 2026-11-16). Closed by ADR-0080: a project sets PureAssembly in its .csproj, Directory.Build.props then adds BannedSymbols.Pure.txt (randomness, file, network, environment and process access), each family has a failing fixture in tools/tests/BuildConfig.Tests.ps1, and the sample's Bookmarks.Domain is marked pure."
@@ -90,7 +90,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-07"
       - "ADR-0003"
       - "ADR-0018"
-    rules: [TST-001, TST-002, TST-003, TST-004, TST-005, TST-006, TST-007, TST-010, TST-011, GIT-005, DAT-005, DAT-012, DAT-024, TST-012]
+    rules: [TST-001, TST-002, TST-003, TST-004, TST-005, TST-006, TST-007, TST-010, TST-011, TST-013, GIT-005, DAT-005, DAT-012, DAT-024, TST-012]
     gaps:
       - id: GAP-003
         gap: "Mutation testing (Stryker, TST-004's 85% score) isn't run yet; it's planned as a nightly job after v0.1. Closed by ADR-0039: a shared nightly Stryker.NET workflow for the kit and every app, failing below 85%."
@@ -332,15 +332,15 @@ Each area in the front matter above has:
 <!-- scorecard-table:start -->
 | Area | Rules in force | Must | Should | Consider | Checked by a tool | Advisory | Open gaps |
 |---|---|---|---|---|---|---|---|
-| Architecture | 29 | 15 | 14 | 0 | 10 | 19 | 4 |
+| Architecture | 31 | 15 | 16 | 0 | 10 | 21 | 4 |
 | Craft | 21 | 15 | 6 | 0 | 12 | 9 | 0 |
 | Proportion | 3 | 3 | 0 | 0 | 1 | 2 | 0 |
 | Code | 43 | 18 | 25 | 0 | 12 | 31 | 0 |
-| Tests | 14 | 9 | 5 | 0 | 6 | 8 | 2 |
+| Tests | 15 | 9 | 6 | 0 | 6 | 9 | 2 |
 | Security | 55 | 43 | 12 | 0 | 14 | 41 | 2 |
 | Reliability | 40 | 25 | 14 | 1 | 8 | 32 | 1 |
 | Observability | 4 | 4 | 0 | 0 | 2 | 2 | 1 |
-| API design | 11 | 5 | 6 | 0 | 5 | 6 | 0 |
+| API design | 12 | 6 | 6 | 0 | 5 | 7 | 0 |
 | Performance | 25 | 11 | 14 | 0 | 3 | 22 | 0 |
 | Supply chain and build | 21 | 14 | 7 | 0 | 12 | 9 | 2 |
 | Delivery | 9 | 6 | 3 | 0 | 1 | 8 | 3 |
@@ -348,13 +348,13 @@ Each area in the front matter above has:
 | UI and accessibility | 9 | 4 | 5 | 0 | 3 | 6 | 1 |
 | Process | 17 | 17 | 0 | 0 | 6 | 11 | 0 |
 
-**Overall:** 292 rules in force (179 must, 112 should, 1 consider), 89 checked by a tool and 203 advisory; 16 open gaps.
+**Overall:** 293 rules in force (180 must, 112 should, 1 consider), 89 checked by a tool and 204 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
 | Core (every app type) | 168 | 110 | 57 | 1 |
-| ASP.NET Core Web API | 240 | 154 | 85 | 1 |
-| Blazor Web App | 259 | 161 | 97 | 1 |
+| ASP.NET Core Web API | 241 | 155 | 85 | 1 |
+| Blazor Web App | 260 | 162 | 97 | 1 |
 | .NET MAUI | 192 | 119 | 72 | 1 |
 
 Open gaps:

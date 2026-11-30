@@ -2,13 +2,16 @@
 topic: architecture
 rules:
   - id: ARC-001
-    statement: "Web apps use Clean Architecture in one deployable app; each distinct business area is a module with Domain, Application, Infrastructure, Presentation and Contracts projects, and Application code is grouped by feature; a project can deviate by ADR."
-    why: "Compiler-enforced boundaries keep change local, and a well-bounded module can later become its own service. Microsoft's reference application, eShopOnWeb, uses the Clean Architecture approach in three projects (Application Core, Infrastructure and UI); the five projects per module, the modules and the grouping by feature are the kit's refinement (ADR-0008). ARC-016 holds what Microsoft says about Clean Architecture itself."
+    statement: "Web apps use the Clean Architecture ARC-016 describes, in one deployable app; each distinct business area is a module with Domain, Application, Infrastructure, Presentation and Contracts projects, and Application code is grouped by feature; a project can deviate by ADR."
+    why: "Compiler-enforced boundaries keep change local, and a well-bounded module can later become its own service. Microsoft's reference application, eShopOnWeb, uses the Clean Architecture approach in three projects (Application Core, Infrastructure and UI); the one deployable app, the five projects per module, the modules and the grouping by feature are an agent's refinement (brief D8, ADR-0008), which the owner approved with PR 2. ARC-016 holds what Microsoft says about Clean Architecture itself."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "every web app uses Clean Architecture in one deployable app, with a module of five projects (Domain, Application, Infrastructure, Presentation, Contracts) for each distinct business area, Application code grouped by feature, and deviation by ADR"
+        by: agent
+        approved: "2026-11-02, PR 2"
     sources: ["ADR-0008", "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures"
@@ -24,13 +27,20 @@ rules:
     scope: [web-api, blazor]
     paths: ["src/**", "sample/**"]
   - id: ARC-002
-    statement: "Modules talk to each other only through their Contracts projects; a module never reads or writes another module's tables, and an app never shares its database with another app."
-    why: "It keeps modules independent and separable. Microsoft's microservices guidance says the data each microservice owns is private to it and should only be accessed through its API endpoints or by messaging, so that schema changes don't need coordinating across services; the kit applies that to modules (rules audit, owner 2026-11-12)."
+    statement: "Modules talk to each other only through their Contracts projects; a module never reads or writes another module's tables, and an app never shares its database with another app, as ARC-020 recommends for each bounded context and each web app."
+    why: "It keeps modules independent and separable. Microsoft's microservices guidance says the data each microservice owns is private to it and should only be accessed through its API endpoints or by messaging, so that schema changes don't need coordinating across services. Modules talking only through Contracts is an agent's design (brief D8, ADR-0008), approved with PR 2; an agent's rules audit proposed treating each module as a bounded context, so no module reads or writes another's tables and no app shares its database, and the owner accepted the audit (owner, 2026-11-12, Pacific time; 2026-11-13 UTC, the date its origin gives). Microsoft's architectural principles say it at should (ARC-020); the kit keeps both at must."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "modules talk to each other only through their Contracts projects"
+        by: agent
+        approved: "2026-11-02, PR 2"
+      - part: "each module is a bounded context, so no module reads or writes another module's tables, and no app shares its database with another app"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337"
+        words: "Yes, accept them"
     sources: ["ADR-0008", "owner, 2026-11-12", "https://learn.microsoft.com/dotnet/architecture/microservices/architect-microservice-container-applications/data-sovereignty-per-microservice, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/architecture/microservices/architect-microservice-container-applications/data-sovereignty-per-microservice"
@@ -43,13 +53,16 @@ rules:
     scope: [web-api, blazor]
     paths: ["src/**", "sample/**"]
   - id: ARC-003
-    statement: "Shared libraries (Domain, Application, Contracts, API client, validation, UI-independent presentation logic) reference no UI or platform package."
-    why: "Web and MAUI apps reuse the same libraries; a UI reference would break that. No Microsoft page says it in these words, so it is the kit's own (ADR-0008); ARC-017 holds what Microsoft's MVVM page says about view models and views."
+    statement: "Shared libraries (Domain, Application, Contracts, API client, validation, UI-independent presentation logic) reference no UI or platform package, which for view models goes further than ARC-017's ban on view types."
+    why: "Web and MAUI apps reuse the same libraries; a UI reference would break that. No Microsoft page says it in these words: an agent wrote it (brief D8, ADR-0008), and the owner approved it with PR 2; ARC-017 holds what Microsoft's MVVM page says about view models and views."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "shared libraries, view models included, reference no UI or platform package"
+        by: agent
+        approved: "2026-11-02, PR 2"
     sources: ["ADR-0008"]
     enforcement:
       - kind: gate
@@ -59,13 +72,24 @@ rules:
     paths: ["src/**", "sample/**"]
   - id: ARC-004
     statement: "Microservices, Blazor Hybrid for MAUI, and a non-LTS .NET target each need an ADR."
-    why: "Each is a deliberate exception to the defaults in ADR-0005 and ADR-0008; Well-Architected says microservices aren't the best option for every application because they can introduce complexity, overhead, and dependency issues."
+    why: "Each is a deliberate exception to the defaults in ADR-0005 and ADR-0008: the owner's LTS .NET and native MAUI, and one deployable app; Well-Architected says microservices aren't the best option for every application because they can introduce complexity, overhead, and dependency issues. Asking an ADR for each, and for microservices, is an agent's (brief D5 and D8), approved with PR 2."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["ADR-0005", "ADR-0008", "https://learn.microsoft.com/azure/well-architected/reliability/simplify, retrieved 2026-11-17"]
+    origin:
+      - part: "the .NET target is LTS, so a non-LTS one is an exception"
+        by: owner
+        words: "I definitely have the .NET SDK (should be the latest stable LTS version)"
+        said: "2026-10-26, claude.ai 'Automated stock trading software plan'"
+      - part: "mobile apps are native MAUI, not Blazor Hybrid, so Blazor Hybrid is an exception"
+        by: owner
+        words: "MAUI (not Blazor Hybrid (MAUI) for the mobile applications)"
+        said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
+      - part: "each of these exceptions, and microservices, needs an ADR"
+        by: agent
+        approved: "2026-11-02, PR 2"
+    sources: ["owner, 2026-10-26", "ADR-0005", "ADR-0008", "https://learn.microsoft.com/azure/well-architected/reliability/simplify, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/azure/well-architected/reliability/simplify"
         retrieved: "2026-11-17"
@@ -78,12 +102,15 @@ rules:
     paths: ["**"]
   - id: ARC-005
     statement: "Record significant technical decisions as ADRs in docs/adr from the template, with options, trade-offs, a recommendation and the pillars affected."
-    why: "The Well-Architected Framework asks for decisions with their context, tradeoffs and rejected options (ARC-015); the template, the options, the recommendation and the pillars affected are the kit's own (ADR-0016), and Test-AdrSections checks the sections."
+    why: "The Well-Architected Framework asks, at should, for decisions with their context, tradeoffs and rejected options (ARC-015); the kit's must covers only the parts this statement names. The folder, the template, the options, the trade-offs, the recommendation and the pillars affected are an agent's (brief section 5, ADR-0016), approved with PR 2, and Test-AdrSections checks the sections."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "each significant technical decision is an ADR in docs/adr, made from the template, with options, trade-offs, a recommendation and the pillars affected"
+        by: agent
+        approved: "2026-11-02, PR 2"
     sources: ["ADR-0016"]
     enforcement:
       - kind: gate
@@ -96,13 +123,24 @@ rules:
     paths: ["docs/adr/**"]
   - id: ARC-006
     statement: "Plans cover the five Well-Architected pillars (reliability, security with a short threat model where data or sign-in is touched, cost, operational excellence including observability, performance), plus accessibility, data and docs."
-    why: "Two plans were rejected for missing health checks and telemetry."
+    why: "The owner sent a plan back in an earlier project for leaving out health checks and Application Insights, and pointed agents to Well-Architected's architect-role page. The checklist form, every pillar in every plan with a threat model, accessibility, data and docs, is an agent's mapping of that guidance (brief D16, ADR-0016), which he approved with PR 2."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["ADR-0016"]
+    origin:
+      - part: "plans follow Microsoft's Well-Architected guidance for the architect's role"
+        by: owner
+        words: "Please review '[Solution Architect's Responsibilities and Guiding Principles - Microsoft Azure Well-Architected Framework | Microsoft Learn](https://learn.microsoft.com/en-us/azure/well-architected/architect-role/fundamentals)' (probably could use the Microsoft Learn connector for this). Read that page's subpages too"
+        said: "2026-10-31, claude.ai 'Molalla Mat Club app'"
+      - part: "plans include observability, such as health checks and telemetry"
+        by: owner
+        words: "Should we include anything about health checks in the plan? What about Application Insights?"
+        said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
+      - part: "every plan covers all five pillars, a short threat model where data or sign-in is touched, accessibility, data and docs"
+        by: agent
+        approved: "2026-11-02, PR 2"
+    sources: ["owner, 2026-10-26", "owner, 2026-10-31", "ADR-0016"]
     enforcement:
       - kind: advisory
         in: [kit, app]
@@ -111,12 +149,16 @@ rules:
     paths: ["**"]
   - id: ARC-007
     statement: "Proofs of concept live in spikes/ and are never merged into production code as-is."
-    why: "A spike answers a question; production code is rewritten test-first."
+    why: "A spike answers a question; production code is rewritten test-first. An agent added it (ADR-0016), and the owner accepted it in the rules audit."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "proofs of concept live in spikes/ and are never merged into production code as-is"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337"
+        words: "Yes, accept them"
     sources: ["ADR-0016"]
     enforcement:
       - kind: advisory
@@ -125,13 +167,25 @@ rules:
     scope: core
     paths: ["spikes/**"]
   - id: ARC-008
-    statement: "No code reads the clock directly: the time comes from an injected TimeProvider, and TimeProvider.System appears only where the app registers it, or where code must agree with a clock it can't inject, such as a test token the app checks against the system clock. Assemblies marked pure (core business logic, such as a module's Domain project, marked by setting the PureAssembly property to true in its .csproj) also use no randomness, file, network, environment or process access except through values, streams, readers and writers their callers pass in, or abstractions of their own that are injected (never an HttpClient, even one passed in), and BannedSymbols.Pure.txt lists the APIs they may not call."
-    why: "Pure logic gives deterministic tests; opt-in per project. The clock is read everywhere, so it's injected everywhere: Microsoft's world-ready apps page says you should use TimeProvider or a similar type when retrieving the time (ARC-018), and the sample does: its one test helper that read DateTime.UtcNow reads TimeProvider.System, the clock the API checks a token's lifetime against (.NET best-practices pass, owner 2026-11-16: \"Yes, accept them\"). The environment and other processes are outside state the same way, so the pure list bans them too, and the mark is a property Directory.Build.props reads (ADR-0080, GAP-039)."
+    statement: "No code reads the clock directly: it gets the time from the TimeProvider ARC-018 asks for, injected, and TimeProvider.System appears only where the app registers it, or where code must agree with a clock it can't inject, such as a test token the app checks against the system clock. Assemblies marked pure (core business logic, such as a module's Domain project, marked by setting the PureAssembly property to true in its .csproj) also use no randomness, file, network, environment or process access except through values, streams, readers and writers their callers pass in, or abstractions of their own that are injected (never an HttpClient, even one passed in), and BannedSymbols.Pure.txt lists the APIs they may not call."
+    why: "Pure logic gives deterministic tests; opt-in per project. Pure assemblies are an agent's idea from an earlier project of the owner's, which he accepted on 2026-11-09. The clock is read everywhere, so it's injected everywhere: Microsoft's world-ready apps page says you should use TimeProvider or a similar type when retrieving the time (ARC-018), and the sample does: its one test helper that read DateTime.UtcNow reads TimeProvider.System, the clock the API checks a token's lifetime against (an agent's .NET best-practices pass, owner 2026-11-16: \"Yes, accept them\"; PR 94, which an agent merged in auto mode). The environment and other processes are outside state the same way, so an agent's pure list bans them too, and the mark is a property Directory.Build.props reads (ADR-0080, GAP-039; PR 101, which an agent merged in auto mode after the owner's go-ahead to finish the free gaps)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "core business logic, marked pure, gets no hidden clock, randomness, file or network access"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "no code reads the clock directly: the TimeProvider is injected, and TimeProvider.System appears only where the app registers it or where code must agree with a clock it can't inject"
+        by: agent
+        approved: "2026-11-16, kit session 90a76337"
+        words: "Yes, accept them"
+      - part: "the PureAssembly property marks a pure assembly; it also uses no environment or process access, never an HttpClient, and BannedSymbols.Pure.txt lists the APIs it may not call"
+        by: agent
+        approved: "2026-11-17, kit session 1b95d5ac, his go-ahead for the task"
+        words: "Finish the free gaps"
     sources: ["owner, 2026-11-01", "owner, 2026-11-09", "owner, 2026-11-16", "ADR-0080", "https://learn.microsoft.com/dotnet/core/extensions/best-practices-for-developing-world-ready-apps, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/datetime/choosing-between-datetime, retrieved 2026-11-15", "https://learn.microsoft.com/visualstudio/msbuild/build-process-overview#evaluation-phase, retrieved 2026-11-16"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/core/extensions/best-practices-for-developing-world-ready-apps"
@@ -228,13 +282,29 @@ rules:
     paths: ["**/*.csproj"]
   - id: ARC-012
     statement: "Every tool, service and tier an app uses starts on the industry-standard option while it's free for the app's use; the new-app intake asks for a monthly budget, $0 when unanswered, and within that budget a plan picks the option that fits best; a paid option is always listed with its estimated price, the price's source and the date checked, never dropped; and spending money still needs the owner's OK (SEC-003)."
-    why: "One cost policy in place of the parts TST-007, DAT-001 and DAT-006 each stated (rules audit C3, CRF-003). The owner's default is full rigor with free industry-standard tools, wants paid options shown with their price rather than dropped (owner, 2026-11-11), and sets the budget; Well-Architected asks to estimate realistic budgets and to ensure design choices work within the allocated budget."
+    why: "One cost policy in place of the parts TST-007, DAT-001 and DAT-006 each stated (rules audit C3, CRF-003). The owner asked for the industry-standard option (owner, 2026-10-26), for paid options shown rather than dropped (owner, 2026-11-11), and for the best option with an estimated price on what costs money (owner, 2026-11-12); an agent's rules audit proposed the free-while-it's-free start, the intake's monthly budget with $0 as its default, the price's source and date, and the pointer to SEC-003, and he accepted it. Well-Architected asks to estimate realistic budgets and to ensure design choices work within the allocated budget."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["owner, 2026-11-11", "owner, 2026-11-12", "ADR-0058", "https://learn.microsoft.com/azure/well-architected/cost-optimization/principles, retrieved 2026-11-17"]
+    origin:
+      - part: "every tool, service and tier starts on the industry-standard option"
+        by: owner
+        words: "Don't worry about that- tell me which option is the \"industry standard\", best, most popular- whatever."
+        said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
+      - part: "a paid option is always listed, never dropped"
+        by: owner
+        words: "I don't want to completely exclude options that cost money. We should still offer them as an option to a kit user."
+        said: "2026-11-11, kit session 90a76337"
+      - part: "the plan picks the best option, and a paid option comes with its estimated price"
+        by: owner
+        words: "Should we default to the \"best\" option (whatever you've established as being what Microsoft recommends and/or the industry-standard)? I forget how you determine your recommendation, but... I'm wondering if we should go that route and just say if something requires payment of some kind (and provide an estimate)."
+        said: "2026-11-12, kit session 90a76337"
+      - part: "the start is free while it's free for the app's use; the new-app intake asks for a monthly budget, $0 when unanswered, and the plan picks the best fit within it; a paid option gives the price's source and the date checked; spending still needs the owner's OK (SEC-003)"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337"
+        words: "Yes to both"
+    sources: ["owner, 2026-10-26", "owner, 2026-11-11", "owner, 2026-11-12", "ADR-0058", "https://learn.microsoft.com/azure/well-architected/cost-optimization/principles, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/azure/well-architected/cost-optimization/principles"
         retrieved: "2026-11-17"
@@ -249,18 +319,18 @@ rules:
     scope: core
     paths: ["**"]
   - id: ARC-013
-    statement: "Every repo keeps a Mermaid diagram of its modules and the dependencies between them in docs/architecture/modules.md, updated in the same PR as a change that adds a module, a project or a dependency."
-    why: "A diagram as code is reviewed and versioned with the code it describes; the Well-Architected architect role lists creating architecture design diagrams among an architect's responsibilities, and ADR-0016 promised docs/architecture/ before any repo had one (rules audit, owner 2026-11-12)."
+    statement: "Beyond the architecture design diagrams ARC-021 asks for, every repo keeps a Mermaid diagram of its modules and the dependencies between them in docs/architecture/modules.md, updated in the same PR as a change that adds a module, a project or a dependency."
+    why: "A diagram as code is reviewed and versioned with the code it describes. The Well-Architected architect role lists creating architecture design diagrams among an architect's responsibilities (ARC-021); Mermaid, the page and the same-PR update are an agent's, promised in ADR-0016 before any repo had one, and an agent's rules audit proposed them as this rule, which the owner accepted (owner, 2026-11-12, Pacific time; 2026-11-13 UTC, the date its origin gives)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "every repo keeps a Mermaid diagram of its modules and their dependencies in docs/architecture/modules.md, updated in the same PR as a change that adds a module, a project or a dependency"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-12", "ADR-0016", "https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals, retrieved 2026-11-17"]
-    quotes:
-      - source: "https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals"
-        retrieved: "2026-11-17"
-        text: "Create architecture design diagrams that illustrate all system design aspects, from a broad overview to detailed dimensions like network and identity."
     enforcement:
       - kind: gate
         in: [kit, app]
@@ -386,6 +456,46 @@ rules:
         how: "the plan-checklist skill asks for the requirement behind each component, and code review checks"
     scope: core
     paths: ["**"]
+  - id: ARC-020
+    statement: "Each bounded context should have exclusive access to its own persistence store, and at a minimum, individual web applications should strive to be their own bounded context, with their own persistence store for their business model, rather than sharing a database with other applications."
+    why: "Microsoft's architectural principles give it under bounded contexts, which can then evolve independently. Split from ARC-002, which treats each module as a bounded context, keeps a store of its own for each module and each app at must, and adds that modules talk only through their Contracts projects."
+    layer: outside
+    basis: authority
+    status: accepted
+    strength: should
+    unconditional: "'individual web applications' are the app types the scope names, and 'each bounded context' is about how the code is divided, not a fact about which apps the rule holds for"
+    sources: ["https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-29"]
+    quotes:
+      - source: "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles"
+        retrieved: "2026-11-29"
+        text: "Each bounded context should ideally be free to choose its own names for concepts within it, and should have exclusive access to its own persistence store."
+      - source: "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles"
+        retrieved: "2026-11-29"
+        text: "At a minimum, individual web applications should strive to be their own bounded context, with their own persistence store for their business model, rather than sharing a database with other applications."
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "code review"
+    scope: [web-api, blazor]
+    paths: ["src/**", "sample/**"]
+  - id: ARC-021
+    statement: "Create architecture design diagrams that illustrate all system design aspects, from a broad overview to detailed dimensions like network and identity."
+    why: "Microsoft lists it among the solution architect's deliverables in the Well-Architected Framework. Split from ARC-013, which fixes the kit's own diagram: Mermaid, in docs/architecture/modules.md, updated with each change that adds a module, a project or a dependency."
+    layer: outside
+    basis: authority
+    status: accepted
+    strength: should
+    sources: ["https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals, retrieved 2026-11-29"]
+    quotes:
+      - source: "https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals"
+        retrieved: "2026-11-29"
+        text: "Create architecture design diagrams that illustrate all system design aspects, from a broad overview to detailed dimensions like network and identity."
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "code review"
+    scope: core
+    paths: ["**"]
 ---
 
 # Architecture
@@ -414,8 +524,10 @@ ADR-0059 sets how these are shaped and built.
 
 ## What Microsoft says, and what the kit adds
 
-A rule with `basis: authority` says only what its cited page says, at the page's strength, and stores the sentence. ARC-014 (WinUI 3 or .NET MAUI for a new desktop app), ARC-015 (decision records), ARC-016 (Clean Architecture for non-trivial monoliths), ARC-017 (MAUI view models and views), ARC-018 (TimeProvider) and ARC-019 (justify each decision, no CQRS or DDD everywhere) are those. The kit's own tightenings sit beside them as preferences: ARC-011 (desktop apps are .NET MAUI apps while WinUI 3, WPF and Windows Forms aren't supported types), ARC-005 (the ADR template and its checks), ARC-001 (the module shape), ARC-008 (the clock ban and pure assemblies) and ARC-009 (how much structure).
+A rule with `basis: authority` says only what its cited page says, at the page's strength, and stores the sentence. ARC-014 (WinUI 3 or .NET MAUI for a new desktop app), ARC-015 (decision records), ARC-016 (Clean Architecture for non-trivial monoliths), ARC-017 (MAUI view models and views), ARC-018 (TimeProvider), ARC-019 (justify each decision, no CQRS or DDD everywhere), ARC-020 (a persistence store of its own for each bounded context and each web app) and ARC-021 (architecture design diagrams) are those. The kit's own tightenings sit beside them as preferences: ARC-011 (desktop apps are .NET MAUI apps while WinUI 3, WPF and Windows Forms aren't supported types), ARC-005 (the ADR template and its checks), ARC-001 (the module shape), ARC-002 (modules talk through Contracts, each a bounded context), ARC-008 (the clock ban and pure assemblies), ARC-009 (how much structure) and ARC-013 (the Mermaid module diagram).
+
+Each kit default carried over from before the strength levels (ADR-0090) records in its `origin` where each part came from: the owner's own words, or an agent's part with when and where he approved it (ADR-0090 decision 17).
 
 ## Pending ratification
 
-ARC-010 and ARC-011 were added in auto mode (ADR-0035), so they're `should` until you make one a `must`, and ARC-014, ARC-016, ARC-017 and ARC-019, new authority rules from 2026-11-17, have their pages' strength (ADR-0090). You made ARC-009 a `must` on 2026-11-25. On 2026-11-17 ARC-011 went back to sending every desktop app to .NET MAUI, because WinUI 3, WPF and Windows Forms aren't supported app types yet; ARC-014 holds Microsoft's recommendation of WinUI 3. The coverage gate's exemption is in force once this change merges, which needs your yes, since it changes a CI check (AGENTS.md, "Working modes").
+ARC-010 and ARC-011 were added in auto mode (ADR-0035), so they're `should` until you make one a `must`, and ARC-014, ARC-016, ARC-017 and ARC-019, new authority rules from 2026-11-17, have their pages' strength (ADR-0090), as do ARC-020 and ARC-021, split on 2026-11-29 from ARC-002 and ARC-013 under your policy for carried-over rules (ADR-0090 decision 17). You made ARC-009 a `must` on 2026-11-25. On 2026-11-17 ARC-011 went back to sending every desktop app to .NET MAUI, because WinUI 3, WPF and Windows Forms aren't supported app types yet; ARC-014 holds Microsoft's recommendation of WinUI 3. The coverage gate's exemption is in force once this change merges, which needs your yes, since it changes a CI check (AGENTS.md, "Working modes").

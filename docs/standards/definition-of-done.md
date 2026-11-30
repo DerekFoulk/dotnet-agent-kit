@@ -8,7 +8,14 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Done means zero warnings, every test and CI gate passing, and docs and ADRs updated in the same PR"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "A should rule's warning is fixed or labelled as a reasoned exception, and a failed should-rule test is fixed, never skipped"
+        by: agent
+        approved: "2026-11-29, kit session 90a76337, choosing the agent's recommended option"
     sources: ["owner, 2026-11-01", "owner, 2026-11-09"]
     enforcement:
       - kind: gate
@@ -26,7 +33,10 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Report done only with evidence, and say \"not verified\" wherever something wasn't"
+        by: agent
+        approved: "2026-11-02, PR 2"
     sources: ["owner, 2026-11-01"]
     enforcement:
       - kind: advisory
@@ -36,13 +46,27 @@ rules:
     paths: ["**"]
   - id: DOD-003
     statement: "Before the owner reviews, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews every branch against the kit's code-review instructions (docs/code-review.md) and rule files, before its pull request opens (for a PR a bot opens, before it merges) and again after each round of fixes; the reviewer ranks each finding Blocking, Should fix or Consider, the implementing agent answers it (DOD-005), and reviews end at the first round with nothing blocking or should-fix, or after the third round, when the owner decides each blocking or should-fix finding still open."
-    why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops (owner, 2026-11-09). GitHub Copilot code review stood in for the reviewer agent from 2026-11-12 (ADR-0064) until the owner's AI credits ran out; on 2026-11-14 he turned it off and brought the agent back (ADR-0067). PR 143 then ran 18 rounds over 48 hours, and on 2026-11-28 the owner capped reviews at three rounds, after which he decides what's still open (ADR-0100)."
+    why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops, so an agent proposed the stopping rule and the owner accepted it (2026-11-10). GitHub Copilot code review stood in for the reviewer agent from 2026-11-12 (ADR-0064) until the owner's AI credits ran out; on 2026-11-14 he turned it off and asked for the reviewer agent back (ADR-0067). PR 143 then ran 18 rounds over 48 hours; an agent's audit proposed capping reviews at three rounds, after which the owner decides what's still open, and on 2026-11-29 he chose that cap (ADR-0100)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["ADR-0010", "owner, 2026-11-09", "owner, 2026-11-14", "ADR-0067", "owner, 2026-11-28", "ADR-0100"]
+    origin:
+      - part: "An independent read-only reviewer agent that hasn't seen the work reviews every branch against docs/code-review.md and the rule files, before the owner reviews"
+        by: agent
+        approved: "2026-11-14, kit session 90a76337"
+        words: "I ran out of Copilot credits. You gotta take over code review again"
+      - part: "Again after each round of fixes; reviews end at the first round with nothing blocking or should-fix"
+        by: agent
+        approved: "2026-11-10, kit session 90a76337"
+        words: "Yes, use that rule"
+      - part: "Findings ranked Blocking, Should fix or Consider; the implementing agent answers each (DOD-005); a bot's PR is reviewed before it merges"
+        by: agent
+        approved: "2026-11-15, PR 75"
+      - part: "Or after the third round, when the owner decides each blocking or should-fix finding still open"
+        by: agent
+        approved: "2026-11-29, kit session 90a76337, choosing the agent's proposed cap"
+    sources: ["ADR-0010", "owner, 2026-11-09", "owner, 2026-11-10", "owner, 2026-11-14", "ADR-0067", "owner, 2026-11-29", "ADR-0100"]
     enforcement:
       - kind: advisory
         in: [kit, app]
@@ -51,13 +75,24 @@ rules:
     paths: ["**"]
   - id: DOD-004
     statement: "Every PR uses the PR template, including the red-to-green evidence table; a PR whose description a bot writes carries the evidence as DOD-006 says, and a release PR is the owner's."
-    why: "The owner reviews TDD evidence without digging through commits."
+    why: "An agent designed the template's evidence table so the owner can review TDD evidence without digging through commits."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["owner, 2026-11-01", "owner, 2026-11-09"]
+    origin:
+      - part: "Every PR uses the PR template, with its red-to-green evidence table"
+        by: agent
+        approved: "2026-11-02, PR 2"
+      - part: "A PR whose description a bot writes carries the evidence as DOD-006 says"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "A release PR is the owner's"
+        by: owner
+        words: "I do wish for you to not automatically complete/merge release PRs. I wish to maintain control of releases."
+        said: "2026-11-08, kit session 90a76337"
+    sources: ["owner, 2026-11-01", "owner, 2026-11-09", "owner, 2026-11-08"]
     enforcement:
       - kind: advisory
         in: [kit, app]
@@ -66,12 +101,22 @@ rules:
     paths: ["**"]
   - id: DOD-005
     statement: "Every review finding on a PR is checked against the code and answered with evidence; a fixed or already-fixed one is resolved as addressed, a wrong one as incorrect, and one left unfixed as won't fix: in review mode only with the owner's OK, in auto mode with the agent's reason in the reply."
-    why: "The owner asked agents to react to every Copilot review on their own, with an honest resolution on each thread, and then chose auto mode by default (ADR-0035)."
+    why: "The owner asked agents to react to every Copilot review on their own, with an honest resolution on each thread, and then chose auto mode by default (ADR-0035); an agent added the evidence and split won't fix by mode (ADR-0028, ADR-0035), which he approved with PRs 6 and 19."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Check every review finding, and resolve each thread as addressed, won't fix or incorrect"
+        by: owner
+        words: "Address each one and (once you've either fixed or otherwise completed) resolve each conversation with the appropriate resolution status (Addressed, Won't Fix or Incorrect)."
+        said: "2026-11-03, kit session 90a76337"
+      - part: "Each finding is answered with evidence, and won't fix needs the owner's OK"
+        by: agent
+        approved: "2026-11-04, PR 6"
+      - part: "Won't fix by mode: in review mode only with the owner's OK, in auto mode with the agent's reason in the reply"
+        by: agent
+        approved: "2026-11-08, PR 19"
     sources: ["owner, 2026-11-03", "ADR-0028", "owner, 2026-11-07", "ADR-0035"]
     enforcement:
       - kind: gate
@@ -92,8 +137,16 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["owner, 2026-11-01", "owner, 2026-11-07", "ADR-0035", "owner, 2026-11-09", "ADR-0041"]
+    origin:
+      - part: "A bot-described PR keeps its description; the agent posts the template's sections as a comment naming the head commit, posts a new one when the head moves, and the comment stands in for the description"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "Release PRs are the owner's, so this doesn't cover them"
+        by: owner
+        words: "I do wish for you to not automatically complete/merge release PRs. I wish to maintain control of releases."
+        said: "2026-11-08, kit session 90a76337"
+    sources: ["owner, 2026-11-01", "owner, 2026-11-07", "ADR-0035", "owner, 2026-11-09", "ADR-0041", "owner, 2026-11-08"]
     enforcement:
       - kind: advisory
         in: [kit, app]

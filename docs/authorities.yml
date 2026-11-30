@@ -20,12 +20,6 @@ sources:
     covers: .NET, C#, ASP.NET Core, Blazor, EF Core, MAUI, NuGet, Azure and the Well-Architected Framework, Entra ID, SQL Server, Visual Studio
     match:
       - https://learn.microsoft.com/
-  - name: .NET's own repositories
-    publisher: Microsoft (the .NET team)
-    class: authority
-    covers: the .NET runtime's code style (.editorconfig)
-    match:
-      - https://github.com/dotnet/
   - name: Aspire documentation
     publisher: Microsoft (the Aspire team)
     class: authority

@@ -8,7 +8,15 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Fix the root cause of every defect, never work around it"
+        by: owner
+        words: "One thing that is very important to me is that we use good fundamentals (SOLID, DRY, KISS (Keep It Simple Stupid), etc.) AND do not ever introduce a janky fix, a \"work-around\" or otherwise \"settle\" for a suboptimal change. I want us to aim for perfection in everything we do."
+        said: "2026-11-08, kit session 90a76337"
+      - part: "A safety net that stays is labelled as one where it lives, with the reason it's needed"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-001)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08"]
     enforcement:
       - kind: advisory
@@ -23,7 +31,15 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Never settle for a suboptimal change"
+        by: owner
+        words: "do not ever introduce a janky fix, a \"work-around\" or otherwise \"settle\" for a suboptimal change. I want us to aim for perfection in everything we do."
+        said: "2026-11-08, kit session 90a76337"
+      - part: "A design known to be worse is named as such, with the better design and why it waits, and planned in the same PR (a scorecard gap, or a follow-up PR or session)"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-002)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08"]
     enforcement:
       - kind: advisory
@@ -32,13 +48,29 @@ rules:
     scope: core
     paths: ["**"]
   - id: CRF-003
-    statement: "Every piece of knowledge has one authoritative source (DRY is about knowledge, not text): any other place that states a rule, value or behavior is generated from that source, checked against it or points to it, while code that only looks alike but changes for different reasons stays apart."
-    why: "CRF-015 holds what Microsoft's page says (avoid specifying behavior in multiple places; keep coincidental repetition apart); the kit also checks duplication with a tool, and extends the idea to every rule, value and behavior. A fact stated twice is eventually updated once, and the system disagrees with itself; binding together what only looks alike couples it to the wrong abstraction."
+    statement: "Every piece of knowledge has one authoritative source (DRY is about knowledge, not text): any other place that states a rule, value or behavior is generated from that source, checked against it or points to it, while code that only looks alike but changes for different reasons stays apart, as CRF-015 recommends."
+    why: "CRF-015 holds what Microsoft's page says, as a should (avoid specifying behavior in multiple places; keep coincidental repetition apart); the kit holds keeping apart what only looks alike at must, checks duplication with a tool, and extends the idea to every rule, value and behavior. A fact stated twice is eventually updated once, and the system disagrees with itself; binding together what only looks alike couples it to the wrong abstraction."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "DRY, one of the fundamentals the kit enforces"
+        by: owner
+        words: "One thing that is very important to me is that we use good fundamentals (SOLID, DRY, KISS (Keep It Simple Stupid), etc.)"
+        said: "2026-11-08, kit session 90a76337"
+      - part: "Every piece of knowledge has one authoritative source; DRY is about knowledge, not text (from The Pragmatic Programmer)"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-003)"
+        words: "Yes, accept them"
+      - part: "Any other place that states a rule, value or behavior is generated from that source, checked against it or points to it"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-003)"
+        words: "Yes, accept them"
+      - part: "Code that only looks alike but changes for different reasons stays apart, held at must where CRF-015 recommends it"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-003)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08", "https://pragprog.com/tips/, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -56,7 +88,19 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "KISS, one of the fundamentals the kit enforces"
+        by: owner
+        words: "One thing that is very important to me is that we use good fundamentals (SOLID, DRY, KISS (Keep It Simple Stupid), etc.)"
+        said: "2026-11-08, kit session 90a76337"
+      - part: "YAGNI and no big design up front, from the page he pointed to for his 'etc.'"
+        by: owner
+        words: "Assuming the author is not wrong on any of them, I think the other principals (acronyms, whatever) should also be remembered/enforced..."
+        said: "2026-11-08, kit session 90a76337"
+      - part: "The simplest design that's fully correct for today's requirements, never a simpler one that's less correct; no speculative layer, option or abstraction; how much structure an app gets is ARC-009's"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-004)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08", "ADR-0018", "https://martinfowler.com/bliki/Yagni.html, retrieved 2026-11-10", "https://martinfowler.com/articles/designDead.html, retrieved 2026-11-10"]
     enforcement:
       - kind: advisory
@@ -65,13 +109,25 @@ rules:
     scope: core
     paths: ["**"]
   - id: CRF-005
-    statement: "Classes follow SOLID: one reason to change (single responsibility), extended without being edited (open-closed), usable wherever their base type is (Liskov substitution), small interfaces shaped by their clients (interface segregation), and every dependency explicit, passed in as a constructor or method parameter, and pointing toward abstractions, never from business code to infrastructure details (dependency inversion, explicit dependencies)."
-    why: "CRF-016 holds the three that Microsoft's page states (single responsibility, dependency inversion, explicit dependencies); open-closed, Liskov substitution and interface segregation come from Martin and the SOLID references. Each principle keeps a change local: a class with one job, honest dependencies and substitutable subtypes can change or be replaced without breaking its callers."
+    statement: "Classes follow SOLID: one reason to change (single responsibility), extended without being edited (open-closed), usable wherever their base type is (Liskov substitution), small interfaces shaped by their clients (interface segregation), and every dependency explicit, passed in as a constructor or method parameter, and pointing toward abstractions, never from business code to infrastructure details (dependency inversion, explicit dependencies); CRF-016 recommends single responsibility, dependency inversion and explicit dependencies, and this rule holds them at must."
+    why: "CRF-016 holds the three that Microsoft's page states, as shoulds (single responsibility, dependency inversion, explicit dependencies); open-closed, Liskov substitution and interface segregation come from Martin and the SOLID references. Each principle keeps a change local: a class with one job, honest dependencies and substitutable subtypes can change or be replaced without breaking its callers."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Classes follow SOLID, single responsibility and dependency inversion among its five, held at must where CRF-016 recommends them"
+        by: owner
+        words: "One thing that is very important to me is that we use good fundamentals (SOLID, DRY, KISS (Keep It Simple Stupid), etc.)"
+        said: "2026-11-08, kit session 90a76337"
+      - part: "Open-closed, Liskov substitution and interface segregation, as Martin and the SOLID references define them"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-005)"
+        words: "Yes, accept them"
+      - part: "Every dependency explicit, passed in as a constructor or method parameter, and pointing toward abstractions, never from business code to infrastructure details (explicit dependencies, held at must where CRF-016 recommends it)"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-005)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08", "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-17", "https://web.archive.org/web/20220121055640/http://butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod, retrieved 2026-11-17", "https://en.wikipedia.org/wiki/SOLID, retrieved 2026-11-17", "https://en.wikipedia.org/wiki/Liskov_substitution_principle, retrieved 2026-11-17"]
     enforcement:
       - kind: advisory
@@ -80,13 +136,25 @@ rules:
     scope: core
     paths: ["**/*.cs"]
   - id: CRF-006
-    statement: "Keep concerns apart: business rules know nothing of UI, persistence or transport, and input is validated where it enters the system (a request, a message, a file, configuration), so the code inside can trust it; SEC-010 says how an API validates a request."
-    why: "Business logic that doesn't depend on details is easy to test and change; validating at the boundary stops bad input before it spreads (garbage in, garbage out). CRF-017 and CRF-018 hold what Microsoft and OWASP say; the kit adds that input is validated where it enters, so the code inside can trust it."
+    statement: "Keep concerns apart, as CRF-017 recommends (software separated by the kinds of work it performs, business rules ideally in a project of their own): business rules always know nothing of UI, persistence or transport; and beyond CRF-018's validation where data crosses a trust boundary, input is validated where it enters the system (a request, a message, a file, configuration), so the code inside can trust it; SEC-010 says how an API validates a request."
+    why: "Business logic that doesn't depend on details is easy to test and change; validating at the boundary stops bad input before it spreads (garbage in, garbage out). CRF-017 and CRF-018 hold what Microsoft and OWASP say, as shoulds; the kit holds the separation at must, adds that it always holds, and adds that input is validated where it enters, so the code inside can trust it."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Separation of concerns and garbage in, garbage out, from the page he pointed to for his 'etc.', are enforced (concerns kept apart at must, where CRF-017 recommends it)"
+        by: owner
+        words: "Assuming the author is not wrong on any of them, I think the other principals (acronyms, whatever) should also be remembered/enforced..."
+        said: "2026-11-08, kit session 90a76337"
+      - part: "Business rules always know nothing of UI, persistence or transport"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-006)"
+        words: "Yes, accept them"
+      - part: "Input is validated where it enters the system (a request, a message, a file, configuration), so the code inside can trust it; SEC-010 says how an API validates a request"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which proposed OWASP's source and the SEC-010 pointer)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08", "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-17", "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -104,7 +172,15 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "The coupling and cohesion principles of the article he pointed to: acyclic dependencies, stable dependencies and abstractions, component cohesion"
+        by: owner
+        words: "This page says similar things. It may put more complete ideas on the table than my short list of acronyms does: https://medium.com/@programmingwithpr/best-practices-for-software-development-understanding-solid-dry-kiss-and-stupid-5b78e3df4fba\n\nUse these too"
+        said: "2026-11-08, kit session 90a76337"
+      - part: "The wording: namespaces without cycles, dependencies toward the more stable, more abstract code, and projects of classes that change and are reused together"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-007)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08", "ADR-0043", "https://web.archive.org/web/20220121055640/http://butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod, retrieved 2026-11-17", "https://en.wikipedia.org/wiki/Acyclic_dependencies_principle, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -117,12 +193,24 @@ rules:
     paths: ["**/*.cs", "**/*.csproj"]
   - id: CRF-008
     statement: "Stay within the metric limits: cyclomatic complexity 15 per method, class coupling 40 types per member and 95 per type, inheritance 5 levels deep, and a maintainability index of at least 10; raising a limit, or suppressing a metric rule for a whole project, needs an ADR."
-    why: "Complex, tightly coupled or deeply inherited code is where defects collect; a few limits a tool enforces beat many that people ignore. The limits are the owner's choices (ADR-0043); Microsoft's pages set none (CA1506 and CA1502 only give defaults). Microsoft's complexity page quotes NIST, which says limits over 10 should be reserved for projects with several operational advantages, such as structured programming, code walkthroughs and a comprehensive test plan, and that limits as high as 15 have been used successfully; the kit's test-first rules and gates provide those. Nesting, statement, file-size, member-count and public-type limits are CRF-011's."
+    why: "Complex, tightly coupled or deeply inherited code is where defects collect; a few limits a tool enforces beat many that people ignore. An agent chose the limits (ADR-0043): 15 for complexity, from the article the owner said to use, and Microsoft's analyzer defaults for the others; the owner approved them in the 2026-11-13 rules audit. Microsoft's pages set no limits (CA1506 and CA1502 only give defaults). Microsoft's complexity page quotes NIST, which says limits over 10 should be reserved for projects with several operational advantages, such as structured programming, code walkthroughs and a comprehensive test plan, and that limits as high as 15 have been used successfully; the kit's test-first rules and gates provide those. Nesting, statement, file-size, member-count and public-type limits are CRF-011's."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Cyclomatic complexity 15 per method, the limit an agent reported the article the owner pointed to suggests"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-008 and why 15)"
+        words: "Yes, accept them"
+      - part: "Class coupling 40 per member and 95 per type, inheritance 5 levels and a maintainability index of at least 10: Microsoft's analyzer defaults"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-008)"
+        words: "Yes, accept them"
+      - part: "Raising a limit, or suppressing a metric rule for a whole project, needs an ADR"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-008)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08", "ADR-0043", "https://learn.microsoft.com/visualstudio/code-quality/code-metrics-cyclomatic-complexity, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1506, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -131,13 +219,25 @@ rules:
     scope: core
     paths: ["**/*.cs", ".globalconfig", "CodeMetricsConfig.txt"]
   - id: CRF-009
-    statement: "Avoid the STUPID anti-patterns (Singletons and other mutable global state, tight coupling, untestable code, premature optimization, names that don't say what a thing is, duplication), and design each part to be tested in isolation and each module separable enough to be deployed on its own later (ARC-001: one deployable app, with modules that can become services)."
+    statement: "Avoid the STUPID anti-patterns (Singletons and other mutable global state, tight coupling, untestable code, premature optimization, names that don't say what a thing is, duplication), and design each part to be tested in isolation and each module separable enough to be deployed on its own later (ARC-001: one deployable app, with modules that can become services); CRF-020 holds Microsoft's narrower advice against stateful, static classes and members."
     why: "Each of these makes code hard to change or to test; designing for testability and deployability keeps it honest."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Design for testing in isolation and for deployability, from the article he pointed to"
+        by: owner
+        words: "This page says similar things. It may put more complete ideas on the table than my short list of acronyms does: https://medium.com/@programmingwithpr/best-practices-for-software-development-understanding-solid-dry-kiss-and-stupid-5b78e3df4fba\n\nUse these too"
+        said: "2026-11-08, kit session 90a76337"
+      - part: "Avoid the STUPID anti-patterns, from William Durand (2013): an agent added them because the article's address names them, though the article doesn't cover them"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-009)"
+        words: "Yes, accept them"
+      - part: "Each module separable enough to be deployed on its own later (ARC-001)"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-009)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08", "ADR-0008", "https://williamdurand.fr/2013/07/30/from-stupid-to-solid-code/, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/core/extensions/dependency-injection/guidelines, retrieved 2026-11-17"]
     enforcement:
       - kind: advisory
@@ -146,13 +246,25 @@ rules:
     scope: core
     paths: ["**"]
   - id: CRF-010
-    statement: "Use every library, tool and service as its authors document for the version in use, through its public API and documented extension points; never reach into non-public members or rely on undocumented behavior; lifting a ban in BannedSymbols.txt, even for one member, needs an ADR."
-    why: "Internals and undocumented behavior change without notice in any release; the documented surface is what the authors promise to keep working. CRF-019 holds what Microsoft's unsafe-code guidance says (relying on .NET's internals isn't supported; non-public BCL members change even in servicing releases). That guidance covers BCL types and still prefers UnsafeAccessor for serialization code, so extending the ban to every library and to UnsafeAccessor, and banning the reflection routes in, is the owner's choice (ADR-0043)."
+    statement: "Use every library, tool and service as its authors document for the version in use, through its public API and documented extension points; never reach into any library's non-public members (CRF-019 holds Microsoft's guidance for .NET's own) or rely on undocumented behavior; lifting a ban in BannedSymbols.txt, even for one member, needs an ADR."
+    why: "Internals and undocumented behavior change without notice in any release; the documented surface is what the authors promise to keep working. CRF-019 holds what Microsoft's unsafe-code guidance says (relying on .NET's internals isn't supported; non-public BCL members change even in servicing releases). That guidance covers BCL types and still prefers UnsafeAccessor for serialization code. Holding every library, tool and service to its authors' intent is the owner's ask (2026-11-08); the ways to enforce it, banning non-public access, UnsafeAccessor and the reflection routes in, and an ADR to lift a ban, are an agent's proposals, which the owner approved on 2026-11-08 (\"Yes, add whatever we need to to the craft PR.\") and in the 2026-11-13 rules audit; ADR-0043 records the design."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Use every library, tool and service as its authors intend"
+        by: owner
+        words: "What do you think about enforcing (how ever we can) a rule that we use all 3rd party libraries, tools, etc. how the author intends us to?"
+        said: "2026-11-08, kit session 90a76337"
+      - part: "As its authors document for the version in use, through its public API and documented extension points; never reach into non-public members or rely on undocumented behavior, with Microsoft's banned-API analyzer as the gate"
+        by: agent
+        approved: "2026-11-08, kit session 90a76337 (his answer to the agent's proposal)"
+        words: "Yes, add whatever we need to to the craft PR."
+      - part: "Lifting a ban in BannedSymbols.txt, even for one member, needs an ADR"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which listed CRF-010)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-08", "ADR-0043", "https://learn.microsoft.com/dotnet/standard/unsafe-code/best-practices, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -184,7 +296,15 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Aim for up to ten everywhere: folders, files per folder, members per type, lines per method"
+        by: owner
+        words: "I tend to aim for the \"rule of ten\" everywhere... I don't ever succeed- but I get close and that seems to make things easier for a human to read...\n\n\"10\"/\"ten\" meaning \"up to 10/ten\", btw...\n\nTen folders, ten files per folder, one type per file (but some developers don't subscribe to that and elect for up to ten types per file), ten members per type (or ten fields, ten properties, ten methods, ten events, etc.), ten lines per method, etc."
+        said: "2026-11-12, kit session 90a76337"
+      - part: "Ten types per file (his own aim is one; ten is what he said some developers choose), and more is a reason to look for a split, not a defect: an advisory rule code review reports as a Consider"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit, which proposed CRF-012 as an advisory rule)"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-12"]
     enforcement:
       - kind: advisory
@@ -193,14 +313,21 @@ rules:
     scope: core
     paths: ["**"]
   - id: CRF-013
-    statement: "Wherever the tests run the app, the container validates scopes and its registrations (ValidateScopes, ValidateOnBuild) in every environment they use, not only in Development, so a singleton that captures a scoped service, and a scoped service resolved from the root, fail a test; the app's own setting is left as it is. CRF-020 holds Microsoft's dependency injection guidelines."
+    statement: "Wherever the tests run the app, they turn on the scope validation CRF-020 asks for, and registration validation too (ValidateScopes, ValidateOnBuild), in every environment they use, not only in Development, so a singleton that captures a scoped service, and a scoped service resolved from the root, fail a test; the app's own setting is left as it is."
     why: "A captured scoped service lives for the whole app, so one DbContext is shared across requests. ASP.NET Core validates both only in Development, and leaves them off elsewhere for performance; running the tests with validation on in every environment they use finds a misregistration before it ships, without changing the app's own setting."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["owner, 2026-11-12", "https://learn.microsoft.com/dotnet/core/extensions/dependency-injection/guidelines, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis?view=aspnetcore-10.0#validatescopes-and-validateonbuild, retrieved 2026-11-17"]
+    origin:
+      - part: "Scope and registration validation (ValidateScopes, ValidateOnBuild) turned on as the gate for Microsoft's dependency injection guidelines"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit's proposal of a dependency injection rule with scope validation as the gate)"
+        words: "Yes, accept them"
+      - part: "Wherever the tests run the app, in every environment they use, not only in Development; the app's own setting is left as it is"
+        by: agent
+        approved: "2026-11-15, PR 81, merged in auto mode"
+    sources: ["owner, 2026-11-13", "https://learn.microsoft.com/dotnet/core/extensions/dependency-injection/guidelines, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis?view=aspnetcore-10.0#validatescopes-and-validateonbuild, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
         in: [kit]
@@ -427,14 +554,28 @@ rules:
     scope: core
     paths: ["**/*.cs"]
   - id: CRF-021
-    statement: "Types keep their state behind members that keep it valid (encapsulation, CRF-014), and the domain is persistence-ignorant, its code unaffected by the choice of persistence technology: a domain assembly references no persistence library (EF Core, ADO.NET), and its types carry no persistence attributes and no constructor only the database needs."
-    why: "A type that guards its own state can't be put into an invalid one by a caller; Microsoft's page asks only that state be changed through a function or property setter (CRF-014 stores that passage), so keeping it valid is the owner's tightening (2026-11-12). A domain that references a persistence library, or is shaped for one, can't be tested, or its storage changed, without it. Microsoft's architectural principles call persistence ignorance valuable, because the same business model can then be persisted in multiple ways, and list a required parameterless constructor and persistence-specific required attributes among its violations; the page states a principle, not a requirement, so this rule is the owner's (2026-11-12). CRF-014 is the page's encapsulation, which the analyzers gate."
+    statement: "Types keep their state behind members that keep it valid (encapsulation, which CRF-014 recommends), and the domain is persistence-ignorant, its code unaffected by the choice of persistence technology: a domain assembly references no persistence library (EF Core, ADO.NET), and its types carry no persistence attributes and no constructor only the database needs."
+    why: "A type that guards its own state can't be put into an invalid one by a caller; Microsoft's page asks only, as a should, that state be changed through a function or property setter (CRF-014 stores that passage), so holding encapsulation at must and keeping state valid are the kit's tightening: an agent proposed an encapsulation rule in the 2026-11-13 rules audit, which the owner accepted, and wrote 'keep it valid' in PR 81 (2026-11-15), which an agent merged in auto mode. A domain that references a persistence library, or is shaped for one, can't be tested, or its storage changed, without it. Microsoft's architectural principles call persistence ignorance valuable, because the same business model can then be persisted in multiple ways, and list a required parameterless constructor and persistence-specific required attributes among its violations; the page states a principle, not a requirement, so making it one is the kit's: an agent proposed it, with no attributes for the database, in the same audit, which the owner accepted, and wrote the persistence library and constructor clauses in PR 81. CRF-014 is the page's encapsulation, which the analyzers gate."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["owner, 2026-11-12", "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-17"]
+    origin:
+      - part: "Types keep their state behind their members, with no outside access to it (encapsulation, held at must where CRF-014 recommends it)"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit's proposal of encapsulation and persistence ignorance rules)"
+        words: "Yes, accept them"
+      - part: "The members that change a type's state keep it valid"
+        by: agent
+        approved: "2026-11-15, PR 81, merged in auto mode"
+      - part: "The domain is persistence-ignorant, Microsoft's principle made a requirement: its types carry no persistence attributes"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337 (the rules audit's proposal of encapsulation and persistence ignorance rules)"
+        words: "Yes, accept them"
+      - part: "A domain assembly references no persistence library (EF Core, ADO.NET), and its types have no constructor only the database needs"
+        by: agent
+        approved: "2026-11-15, PR 81, merged in auto mode"
+    sources: ["owner, 2026-11-13", "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles"
         retrieved: "2026-11-17"
@@ -489,7 +630,7 @@ Where Microsoft's [Architectural principles](https://learn.microsoft.com/en-us/d
 - **DRY (CRF-003).** From *The Pragmatic Programmer* (Hunt and Thomas, tip 15): each piece of knowledge has one unambiguous, authoritative representation in the system. It's about knowledge, not text. Two constants with the same value but different meanings stay two constants; Microsoft's page puts it as "duplication is always preferable to coupling to the wrong abstraction".
 - **KISS, YAGNI, no big design up front (CRF-004).** YAGNI ("you aren't gonna need it") comes from Extreme Programming. The simplest design means the simplest one that's fully correct, never the quickest one. How much structure a small app gets (modules, projects, patterns) is ARC-009's to settle, in `docs/standards/architecture.md`.
 - **SOLID (CRF-005).** Robert C. Martin set out the principles around 2000 ("Design Principles and Design Patterns"); Michael Feathers coined the acronym later. Dependencies are explicit: a class asks for what it needs through its constructor, and a Minimal API handler through its parameters, as the sample's endpoints do. They point toward abstractions where the direction matters, from business code toward its own interfaces, never toward infrastructure; an interface with one implementation and no such reason is speculation (CRF-004). Martin's own page lists the principles: [Principles of OOD](https://web.archive.org/web/20220121055640/http://butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod) (archived copy). The Liskov substitution principle is Barbara Liskov's (1987; with Jeannette Wing, "A behavioral notion of subtyping", 1994).
-- **Separation of concerns and validation at the boundary (CRF-006).** Business rules sit in projects that depend on no infrastructure (ARC-001). Input is checked where it enters, once; code inside trusts its types.
+- **Separation of concerns and validation at the boundary (CRF-006).** Microsoft's and OWASP's words are CRF-017 and CRF-018, as shoulds; CRF-006 holds the separation at must and adds the rest. Business rules sit in projects that depend on no infrastructure (ARC-001). Input is checked where it enters, once; code inside trusts its types.
 - **Dependencies and cohesion (CRF-007).** Martin's package principles (*Agile Software Development, Principles, Patterns, and Practices*, 2002): the acyclic dependencies, stable dependencies and stable abstractions principles for how components depend on each other, and the reuse/release equivalence, common closure and common reuse principles (REP, CCP, CRP) for what goes in a component. The same page of Martin's lists all six. Martin states them for packages, meaning deployable binaries such as a .dll, not namespaces. In .NET the build already rejects a cycle between projects: restore fails with [MSB4006](https://learn.microsoft.com/en-us/visualstudio/msbuild/errors/msb4006), a circular dependency in its target graph (measured with SDK 10.0.404). So the kit applies the acyclic dependencies principle to namespaces, where cycles can still form unnoticed.
 - **Metric limits (CRF-008), and the limits no analyzer checks (CRF-011, a should).** See below.
 - **STUPID (CRF-009).** William Durand's name (2013) for six habits that make code hard to change: Singleton, Tight coupling, Untestability, Premature optimization, Indescriptive naming, Duplication. Testability and deployability are design drivers: if a part can't be tested in isolation, the design changes, not the test.
@@ -513,7 +654,7 @@ Where Microsoft's [Architectural principles](https://learn.microsoft.com/en-us/d
 | Nesting, statements per member, file length, members per type, public types per file and LCOM4 (CRF-011, a should) | `tools/Test-CodeShape.ps1`, which runs the kit's Kit.CodeShape tool in `dotnet-ci.reusable.yml` | a member nested too deep or with too many statements, a file too long or with more than one public type, a type with too many members, or a type whose methods form more than one group that shares no state; it also reports STY-005's nullable rules (a `#nullable` directive, an unlabelled `!` outside a test project, a file marked generated that is neither one of EF Core's own migration files in `Migrations` nor a `.resx` file's designer) as `STY005` |
 | Namespace cycles | the kit's shared `NamespaceCycleTests` (ArchUnitNET, tools/AppTests), compiled into the sample's and every app's Architecture.Tests (ADR-0081) | a cycle among each root namespace the app's assemblies share and the namespaces under it |
 | Dependency injection validation (CRF-013) | the sample's FunctionalTests: `ApiHost` turns on ValidateScopes and ValidateOnBuild, and the kit's shared `DependencyInjectionTests` (tools/AppTests/Functional), compiled into the sample's and every app's FunctionalTests, proves they're on (ADR-0081) | a singleton that captures a scoped service, or a scoped service resolved from the root, in any environment the tests run the app in |
-| ASP0000 (CRF-013) | ASP.NET Core's analyzers, at warning, in ASP.NET Core projects | a call to `BuildServiceProvider` while services are being registered |
+| ASP0000 (CRF-020) | ASP.NET Core's analyzers, at warning, in ASP.NET Core projects | a call to `BuildServiceProvider` while services are being registered |
 | Persistence ignorance (CRF-021) | the kit's shared `SharedLibraryTests` (tools/AppTests), in the sample's and every app's Architecture.Tests | a domain assembly that references EF Core or ADO.NET |
 | CA1051, CA1002, CA2227 (CRF-014) | `AnalysisLevel latest-all` | a visible instance field or a `List<T>` in a member's signature (property, return type, parameter), on public and internal types; a settable collection property, on public types only |
 

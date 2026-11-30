@@ -238,6 +238,21 @@
     ],
     "when": []
   },
+  "ARC-020": {
+    "strength": "should",
+    "scope": [
+      "web-api",
+      "blazor"
+    ],
+    "when": []
+  },
+  "ARC-021": {
+    "strength": "should",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
   "ASP-001": {
     "strength": "should",
     "scope": [
@@ -1831,7 +1846,7 @@
     "when": []
   },
   "STY-001": {
-    "strength": "must",
+    "strength": "retired",
     "scope": [
       "core"
     ],
@@ -1856,7 +1871,12 @@
     "scope": [
       "core"
     ],
-    "when": []
+    "when": [],
+    "diagnostics": [
+      "IDE1006",
+      "IDE0290"
+    ],
+    "layer": "owner"
   },
   "STY-005": {
     "strength": "must",
@@ -1866,7 +1886,7 @@
     "when": []
   },
   "STY-006": {
-    "strength": "must",
+    "strength": "retired",
     "scope": [
       "core"
     ],
@@ -2019,18 +2039,6 @@
     "scope": [
       "core"
     ],
-    "when": [],
-    "diagnostics": [
-      "IDE1006",
-      "IDE0290"
-    ],
-    "layer": "owner"
-  },
-  "STY-015": {
-    "strength": "must",
-    "scope": [
-      "core"
-    ],
     "when": []
   },
   "STY-016": {
@@ -2048,6 +2056,13 @@
     "when": []
   },
   "STY-018": {
+    "strength": "should",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "STY-019": {
     "strength": "should",
     "scope": [
       "core"
@@ -2260,6 +2275,13 @@
     "when": []
   },
   "TST-012": {
+    "strength": "should",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "TST-013": {
     "strength": "should",
     "scope": [
       "core"

@@ -82,13 +82,25 @@ rules:
     scope: [web-api, blazor]
     paths: ["**/Program.cs", "**/*Endpoints*.cs", "**/*.proto", "**/*Hub*.cs"]
   - id: API-002
-    statement: "Every HTTP API error response is Problem Details (RFC 9457): AddProblemDetails, UseExceptionHandler and UseStatusCodePages; a client error such as malformed input stays a 400 in every environment, and outside Development a 500 never carries the exception's message or stack."
-    why: "Clients handle one error format whichever error it is, and exception details would tell an attacker how the app is built (GAP-011)."
+    statement: "Every HTTP API error response is Problem Details (RFC 9457): AddProblemDetails, UseExceptionHandler and UseStatusCodePages; a client error such as malformed input stays a 400 in every environment; and outside Development a 500 never carries the exception's message or stack, which goes further than API-010's ban on detailed exception information in production."
+    why: "Clients handle one error format whichever error it is, and exception details would tell an attacker how the app is built (GAP-011). An agent chose these in auto mode (ADR-0038), and the owner accepted them on 2026-11-09. API-010 holds what Microsoft says about the exception handler; the kit's ban covers every environment but Development, Staging included."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "every HTTP API error response is Problem Details, through AddProblemDetails, UseExceptionHandler and UseStatusCodePages"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "a client error such as malformed input stays a 400 in every environment"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "outside Development a 500 never carries the exception's message or stack"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
     sources: ["ADR-0038", "owner, 2026-11-09", "https://www.rfc-editor.org/rfc/rfc9457, retrieved 2026-11-07", "https://learn.microsoft.com/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -103,13 +115,25 @@ rules:
     scope: [web-api, blazor]
     paths: ["**/Program.cs", "**/*Endpoints*.cs", "**/*Error*.cs"]
   - id: API-003
-    statement: "An HTTP API describes itself with the built-in OpenAPI document (Microsoft.AspNetCore.OpenApi) and typed results; the document, and any UI for it such as Scalar or Swagger UI, is mapped in Development only; a contract test snapshots the document, so every change to the API shows in review."
-    why: "The document is the API's contract and the source for generated clients, but published in production it maps the whole API for an attacker; Microsoft's Web API template restricts the OpenAPI endpoint to Development (GAP-011). What Microsoft says about the UIs for the document is API-009."
+    statement: "An HTTP API describes itself with the built-in OpenAPI document (Microsoft.AspNetCore.OpenApi) and typed results; the document is mapped in Development only, and so is any UI for it such as Scalar or Swagger UI, as API-009 recommends; a contract test snapshots the document, so every change to the API shows in review."
+    why: "The document is the API's contract and the source for generated clients, but published in production it maps the whole API for an attacker; Microsoft's Web API template restricts the OpenAPI endpoint to Development (GAP-011). What Microsoft says about the UIs for the document is API-009, at should; the kit keeps them in Development at must. An agent chose the rest in auto mode (ADR-0038), and the owner accepted it on 2026-11-09."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "an HTTP API describes itself with the built-in OpenAPI document and typed results"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "the document, and any UI for it, is mapped in Development only, as Microsoft's Web API template does for the document"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "a contract test snapshots the document, so every change to the API shows in review"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
     sources: ["ADR-0038", "owner, 2026-11-09", "https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview?view=aspnetcore-10.0"
@@ -125,13 +149,17 @@ rules:
     scope: [web-api, blazor]
     paths: ["**/Program.cs", "**/*Endpoints*.cs", "**/Contract/**"]
   - id: API-004
-    statement: "Every HTTP endpoint that lists a collection pages it in the data store, in a deterministic order, with limit (default 25, at most 100) and offset (at most 10,000) query parameters, and answers an object with the page's items and a nextLink to the next page, null on the last page or the last one the offset cap allows."
-    why: "A list without a cap returns the whole table, which is slow and an easy denial of service. what Azure's API design guidance says (limit and offset with meaningful defaults such as 25, consider an upper limit, a next-page link) is API-011; the cap of 100, the offset ceiling of 10,000 and the response's shape are the kit's (ADR-0038, GAP-011)."
+    statement: "Every HTTP endpoint that lists a collection pages it in the data store, in a deterministic order, as API-011 recommends, with limit (default 25, API-011's example, and at most 100) and offset (at most 10,000) query parameters, and answers an object with the page's items and a nextLink to the next page, null on the last page (API-011) and on the last one the offset cap allows."
+    why: "A list without a cap returns the whole table, which is slow and an easy denial of service. What Azure's API design guidance says (limit and offset with meaningful defaults such as 25, paging in the data store in a deterministic order, consider an upper limit, a next-page link) is API-011, at should; the kit makes paging in the data store, the deterministic order, the default of 25 and a null link on the last page a must, and the cap of 100, the offset ceiling of 10,000 and the response's shape are an agent's (ADR-0038, GAP-011), which the owner accepted on 2026-11-09."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "every list endpoint pages in the data store, in a deterministic order, with limit defaulting to 25 and at most 100, offset at most 10,000, and an object with the page's items and a nextLink to the next page, null on the last page and on the last one the offset cap allows"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
     sources: ["ADR-0038", "owner, 2026-11-09", "https://learn.microsoft.com/azure/architecture/best-practices/api-design#implement-data-pagination-and-filtering, retrieved 2026-11-17", "https://learn.microsoft.com/azure/architecture/best-practices/api-implementation#handling-large-requests-and-responses, retrieved 2026-11-17", "https://learn.microsoft.com/sql/connect/ado-net/sql/compare-guid-uniqueidentifier-values, retrieved 2026-11-08"]
     enforcement:
       - kind: gate
@@ -178,21 +206,24 @@ rules:
     scope: [web-api]
     paths: ["**/Program.cs", "**/*Endpoints*.cs", "**/*Contracts*/**"]
   - id: API-007
-    statement: "In an HTTP API, when possible, base resource URIs on nouns and not verbs, and avoid using verbs in URIs to represent operations; a POST that creates a resource synchronously should return 201 Created and identify the resource in the Location header; GET, HEAD, PUT and DELETE must be idempotent; and for work that takes time, consider making the method asynchronous: an asynchronous method should return 202 Accepted, include the status endpoint's URI in the 202's Location header, and if the operation creates a new resource, the status endpoint should return 303 See Other after it completes, with a Location header that gives the new resource's URI."
-    why: "Clients, caches and retries rely on what each method and status code promises: a retried PUT must not change anything twice, and a client finds what it created at Location (rules audit, owner 2026-11-12). The kit's naming convention for collections is API-013."
+    statement: "In an HTTP API, when possible, base resource URIs on nouns and not verbs, and avoid using verbs in URIs to represent operations; in general, use plural nouns to name collection URIs, which the page says helps; a POST that creates a resource synchronously should return 201 Created and identify the resource in the Location header; GET, HEAD, PUT and DELETE must be idempotent; and for work that takes time, consider making the method asynchronous: an asynchronous method should return 202 Accepted, include the status endpoint's URI in the 202's Location header, and if the operation creates a new resource, the status endpoint should return 303 See Other after it completes, with a Location header that gives the new resource's URI."
+    why: "Clients, caches and retries rely on what each method and status code promises: a retried PUT must not change anything twice, and a client finds what it created at Location (rules audit, owner 2026-11-12). The page's plural nouns for collection URIs were quoted here on 2026-11-29, after the owner ratified the rest, and read at should, as the page words them; the kit's must for plural nouns, and its narrower use of verbs, is API-013."
     layer: outside
     basis: authority
     status: accepted
     strength: must
     ratified: "owner, 2026-11-12"
-    sources: ["https://learn.microsoft.com/azure/architecture/best-practices/api-design, retrieved 2026-11-17", "https://learn.microsoft.com/azure/architecture/best-practices/api-implementation, retrieved 2026-11-17"]
+    sources: ["https://learn.microsoft.com/azure/architecture/best-practices/api-design, retrieved 2026-11-29", "https://learn.microsoft.com/azure/architecture/best-practices/api-implementation, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/azure/architecture/best-practices/api-design"
-        retrieved: "2026-11-17"
+        retrieved: "2026-11-29"
         text: "When possible, base resource URIs on nouns (the resource) and not verbs (the operations on the resource)."
       - source: "https://learn.microsoft.com/azure/architecture/best-practices/api-design"
-        retrieved: "2026-11-17"
+        retrieved: "2026-11-29"
         text: "Avoid using verbs in URIs to represent operations."
+      - source: "https://learn.microsoft.com/azure/architecture/best-practices/api-design"
+        retrieved: "2026-11-29"
+        text: "Use plural nouns to name collection URIs. In general, it helps to use plural nouns for URIs that reference collections."
       - source: "https://learn.microsoft.com/azure/architecture/best-practices/api-implementation"
         retrieved: "2026-11-17"
         text: "For example, a POST operation that creates a resource synchronously should return 201 (Created) and identify the resource in the Location response header."
@@ -200,13 +231,13 @@ rules:
         retrieved: "2026-11-17"
         text: "GET, HEAD, PUT, and DELETE must be idempotent, so repeating an identical request has the same intended effect as performing it once."
       - source: "https://learn.microsoft.com/azure/architecture/best-practices/api-design"
-        retrieved: "2026-11-17"
+        retrieved: "2026-11-29"
         text: "In this scenario, consider making the method asynchronous. An asynchronous method should return HTTP status code 202 (Accepted) to indicate that the request was accepted for processing but is incomplete."
       - source: "https://learn.microsoft.com/azure/architecture/best-practices/api-design"
-        retrieved: "2026-11-17"
+        retrieved: "2026-11-29"
         text: "Include the URI of the status endpoint in the Location header of the 202 response."
       - source: "https://learn.microsoft.com/azure/architecture/best-practices/api-design"
-        retrieved: "2026-11-17"
+        retrieved: "2026-11-29"
         text: "If the asynchronous operation creates a new resource, the status endpoint should return status code 303 (See Other) after the operation completes. In the 303 response, include a Location header that gives the URI of the new resource"
     enforcement:
       - kind: gate
@@ -315,13 +346,19 @@ rules:
     scope: [web-api, blazor]
     paths: ["**/*Endpoints*.cs", "**/Contract/**"]
   - id: API-013
-    statement: "An HTTP API's URIs name a collection with a plural noun, and use a verb sparingly, only for an operation that isn't a resource."
-    why: "One naming convention for every app's routes (rules audit, owner 2026-11-12). The part of Azure's guidance on nouns and verbs is API-007."
+    statement: "An HTTP API's URIs name a collection with a plural noun, as API-007's guidance says, and use a verb sparingly, only for an operation that isn't a resource."
+    why: "One naming convention for every app's routes. An agent added 'plural for collections' to API-007 on 2026-11-15 (PR 85, which an agent merged in auto mode) and split it out as this kit preference on 2026-11-17 in PR 116, which the owner merged on 2026-11-23; it had cited the owner's acceptance of a rules audit (owner, 2026-11-12) whose HTTP-semantics item said only 'nouns for resources'. Azure's API design guidance says both at should (API-007: plural nouns for collection URIs, and avoid verbs for operations); the kit keeps them at must, and allows a verb only for an operation that isn't a resource."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "an HTTP API's URIs name a collection with a plural noun"
+        by: agent
+        approved: "2026-11-23, PR 116"
+      - part: "a URI uses a verb sparingly, only for an operation that isn't a resource"
+        by: agent
+        approved: "2026-11-23, PR 116"
     sources: ["owner, 2026-11-12"]
     enforcement:
       - kind: advisory
@@ -352,7 +389,7 @@ An app can mix styles, for example an HTTP API for its UI and SignalR for live u
 - **OpenAPI (API-003):** `AddOpenApi()`, and `MapOpenApi()` inside `if (app.Environment.IsDevelopment())`. Typed results (`Results<Ok<T>, NotFound>`) describe each success; `ProducesProblem` and `ProducesValidationProblem` describe each error body. A contract test checks that every error in the document is Problem Details. A UI such as Scalar is a package; add it in Development only.
 - **Pages (API-004):** the sample's `GET /bookmarks?offset=0&limit=25` answers `{ "items": [...], "nextLink": "/bookmarks?offset=25&limit=25" }`. The service asks the repository for one row more than the page, so it knows whether another page follows without counting the table, and refuses a page outside the limits even when the endpoint's check is bypassed. Order by something that sorts in creation order, so a new row lands on the last page instead of shifting earlier ones. On SQLite, which stores Guids as text, a UUID version 7 key does that (`Guid.CreateVersion7`), to the millisecond. On SQL Server it doesn't: `uniqueidentifier` treats the last six bytes as the most significant, so order by a creation-time column with the key as the tie-breaker, as the sample does (its keys are still UUID version 7, made from that time). On any other database, check how it compares Guids before relying on the key. Either way, rows with the same timestamp, or written on clocks that disagree, can come in either order; for a collection where that matters, use cursor paging. The last page reachable within the offset cap links nowhere, even when more rows exist; reading deeper needs cursor paging too. The sample's `nextLink` is a relative path; behind a proxy that adds a path prefix, or with filters or sorting, build it with `LinkGenerator` and carry those query values; Azure's guide says to preserve filters, sort order and API version in the link. For a large or frequently changing collection, Azure's guide says to evaluate cursor-based paging (API-011); the kit asks for an ADR when an app takes it.
 - **Versioning (API-005):** none until the first breaking change that a caller depends on. Adding a field isn't breaking; removing or renaming one is. The contract test makes every change visible, so the review decides. The likely package then is `Asp.Versioning.Http`, from the .NET Foundation's `dotnet/aspnet-api-versioning`; Microsoft Learn doesn't cover it, so its ADR checks it first.
-- **HTTP semantics (API-007):** the sample's `POST /bookmarks` answers `TypedResults.Created($"/bookmarks/{bookmark.Id}", bookmark)`, so the client finds what it created at `Location`. A `PUT` replaces the whole resource and gives the same result however often it's sent. Long work answers `202 Accepted` with a `Location` that points at a status endpoint, which answers `303 See Other` with the new resource's `Location` once the work is done (Azure's [Asynchronous Request-Reply pattern](https://learn.microsoft.com/azure/architecture/patterns/asynchronous-request-reply)).
+- **HTTP semantics (API-007):** a collection's URI is a plural noun, such as `/bookmarks`. The sample's `POST /bookmarks` answers `TypedResults.Created($"/bookmarks/{bookmark.Id}", bookmark)`, so the client finds what it created at `Location`. A `PUT` replaces the whole resource and gives the same result however often it's sent. Long work answers `202 Accepted` with a `Location` that points at a status endpoint, which answers `303 See Other` with the new resource's `Location` once the work is done (Azure's [Asynchronous Request-Reply pattern](https://learn.microsoft.com/azure/architecture/patterns/asynchronous-request-reply)).
 - **Validation (API-006):** `AddValidation()`, then `[Range]`, `[Required]` and the other DataAnnotations attributes on parameters and request records. In .NET 10, attributes on a nullable value-type parameter are ignored when the client passes no value (dotnet/aspnetcore#67033, fixed for .NET 11, retrieved 2026-11-08), so give such parameters a default instead of making them nullable. On a record, target the properties (`[property: Required, MaxLength(500)] string Title`): the validation reads them there, and so does the OpenAPI document, which then shows `maxLength`. `[MaxLength]` throws on a `Uri`, so the sample adds a `UriLength` attribute. SEC-010 says every input gets a bound.
 
 ## Calling other APIs
@@ -362,6 +399,6 @@ An app can mix styles, for example an HTTP API for its UI and SignalR for live u
 
 ## Pending ratification
 
-API-001, API-005, API-006 and API-008 were added in auto mode (ADR-0035), so they're `should` until you make one a `must` (ADR-0090), and API-012, the Microsoft half of API-005, has its page's strength. You accepted API-002 to API-004 on 2026-11-09, and chose to wait on API-001, API-005 and API-006 until the first real app uses them. API-009, API-010 and API-011 are the Microsoft halves split from API-003, API-002 and API-004, and carry your acceptance of them. API-007 and API-013 came from the rules audit, which you accepted on 2026-11-12.
+API-001, API-005, API-006 and API-008 were added in auto mode (ADR-0035), so they're `should` until you make one a `must` (ADR-0090), and API-012, the Microsoft half of API-005, has its page's strength. You accepted API-002 to API-004 on 2026-11-09, and chose to wait on API-001, API-005 and API-006 until the first real app uses them. API-009, API-010 and API-011 are the Microsoft halves split from API-003, API-002 and API-004, and carry your acceptance of them. API-007 came from the rules audit, which you accepted on 2026-11-12. API-013, plural nouns for collections and verbs only for operations that aren't resources, is an agent's, split from API-007 in PR 116, which you merged on 2026-11-23; since 2026-11-29 API-007 also quotes Azure's plural nouns for collection URIs, and API-013 keeps the kit's `must` for them. API-002, API-003, API-004 and API-013 record in their `origin` which parts an agent wrote and when you approved them.
 
 A rule with `basis: authority` says only what its cited page says, at the page's strength, and stores the sentence; the kit's own numbers and tightenings are preferences beside it (API-002 and API-010, API-003 and API-009, API-004 and API-011, API-005 and API-012, API-007 and API-013).

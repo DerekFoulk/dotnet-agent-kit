@@ -8,7 +8,13 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "every project restores with a package lock file, and CI restores in locked mode"
+        by: agent
+        approved: "2026-11-01, the brief's decision D20, which the owner accepted as recommended (ADR-0020, merged in PR 2)"
+      - part: "the exception for a project with SDK-implicit packages, until the SDK fixes dotnet/sdk#38200"
+        by: agent
+        approved: "2026-11-01, the brief's decision D20, which the owner accepted as recommended (ADR-0020, merged in PR 2)"
     sources: ["ADR-0020"]
     scope: core
     enforcement:
@@ -29,7 +35,11 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "package versions live only in Directory.Packages.props, with transitive pinning on"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337, accepting the agent's proposed rules (PR 31)"
+        words: "For everything except the 3 replies here, I accept your recommendations"
     sources: ["ADR-0020", "owner, 2026-11-09"]
     scope: core
     enforcement:
@@ -44,7 +54,11 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "packages come only from nuget.org, enforced by package source mapping in nuget.config"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337, accepting the agent's proposed rules (PR 31)"
+        words: "For everything except the 3 replies here, I accept your recommendations"
     sources: ["owner, 2026-11-01", "owner, 2026-11-09"]
     scope: core
     enforcement:
@@ -59,7 +73,11 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "NuGet audits direct and transitive packages, and any known vulnerability fails the build"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337, accepting the agent's proposed rules (PR 31)"
+        words: "For everything except the 3 replies here, I accept your recommendations"
     sources: ["owner, 2026-11-01", "owner, 2026-11-09"]
     scope: core
     enforcement:
@@ -74,7 +92,10 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "global.json pins the SDK with rollForward latestPatch and no prereleases"
+        by: agent
+        approved: "2026-11-01, the checkpoint's decision D25, which the owner accepted as recommended (ADR-0025, merged in PR 2)"
     sources: ["ADR-0025"]
     scope: core
     enforcement:
@@ -92,7 +113,13 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "builds take their version only from git tags through MinVer"
+        by: agent
+        approved: "2026-11-01, the brief's decision D19, which the owner accepted as recommended after discussion (ADR-0019, merged in PR 2)"
+      - part: "release-please's .release-please-manifest.json and CHANGELOG.md are the only version records outside tags, and no build reads them"
+        by: agent
+        approved: "2026-11-04, kit session 90a76337, picking the agent's recommended option to allow the manifest (CHANGELOG.md named after review, in PR 9)"
     sources: ["ADR-0019", "ADR-0022", "owner, 2026-11-04"]
     scope: core
     enforcement:
@@ -101,13 +128,19 @@ rules:
         how: "build: MinVer global package reference with tag prefix v; tools/tests/BuildConfig.Tests.ps1 (version from the tag) and tools/tests/ReleaseConfig.Tests.ps1 (release-please config)"
     paths: ["Directory.Build.props", "Directory.Packages.props", "release-please-config.json", ".release-please-manifest.json"]
   - id: SUP-007
-    statement: "Deprecated packages fail CI; a preview package needs an ADR."
-    why: "The kit turns the Well-Architected Framework's advice not to use deprecated components, and to assess the risks of preview features (SUP-015), into a CI failure and an ADR."
+    statement: "Beyond SUP-015's ban on deprecated components and its call to assess preview features, deprecated packages fail CI, and a preview package needs an ADR."
+    why: "The kit turns the Well-Architected Framework's advice not to use deprecated components, and to assess the risks of preview features (SUP-015), into a CI failure and an ADR. The owner pointed to that page; an agent chose the CI failure and the ADR, and he accepted them with the brief (ADR-0016)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "deprecated packages fail CI"
+        by: agent
+        approved: "2026-11-01, the brief's decision D16, which the owner accepted as recommended (ADR-0016, merged in PR 2)"
+      - part: "a preview package needs an ADR"
+        by: agent
+        approved: "2026-11-01, the brief's decision D16, which the owner accepted as recommended (ADR-0016, merged in PR 2)"
     sources: ["ADR-0016"]
     scope: core
     enforcement:
@@ -125,8 +158,20 @@ rules:
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["owner, 2026-11-01", "owner, 2026-11-09", "owner, 2026-11-11", "ADR-0041", "ADR-0060"]
+    origin:
+      - part: "GitHub Actions are pinned to a full commit SHA, and Dependabot keeps actions and packages current"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337, accepting the agent's proposed rules (PR 31)"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "Dependabot waits 7 days before proposing a version, and 14 for a NuGet or SDK major"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337, answering the agent's ask to wait 7 days, and 14 for majors (PR 33)"
+        words: "Yes, 7 and 14"
+      - part: "Dependabot also watches the tools the shared CI downloads, PMD and the gitleaks image (in the enforcement: Dependabot watches the PMD and gitleaks pins)"
+        by: owner
+        words: "I don't love this. Doesn't Dependabot handle all of the other tools' updates? This would be an outlier, yes? What would have to be done differently to enable Dependabot updates for this tool?"
+        said: "2026-11-12, kit session 90a76337 (ADR-0060)"
+    sources: ["owner, 2026-11-01", "owner, 2026-11-09", "owner, 2026-11-12", "ADR-0041", "ADR-0060"]
     scope: core
     enforcement:
       - kind: gate
@@ -183,13 +228,19 @@ rules:
         how: "ci: dotnet-ci.reusable.yml's ui job restores workloads with --version (dotnet --version), and tools/tests/SharedCi.Tests.ps1 fails on an unpinned workload install or update; while this rule is a should, a failed check is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13)"
     paths: [".github/workflows/**", "global.json"]
   - id: SUP-012
-    statement: "Every package a restore extracts carries a signature from a trusted signer: nuget.config sets signatureValidationMode to require and trusts only nuget.org's repository certificates, the ones its service index announces, clearing any signer a config above the repo adds. The one exception is a restore on macOS, where .NET doesn't verify signatures and Microsoft advises leaving it off; there, the lock files' hashes hold a restore to the packages verified on Windows and Linux."
+    statement: "Every package a restore extracts carries a signature from a trusted signer: nuget.config sets signatureValidationMode to require and trusts only nuget.org's repository certificates, the ones its service index announces, clearing any signer a config above the repo adds. The one exception is a restore on macOS, where SUP-018 leaves verification off; there, the lock files' hashes hold a restore to the packages verified on Windows and Linux."
     why: "A package altered after nuget.org published it, or one from anywhere else, fails its restore instead of reaching the build; nuget.org adds a repository signature to every package it serves. .NET verifies during a restore on Windows always and on Linux by default from the .NET 8 SDK; on macOS it doesn't, and Microsoft recommends leaving it disabled (SUP-018)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "every restored package carries a trusted signature: signatureValidationMode require, only nuget.org's repository certificates from its service index, no signer a config above the repo adds"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337, accepting the agent's operations and supply-chain rules audit (ADR-0066, PR 69)"
+      - part: "on macOS, the lock files' hashes hold a restore to the packages verified on Windows and Linux"
+        by: agent
+        approved: "2026-11-14, PR 69, merged in auto mode (ADR-0066)"
     sources: ["owner, 2026-11-12", "ADR-0066"]
     scope: core
     enforcement:
@@ -340,4 +391,4 @@ rules:
 
 # Supply chain
 
-Dependencies and build tools can be trusted (brief §7, backed by OpenSSF guidance). The owner agreed to this checklist in one project and accepted its items for all repos on 2026-11-09. SUP-009 and SUP-010 came later, so they're `should` until he makes one a `must` (ADR-0090). SUP-013 to SUP-018 each say only what the cited pages say, with the quotes, beside the kit's own rule they came from (SUP-003, SUP-004, SUP-007, SUP-009, SUP-010, SUP-012); each has its page's strength.
+Dependencies and build tools can be trusted (brief §7, backed by OpenSSF guidance). An agent wrote this checklist; the owner agreed to it in one project, accepted some items with the brief on 2026-11-01 and the rest for all repos on 2026-11-09, and each kit rule's `origin` says who wrote each part and when he approved it (ADR-0090 decision 17). `origin` gives dates in UTC, so a decision on a Pacific evening carries the next day's date there: SUP-012's rules audit is `owner, 2026-11-12` in its sources and 2026-11-13 in its `origin`. SUP-009 and SUP-010 came later, so they're `should` until he makes one a `must` (ADR-0090). SUP-013 to SUP-018 each say only what the cited pages say, with the quotes, beside the kit's own rule they came from (SUP-003, SUP-004, SUP-007, SUP-009, SUP-010, SUP-012); each has its page's strength.

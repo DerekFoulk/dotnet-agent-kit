@@ -3,12 +3,20 @@ topic: operations
 rules:
   - id: OPS-001
     statement: "Every ASP.NET Core app sends its logs, metrics and traces through OpenTelemetry, set up in one ServiceDefaults project, and exports them over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set."
-    why: "Structured telemetry with one ID following a request is how an app is diagnosed in production. Microsoft's observability page calls the Aspire Service Defaults project probably the easiest way to configure OpenTelemetry for ASP.NET, even without the rest of Aspire; the owner chose it as the kit's one setup (GAP-009)."
+    why: "Structured telemetry with one ID following a request is how an app is diagnosed in production. Microsoft's observability page calls the Aspire Service Defaults project probably the easiest way to configure OpenTelemetry for ASP.NET, even without the rest of Aspire; an agent made it the kit's one setup for every app (GAP-009, ADR-0037), and the owner accepted it."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Every ASP.NET Core app sends its logs, metrics and traces through OpenTelemetry, set up in one ServiceDefaults project (the setup Microsoft's observability page calls probably the easiest)"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations..."
+      - part: "Export over OTLP when OTEL_EXPORTER_OTLP_ENDPOINT is set, as the aspire-servicedefaults template does"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations..."
     sources: ["ADR-0037", "https://learn.microsoft.com/dotnet/core/diagnostics/observability-with-otel, retrieved 2026-11-17", "owner, 2026-11-09"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/core/diagnostics/observability-with-otel"
@@ -24,13 +32,25 @@ rules:
         how: "that the setup lives in one ServiceDefaults project, which code review checks"
     paths: ["**/*.csproj", "**/Program.cs", "**/*ServiceDefaults*/**"]
   - id: OPS-002
-    statement: "Every ASP.NET Core app maps /health (readiness: every check, its database included) and /alive (liveness: only checks tagged live) in every environment, answering with the status word only; a Healthy answer is cached briefly, and a slow check is cut off with a 504."
-    why: "Probes restart a dead app and keep traffic from one that isn't ready; a liveness check that touched the database would restart the app whenever the database is slow, and details in the reply would tell an attacker what the app depends on (GAP-007). The Aspire page's default endpoints are the model, and the kit goes further than it by mapping them in every environment (see OPS-017)."
+    statement: "Every ASP.NET Core app maps the pair of health checks OPS-010 describes as /health (readiness: every check, its database included) and /alive (liveness: only checks tagged live) in every environment, answering with the status word only; a Healthy answer is cached briefly, and a slow check is cut off with a 504."
+    why: "Probes restart a dead app and keep traffic from one that isn't ready; a liveness check that touched the database would restart the app whenever the database is slow, and details in the reply would tell an attacker what the app depends on (GAP-007). An agent took the Aspire page's default endpoints as the model and went further than it by mapping them in every environment (see OPS-017), and the owner accepted it."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "/health runs every check, its database included, and /alive only checks tagged live, as Aspire's default endpoints do"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations..."
+      - part: "Both mapped in every environment"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations..."
+      - part: "The status word only; a Healthy answer cached briefly; a slow check cut off with a 504"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations..."
     sources: ["ADR-0037", "https://learn.microsoft.com/aspnet/core/host-and-deploy/health-checks?view=aspnetcore-10.0, retrieved 2026-11-17", "https://aspire.dev/fundamentals/health-checks/, retrieved 2026-11-17", "owner, 2026-11-09"]
     scope: [web-api, blazor]
     enforcement:
@@ -45,13 +65,27 @@ rules:
         how: "that /health includes the app's database, until its own FunctionalTests check it, as the sample's do"
     paths: ["**/Program.cs", "**/*ServiceDefaults*/**", "**/*Infrastructure*/**"]
   - id: OPS-003
-    statement: "Every HttpClient comes from IHttpClientFactory and gets the standard resilience handler (timeouts, retries with backoff, circuit breaker) from the ServiceDefaults project, retrying only safe methods; a client that needs other settings removes the default handler (RemoveAllResilienceHandlers, experimental: suppress EXTEXP0001 with a reason) before adding its own. An app that needs cookies, which the factory's pooled handlers would share, keeps a long-lived HttpClient for each cookie container instead, over a SocketsHttpHandler with a PooledConnectionLifetime and wrapped in a ResilienceHandler, as the HttpClient guidelines page shows, decided by an ADR that also lifts the constructor ban there (CRF-010)."
-    why: "A call to another service without a timeout can hang a request forever, and a retry without backoff can overload a service that is already struggling (GAP-007). The owner made the factory the only way to get a client and banned HttpClient's constructors, because CA2000's fix for an undisposed client is a client built and disposed per request (.NET best-practices pass, owner 2026-11-16). OPS-008 holds what Microsoft's pages say about client lifetime."
+    statement: "Every HttpClient comes from IHttpClientFactory, as OPS-007 asks, and gets the standard resilience handler (timeouts, retries with backoff, circuit breaker) from the ServiceDefaults project, retrying only safe methods; a client that needs other settings removes the default handler (RemoveAllResilienceHandlers, experimental: suppress EXTEXP0001 with a reason) before adding its own. An app that needs cookies, for which OPS-008 recommends avoiding the factory, keeps instead a long-lived HttpClient for each cookie container, with the PooledConnectionLifetime OPS-008 names, over a SocketsHttpHandler and wrapped in a ResilienceHandler, as the HttpClient guidelines page shows, decided by an ADR that also lifts the constructor ban there (CRF-010)."
+    why: "A call to another service without a timeout can hang a request forever, and a retry without backoff can overload a service that is already struggling (GAP-007). An agent's .NET best-practices pass proposed making the factory the only way to get a client by banning HttpClient's constructors, because CA2000's fix for an undisposed client is a client built and disposed per request, and the owner, after asking whether the factory wasn't the recommended way, accepted it (2026-11-16). OPS-007 and OPS-008 hold what Microsoft's pages say about the factory and client lifetime."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "The standard resilience handler from the ServiceDefaults project on every client"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations..."
+      - part: "Retry only safe methods; a client that needs other settings removes the default handler first (RemoveAllResilienceHandlers, EXTEXP0001 suppressed with a reason)"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations..."
+      - part: "HttpClient's constructors banned, so the factory is the only way to get a client"
+        by: agent
+        approved: "2026-11-16, kit session 90a76337"
+      - part: "The cookie case: a long-lived client for each cookie container, over a SocketsHttpHandler and wrapped in a ResilienceHandler, by an ADR that lifts the constructor ban there"
+        by: agent
+        approved: "2026-11-16, kit session 90a76337"
     sources: ["ADR-0037", "owner, 2026-11-09", "owner, 2026-11-16", "https://learn.microsoft.com/dotnet/core/resilience/http-resilience, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/networking/http/httpclient-guidelines, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/core/resilience/http-resilience"
@@ -91,13 +125,20 @@ rules:
         how: "the runbook's sections fit an app the team hosts and deploys, not a .NET MAUI app released through app stores, whose rollback, health and incident steps differ; app-checks.reusable.yml still runs Test-Runbook.ps1 on every app, a MAUI app included, until the check reads the app's type"
     paths: ["**/docs/runbook.md"]
   - id: OPS-005
-    statement: "An app shuts down gracefully: on SIGTERM its host stops taking requests and gives in-flight work a shutdown timeout that ends before the platform's grace period (25 seconds where the platform allows 30, Kubernetes' default), and long-running work stops on the host's stopping token or the request's cancellation token, which every call passes on."
-    why: "A container platform sends SIGTERM and kills the process when its grace period ends; work still running then is cut off mid-write. The generic host's stopping token and ShutdownTimeout are how .NET finishes in time, and the owner set the 25-second margin (rules audit, owner 2026-11-12). OPS-009 holds what Microsoft's page says."
+    statement: "An app shuts down gracefully: on SIGTERM, the signal .NET's lifetime integrations listen for (OPS-016), its host stops taking requests and gives in-flight work its shutdown timeout (OPS-009), which ends before the platform's grace period (25 seconds where the platform allows 30, Kubernetes' default), and long-running work stops on the host's stopping token or the request's cancellation token, which every call passes on."
+    why: "A container platform sends SIGTERM and kills the process when its grace period ends; work still running then is cut off mid-write. The generic host's stopping token and ShutdownTimeout are how .NET finishes in time. An agent proposed the rule in its rules audit, which the owner accepted (2026-11-13), and chose the 25-second margin when it built the rule (PR 89). OPS-009 holds what Microsoft's page says about the shutdown timeout, and OPS-016 what it says about SIGTERM."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Graceful shutdown as a rule: on SIGTERM the host stops taking requests and gives in-flight work its shutdown timeout, and long-running work stops on the stopping token or the request's cancellation token, which every call passes on"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337"
+        words: "Yes, accept them"
+      - part: "The shutdown timeout ends before the platform's grace period: 25 seconds where it allows 30, Kubernetes' default"
+        by: agent
+        approved: "2026-11-15, PR 89, merged in auto mode"
     sources: ["owner, 2026-11-12", "https://learn.microsoft.com/dotnet/core/extensions/generic-host#host-shutdown, retrieved 2026-11-17"]
     scope: [web-api, blazor]
     enforcement:
@@ -112,13 +153,21 @@ rules:
         how: "that the timeout ends before the app's own platform's grace period, where that isn't 30 seconds, which code review checks"
     paths: ["**/*ServiceDefaults*/**", "**/Program.cs"]
   - id: OPS-006
-    statement: "An app's settings are options validated when it starts (ValidateDataAnnotations or a validator, and ValidateOnStart), so bad configuration stops it at startup instead of failing requests later."
-    why: "A setting read lazily fails on the first request that needs it, in production; validating at startup makes a bad deployment fail its health check before it takes traffic (rules audit, owner 2026-11-12). Microsoft's options page shows how to validate at startup but doesn't call it required."
+    statement: "An app's settings are options, the Options pattern ASP-002 recommends for complex configuration, validated when it starts (ValidateDataAnnotations or a validator, and ValidateOnStart), so bad configuration stops it at startup instead of failing requests later."
+    why: "A setting read lazily fails on the first request that needs it, in production; validating at startup makes a bad deployment fail its health check before it takes traffic. An agent proposed the rule in its rules audit, and the owner accepted it (2026-11-13). Microsoft's options page shows how to validate at startup but doesn't call it required."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Every app's settings are options, not only in complex configuration"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337"
+        words: "Yes, accept them"
+      - part: "Validated when the app starts (ValidateDataAnnotations or a validator, and ValidateOnStart), so bad configuration stops it at startup"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-12", "https://learn.microsoft.com/dotnet/core/extensions/options#options-validation, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/core/extensions/options#options-validation"
@@ -285,13 +334,17 @@ rules:
         how: "ci: OPS-002's HealthTests check that /alive stays healthy while a readiness check fails; OPS-002, a must, enforces the same test, so a failure still fails (ADR-0090 decision 13)"
     paths: ["**/Program.cs", "**/*ServiceDefaults*/**"]
   - id: OPS-011
-    statement: "Every log call in an app goes through a generated, LoggerMessage-based method, not a logger extension method such as LogInformation."
-    why: "Source-generated logging is what Microsoft's page says to use for high-performance logging (OPS-007), and the owner made it the rule for every log call, so there is no hot path to find later (rules audit, owner 2026-11-12)."
+    statement: "Every log call in an app, not only the high-performance scenarios OPS-007 names, goes through a generated, LoggerMessage-based method, not a logger extension method such as LogInformation."
+    why: "Source-generated logging is what Microsoft's page says to use for high-performance logging (OPS-007). An agent made it the rule for every log call, gated by CA1848, so there is no hot path to find later, and the owner accepted that in the rules audit (2026-11-13)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Every log call, not only high-performance ones, goes through a generated LoggerMessage method (CA1848)"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-12", "https://learn.microsoft.com/dotnet/core/extensions/logging/high-performance-logging, retrieved 2026-11-17"]
     scope: core
     enforcement:
@@ -423,7 +476,7 @@ rules:
     paths: ["**/*.service", "**/docs/runbook.md"]
   - id: OPS-017
     statement: "If the /health and /alive endpoints are enabled outside Development, it's recommended to protect them with routing features such as host filtering or authorization."
-    why: "Aspire's service defaults disable the two endpoints in non-development environments by default, and this is what its page recommends if you enable them. The kit's OPS-002 maps them anonymously in every environment, with the status word only, and the owner's decision there goes further than this page."
+    why: "Aspire's service defaults disable the two endpoints in non-development environments by default, and this is what its page recommends if you enable them. The kit's OPS-002 maps them anonymously in every environment, with the status word only, an agent's choice the owner accepted, which goes further than this page."
     layer: outside
     basis: authority
     status: accepted
@@ -466,7 +519,7 @@ Every app starts with `docs/runbook.md`, from the kit's `templates/app/docs/runb
 
 ## Sources and strength
 
-An `authority` rule here says only what its cited page says, at the page's strength. Where the kit goes further, a `preference` rule holds the owner's decision: OPS-001, OPS-002, OPS-003, OPS-004, OPS-005, OPS-006 and OPS-011, each beside the authority rule that holds the page's part (OPS-007, OPS-008, OPS-009, OPS-010 and OPS-012).
+An `authority` rule here says only what its cited page says, at the page's strength. Where the kit goes further, a `preference` rule holds the kit's default: OPS-001, OPS-002, OPS-003, OPS-004, OPS-005, OPS-006 and OPS-011, each beside the authority rule that holds the page's part (OPS-007, OPS-008, OPS-009, OPS-010 and OPS-012, and ASP-002 for the Options pattern), and each saying in its `origin` who wrote each part and when the owner approved it (ADR-0090 decision 17).
 
 ## Pending ratification
 

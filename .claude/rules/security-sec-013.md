@@ -7,5 +7,5 @@ paths:
 
 # Security
 
-- SEC-013 (must for now, origin not yet traced): An HTTP endpoint accepts and returns only Contracts types, never a domain entity, so a field added to the domain never reaches a client by accident.
+- SEC-013 (must): An HTTP endpoint accepts and returns only Contracts types, never a domain entity: the kit's way to keep SEC-023's limits on the properties an endpoint exposes and binds.
 - SEC-023 (must): When an API endpoint exposes an object, always make sure the user should have access to each property you expose: avoid generic serialization methods and cherry-pick the properties to return, avoid (if possible) functions that automatically bind client input to objects, allow changes only to the properties the client should update, and keep returned data structures to the bare minimum.

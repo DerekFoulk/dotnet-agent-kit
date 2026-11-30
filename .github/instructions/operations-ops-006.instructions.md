@@ -5,4 +5,4 @@ applyTo: '**/Program.cs,**/*Extensions*.cs,**/appsettings*.json'
 
 # Operations
 
-- OPS-006 (must for now, origin not yet traced): An app's settings are options validated when it starts (ValidateDataAnnotations or a validator, and ValidateOnStart), so bad configuration stops it at startup instead of failing requests later.
+- OPS-006 (must): An app's settings are options, the Options pattern ASP-002 recommends for complex configuration, validated when it starts (ValidateDataAnnotations or a validator, and ValidateOnStart), so bad configuration stops it at startup instead of failing requests later.
