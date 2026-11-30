@@ -88,7 +88,7 @@ Describe 'Sync-KitApp' {
         $untouchedTree = Get-Tree $untouched
 
         # v0.2.0: the kit's changes.
-        Edit-FileText (Join-Path $kit '.editorconfig') '# Microsoft .NET code-style baseline (D9).' '# Microsoft .NET code-style baseline (D9), kit-v2-marker.'
+        Edit-FileText (Join-Path $kit '.editorconfig') '# The kit''s code-style configuration (D9)' '# The kit''s code-style configuration (D9), kit-v2-marker'
         Edit-FileText (Join-Path $kit '.gitignore') '# dotenv files' '# dotenv files (kit v2)'
         Add-Content -LiteralPath (Join-Path $kit '.claude/skills/plan-checklist/SKILL.md') -Value 'kit-v2-plan-marker'
         Edit-FileText (Join-Path $kit 'templates/app/docs/runbook.md') '1. Check that CI passed' '1. Check (kit v2) that CI passed'
