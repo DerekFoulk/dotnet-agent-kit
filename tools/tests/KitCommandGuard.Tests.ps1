@@ -512,6 +512,12 @@ Describe 'Get-CommandGuardDecision for Bash' {
         @{ Command = 'env -Cu git clean -fdx' }
         @{ Command = 'env -au git reset --hard' }
         @{ Command = 'env -iC. git clean -fdx' }
+        # Review round 12: an S that is an earlier option's value isn't -S, and env.exe is env.
+        @{ Command = 'env -uS git reset --hard' }
+        @{ Command = 'env -iuS git reset --hard' }
+        @{ Command = 'env -aS git reset --hard' }
+        @{ Command = 'env.exe git reset --hard' }
+        @{ Command = '/usr/bin/env.exe git clean -fdx' }
     ) {
         Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
     }
