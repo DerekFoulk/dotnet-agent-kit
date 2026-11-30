@@ -442,7 +442,7 @@ $script:SideEffectMember = '\A(?i:Open|Read|Copy|Move|Replace|Delete|Remove|Star
 # numbers, dates, paths as text, collections and PowerShell's parser. Without the "System." prefix, ignoring case.
 $script:PureType = @(
     'regex', 'text.regularexpressions.regex', 'text.regularexpressions.regexoptions', 'math', 'string', 'char', 'convert',
-    'datetime', 'datetimeoffset', 'timespan', 'timezoneinfo', 'guid', 'version', 'uri', 'io.path', 'text.encoding',
+    'datetime', 'datetimeoffset', 'timespan', 'timezoneinfo', 'guid', 'version', 'uri', 'io.path', 'text.encoding', 'text.utf8encoding',
     'text.stringbuilder', 'stringcomparer', 'stringcomparison', 'int', 'int32', 'int64', 'long', 'double', 'decimal', 'bool',
     'boolean', 'byte', 'bitconverter', 'array', 'collections.arraylist', 'collections.hashtable', 'linq.enumerable',
     'collections.generic.list', 'collections.generic.dictionary', 'collections.generic.hashset', 'collections.generic.sortedset',
