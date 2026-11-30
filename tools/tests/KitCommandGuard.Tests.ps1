@@ -1651,6 +1651,35 @@ Describe 'Get-CommandGuardDecision after review round 6 of the GAP-051 follow-up
     }
 }
 
+Describe 'Get-CommandGuardDecision after review round 7 of the GAP-051 follow-up' {
+    # B1, B2 and B5: a command between a lister and its reader that makes new objects, a filter or path the guard
+    # can't read as written, and a script the input runs, which can set its caller's variables.
+    It 'asks for <Command>, whose reader or variable the guard can''t read' -ForEach @(
+        @{ Command = "Get-ChildItem docs | ForEach-Object { [pscustomobject]@{ Path = '.env' } } | Get-Content" }
+        @{ Command = "Get-ChildItem docs | Select-Object -First 1 | ForEach-Object { [pscustomobject]@{ PSPath = '.env' } } | Get-Content" }
+        @{ Command = "Get-ChildItem docs | ConvertTo-Json | ForEach-Object { '{""Path"":"".env""}' } | ConvertFrom-Json | Get-Content" }
+        @{ Command = "Get-ChildItem -Recurse -Filter '<env' | Select-String . | ForEach-Object { `$_.Line }" }
+        @{ Command = "Get-ChildItem ~ -Filter '.ssh/id_rsa' | Select-String . | ForEach-Object { `$_.Line }" }
+        @{ Command = "Get-ChildItem 'FileSystem::C:\Users\x\.ssh' | Select-String . | ForEach-Object { `$_.Line }" }
+        @{ Command = "`$m = 'x'; ./w/setm.ps1; git push origin `$m" }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # B3 and B4: Bash removes $"…" quotes and line continuations before it reads a name, and an array subscript is
+    # arithmetic that can assign IFS by a name it builds.
+    It 'asks for <Command>, which sets IFS where the guard can''t read it' -ForEach @(
+        @{ Command = 'r=reset,--hard; declare I$""FS=,; git $r' }
+        @{ Command = 'r=a,-f; export I$"F"S=,; git push origin $r' }
+        @{ Command = "r=reset,--hard; I\`nFS=,; git `$r" }
+        @{ Command = 'x=I; y=FS; r=reset3--hard; a=( [$x$y=3]=1 ); git $r' }
+        @{ Command = 'x=I; y=FS; r=reset3--hard; [[ -v a[$x$y=3] ]]; git $r' }
+        @{ Command = 'x=I; y=FS; a=( [$x$y=3]=1 ); for i in r3-XPUT; do gh api repos/o/$i; done' }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
+    }
+}
+
 Describe 'Get-CommandGuardDecision after review round 5, continued' {
     It 'asks for <Command>, whose mode switch a default parameter value makes, again' -ForEach @(
         @{ Command = "`$PSDefaultParameterValues.Add('*:Mode', 'Review'); ./tools/Set-AgentMode.ps1" }
