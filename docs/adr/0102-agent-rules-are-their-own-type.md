@@ -75,7 +75,7 @@ Option 1: a separate type keeps the types apart, applies with no card unless a d
 2. **Rank.** With the kit defaults: developer preferences, then the owner's rules, then authorities. No change to `Select-WarningDiagnostic`.
 3. **Strength.** From the approver's words, like every other rule. Where his words hold no directive word, the adoption question names the strength, and the option label he picks records it (decision 17's rule for picked options).
 4. **Card.** Each rule, of either type, records whether onboarding offers it as a card: `card: none` (the default for an agent rule), `card: offered`, or `card: after <ID>` (offered only when the developer took that rule's card; STY-005 is `after STY-021`). A card offers the rule and its alternatives, including taking none (decision 18). Code review checks that an agent rule with `card: none` has no real alternative.
-5. **Declining one.** On its card where it has one; otherwise only in the developer's or team's preferences file (ADR-0091), with a reason, and listed where the app's rules are listed, as a loosening is (decision 16). Some parts can't be declined: every ask in "Always ask", which means SEC-003's asks and SEC-026's both-mode asks, not its review-mode ones (decision 18's last point: declining never removes an "Always ask" ask); SEC-002 (the hard-limit list's "secrets"); and the release-PR and hard-limit-yes parts of SEC-003, GIT-003 and GIT-008. Some of those have configuration behind them (the deny rules, the command guard, the rulesets). GIT-003's release-PR and hard-limit parts don't: only `finish-work` step 5 checks them, so the rule's text is what holds them.
+5. **Declining one.** On its card where it has one; otherwise only in the developer's or team's preferences file (ADR-0091), with a reason, and listed where the app's rules are listed, as a loosening is (decision 16). Some parts can't be declined: every ask in "Always ask", which means SEC-003's asks and SEC-026's both-mode asks, not its review-mode ones (decision 18's last point: declining never removes an "Always ask" ask); and the release-PR and hard-limit-yes parts of SEC-003, GIT-003 and GIT-008. Some of those have configuration behind them (the deny rules, the command guard, the rulesets). GIT-003's release-PR and hard-limit parts don't: only `finish-work` step 5 checks them, so the rule's text is what holds them.
 6. **A kit user's own agent rules,** kept light: when the user's agent suggests one, it puts the wording to the developer in the chat, and on their yes, in their own words, it's written to the app's own agent-rules file, which the kit's sync never writes. A suggestion they don't take isn't written down. Offering one back to the kit is an issue on the kit's repo, and the owner decides. Since no kit user needs this yet, it's built when the first one does, not in the build pull request.
 7. **IDs.** Rules keep their IDs. A new kit agent rule, after the freeze, takes its topic's prefix (SEC-, DOD-, COM-) like any other rule.
 
@@ -87,7 +87,7 @@ The type comes from what the rule governs (agent conduct, or the team's process,
 |---|---|---|---|---|
 | STY-021 | Each `!` carries the `// CRF-001 safety net: <reason>` label; no hand-made generated-code marker, except EF Core migrations and `.resx` designers | proposal | yes: many teams use `!` freely | **Agent rule, with a card** (owner, 2026-11-30: "Agent rule with card, yes"). "Outside test projects" leaves its statement: "the separate exemption should handle the test project vs. not test project behavior" (STY-005) |
 | STY-005 | Test projects may use `!` without the label | kit default, must | yes, conditional: `after STY-021` | **Kit default, at should** (owner, 2026-11-30: "Kit default as a 'should'... Card IF (and only if) the main rule's card results in a user adopting the 'main rule'.") |
-| SEC-002 | Agents never read, print or store secrets, or retrieve credentials; sign-in, secrets and tokens are the owner's | proposal | no | **Agent rule, once he adopts its words.** A hard limit (the hard-limit list's "secrets"): on 2026-11-29 he said "Let them become proposals", so adopting it reverses that ruling. In an app, "the owner" reads as the app's owner; changing that word is new wording, after the freeze |
+| SEC-002 | Agents never read, print or store secrets, or retrieve credentials; sign-in, secrets and tokens are the owner's | proposal | no | **Stays a proposal** (owner, 2026-11-30: "Proposal, please"). Its enforcement stays as configuration: the deny rules, the command guard and the secret scans |
 | SEC-003 | Agents ask before destructive steps, money, cloud, making anything public, changing main's protection, weakening a secret scan, installing; never merge a release PR or publish a release | kit default, must | no | **Agent rule** (a hard limit) |
 | SEC-026 | Asks beyond SEC-003, in both modes and in review mode | proposal | no: the mode is already each developer's switch | **Agent rule, once he adopts its words**, beside SEC-003 (his call on SEC-003's asks in PR 169 is still open) |
 | GIT-003 | Agents merge only as the working mode allows; never a release PR; a hard-limit change only on the owner's yes | kit default | no: the mode is already each developer's switch | **Agent rule** (a hard limit) |
@@ -105,7 +105,7 @@ The type comes from what the rule governs (agent conduct, or the team's process,
 | DOD-003 | An independent reviewer agent reviews every branch; the owner decides what's open after the third round | kit default | yes: some users opt out | **Stays a kit default** |
 | DOD-008, DOD-009, DOD-011 | Reviewer details; the PR template; a bot PR's evidence comment | proposals | yes: they follow DOD-003 or a team's PR template | **Stay proposals** |
 | DOD-001 | Every warning fixed or labelled; nothing reaches main with a failing required check | kit default | yes: a warnings policy is a team's choice | **Stays a kit default** |
-| SEC-001, GIT-006 | No secrets in any repo; nobody force-pushes or deletes main | proposals | no, but they govern everyone, not only agents | **Stay proposals**; SEC-002's "never store" covers the agent's part of SEC-001, and the ruleset (configuration) holds GIT-006 |
+| SEC-001, GIT-006 | No secrets in any repo; nobody force-pushes or deletes main | proposals | no, but they govern everyone, not only agents | **Stay proposals**; configuration holds them: the secret scans for SEC-001, the ruleset for GIT-006 |
 | CRF-001, CRF-002 | Fix root causes, never a workaround; never settle | kit defaults | yes: craft taste | **Stay kit defaults** |
 | TST-001, TST-002 | Test first; one test-list item at a time | kit default, proposal | yes: a workflow choice | **Stay** |
 
@@ -128,7 +128,9 @@ Not yet decided as a whole. The owner's answers so far (2026-11-30, relayed by h
 | DOD-005 | Holds only where a review exists (a reviewer agent, Copilot's PR review or a person), by a `when` condition; a remote-host card is a gap for after the freeze |
 | SEC-004 | "I don't want to control connectors right now": all of it stays a proposal |
 
-Still open: SEC-002, and the rest of the table.
+| SEC-002 | "Proposal, please": it stays a proposal, enforced by configuration |
+
+Still open: the rest of the table.
 
 ## Consequences
 
@@ -138,7 +140,7 @@ Still open: SEC-002, and the rest of the table.
 - **Generator:** `Build-AgentRules.ps1` writes an "Agent rules" section in AGENTS.md's rule block and `.claude/rules/`.
 - **Checks:** Test-RuleSources rejects `basis: agent` outside the agent-rules file and an agent rule without its approver's words. These are new checks, so the build pull request needs the owner's named exception to the freeze.
 - **AGENTS.md:** "Whose rules win" names agent rules beside kit defaults, and says their hard-limit parts can't be declined. The template app's AGENTS.md gets the same.
-- **Hard limits:** moving SEC-002, SEC-003, SEC-026, GIT-003 or GIT-008 changes text that states them, so the build pull request needs the owner's yes at its head (ADR-0100). `finish-work` step 5's list of hard-limit files, which keeps his yes current, adds `docs/agent-rules.md` in the same pull request; ADR-0090's later move into layers updates that list and the check to each layer's `agent.md`. The asks themselves, and their enforcement, don't change.
+- **Hard limits:** moving SEC-003, SEC-026, GIT-003 or GIT-008 changes text that states them, so the build pull request needs the owner's yes at its head (ADR-0100). `finish-work` step 5's list of hard-limit files, which keeps his yes current, adds `docs/agent-rules.md` in the same pull request; ADR-0090's later move into layers updates that list and the check to each layer's `agent.md`. The asks themselves, and their enforcement, don't change.
 - **Order of work:** after PR 169 merges, the owner confirms the table and grants the freeze exception; one pull request then builds the type test-first (schema, generator, checks, AGENTS.md) and moves the confirmed rules in.
 - **Not built yet:** a kit user's own agent-rules file, until one needs it; declining, and the onboarding cards themselves (the `card` field only records them), until ADR-0091.
 - **Gap, after the freeze (not a rule):** the owner wants onboarding to offer a card for the remote host (GitHub, Azure DevOps and others; owner, 2026-11-30). Today the kit assumes GitHub. It goes on the scorecard as a gap.
@@ -146,7 +148,7 @@ Still open: SEC-002, and the rest of the table.
 
 ## Pillars affected
 
-- **Security:** SEC-002, SEC-003 and SEC-026, once adopted, apply in every app with no card, and their hard-limit parts can't be declined.
+- **Security:** SEC-003, and SEC-026 once adopted, apply in every app with no card, and their hard-limit parts can't be declined.
 - **Operational Excellence:** each type of rule is in its own place, so a reader sees at once whether a rule is about an agent's conduct, the kit's choice, an authority's or their own.
 - **Reliability, Cost Optimization, Performance Efficiency:** no change.
 
