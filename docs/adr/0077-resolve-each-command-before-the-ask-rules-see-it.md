@@ -68,7 +68,7 @@ The follow-up built this beside Option 4 and took it out after it. Under it, the
 - a variable that the input's opening assignments set to fixed text, read as that text (`S="C:/tmp/s"; pwsh -File "$S/run.ps1"`);
 - a built word that can't split and starts with fixed text other than `-` (`gh api "repos/$r/x"`, a `for` loop's field), which can't be an option or a refspec.
 
-- **Trade-offs:**
+- **Trade-offs:** It saved prompts, but couldn't be held to the floor.
   - **Saving:** at first it saved 117 of the replay's prompts (Bash built values: 144 to 27).
   - **Ways around it:** Bash can change a value or split a word through more routes than a reading of the text can follow:
     - IFS, spelled past quotes (`I''FS`, `I$""FS`) or assigned through arithmetic (`RANDOM=$x$y=3`, a subscript, `[[ a && z -eq 0 ]]`);
