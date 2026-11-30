@@ -149,11 +149,12 @@ Describe 'Rules stated in several places agree' {
     }
 
     # The README summarizes "Whose rules win" for new readers (2026-11-15); AGENTS.md is the source, so the summary
-    # must name each layer, each floor item and each tie-breaker AGENTS.md does.
+    # must name each layer and each tie-breaker AGENTS.md does. ADR-0090 decision 16 (the owner, 2026-11-29): a
+    # developer's preferences, then the kit's defaults, then the quoted authorities, and no floor layer.
     It 'the README''s "Whose rules win" names <Item>, as AGENTS.md does' -ForEach @(
-        @{ Item = 'floor' }, @{ Item = 'legal' }, @{ Item = 'safety' }, @{ Item = 'security' }, @{ Item = 'privacy' }
-        @{ Item = 'licen' }, @{ Item = 'never overridden' }, @{ Item = 'owner' }, @{ Item = 'accepted ADRs' }
-        @{ Item = 'outside authorities' }, @{ Item = 'more specific' }, @{ Item = 'conflict' }
+        @{ Item = 'developer''s own preferences' }, @{ Item = 'stricter' }, @{ Item = 'looser' }, @{ Item = 'kit defaults' }
+        @{ Item = 'origin' }, @{ Item = 'outside authorities' }, @{ Item = 'quoted' }, @{ Item = 'more specific' }
+        @{ Item = 'conflict' }, @{ Item = 'hard limits' }, @{ Item = 'proposals' }
     ) {
         $copies = [ordered]@{
             'AGENTS.md "Whose rules win"' = Get-Between $agents '## Whose rules win' '\r?\n## '
@@ -162,6 +163,16 @@ Describe 'Rules stated in several places agree' {
         }
         foreach ($copy in $copies.GetEnumerator()) {
             $copy.Value | Should -Match "(?i)$Item" -Because "$($copy.Key) should name '$Item'"
+        }
+    }
+
+    It 'no copy of "Whose rules win" has a floor layer' {
+        $copies = [ordered]@{
+            'AGENTS.md "Whose rules win"' = Get-Between $agents '## Whose rules win' '\r?\n## '
+            'README "Whose rules win"'    = Get-Between (Read-Text 'README.md') '## Whose rules win' '\r?\n## '
+        }
+        foreach ($copy in $copies.GetEnumerator()) {
+            $copy.Value | Should -Not -Match '(?i)\bfloor\b' -Because "$($copy.Key) should have no floor layer (ADR-0090 decision 16)"
         }
     }
 }
