@@ -833,8 +833,9 @@ function Test-PowerShellPlain {
                 $bare = $name -replace '\A.*\\', ''
                 if ($bare -match $script:CodeCommand) { return $true }
                 # Only a command the guard knows (review round 6: Update-TypeData turns a pure method into code): a
-                # program, a script, a NoFileCommand, or one in PlainCommand.
-                if (-not ((Test-PowerShellProgram -CommandAst $n) -or $bare -match '[\\/]|\.psm?1\z' -or $bare.ToLowerInvariant() -in $script:NoFileCommand -or $bare.ToLowerInvariant() -in $script:PlainCommand)) { return $true }
+                # program, a NoFileCommand, or one in PlainCommand. A script runs in the input's own session and can set
+                # its variables or a global alias (review round 7), so it isn't one; pwsh -File runs it apart.
+                if ($bare -match '[\\/]|\.psm?1\z' -or -not ((Test-PowerShellProgram -CommandAst $n) -or $bare.ToLowerInvariant() -in $script:NoFileCommand -or $bare.ToLowerInvariant() -in $script:PlainCommand)) { return $true }
                 return [bool] @($n.CommandElements | Where-Object { $_ -is [Management.Automation.Language.CommandParameterAst] -and $_.ParameterName -match '\A(?i:OutV|ov\z|PipelineV|pv\z|ErrorV|ev\z|WarningV|wv\z|InformationV|iv\z)' }).Count
             }
             if ($n -is [Management.Automation.Language.StringConstantExpressionAst] -or $n -is [Management.Automation.Language.ExpandableStringExpressionAst]) {
@@ -970,11 +971,32 @@ function Get-PowerShellPipedItem {
     $isLister = ($first -is [Management.Automation.Language.CommandAst] -and $first.GetCommandName() -and ($first.GetCommandName() -replace '\A.*\\', '').ToLowerInvariant() -in $script:ItemLister) -or
         ($first -is [Management.Automation.Language.CommandExpressionAst] -and $first.Expression -is [Management.Automation.Language.VariableExpressionAst] -and $Listed.Contains((Get-PowerShellVariableName -Variable $first.Expression)))
     if ($giver -ne $first -or -not $isLister) { return $giver }
-    $between = @($before | Select-Object -Skip 1 | Where-Object { $_ -isnot [Management.Automation.Language.CommandAst] -or -not ((Test-PowerShellNoFileCommand -CommandAst $_) -or ($_.GetCommandName() -replace '\A.*\\', '') -match '\A(?i:Get-Content|gc|cat|type)\z') })
-    if ($between.Count) { return $giver }
+    # Between them, only what passes the lister's own objects on (review round 7: ForEach-Object can make an object that
+    # names any file), in a plain input.
+    $between = @($before | Select-Object -Skip 1 | Where-Object { -not (Test-PowerShellPassThrough -Element $_) })
+    if ($between.Count -or -not (Test-PowerShellPlain -Node $CommandAst)) { return $giver }
     $tree = Get-PowerShellListerTree -Element $first -Fixed $Fixed
     if ($null -eq $tree) { return [pscustomobject]@{ AsOnMain = $true } }
     [pscustomobject]@{ TreeRead = $tree }
+}
+
+# Whether a pipeline element passes on the objects it's given without making new ones (review round 7): Where-Object,
+# Sort-Object or Get-Unique, Select-Object with no -Property, -ExpandProperty or property operand (only -First, -Last,
+# -Skip, -Unique and the like, by their full names), or Get-Content, which reads the files the objects stand for.
+function Test-PowerShellPassThrough {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Element)
+
+    if ($Element -isnot [Management.Automation.Language.CommandAst] -or -not $Element.GetCommandName() -or $Element.InvocationOperator -eq 'Dot') { return $false }
+    $name = ($Element.GetCommandName() -replace '\A.*\\', '').ToLowerInvariant()
+    if ($name -in 'where-object', 'where', '?', 'sort-object', 'sort', 'get-unique', 'get-content', 'gc', 'cat', 'type') { return $true }
+    if ($name -notin 'select-object', 'select') { return $false }
+    $elements = @($Element.CommandElements | Select-Object -Skip 1)
+    for ($i = 0; $i -lt $elements.Count; $i++) {
+        $e = $elements[$i]
+        if ($e -isnot [Management.Automation.Language.CommandParameterAst] -or $e.ParameterName -notmatch '\A(?i:First|Last|Skip|SkipLast|Unique|CaseInsensitive|Wait)\z') { return $false }
+        if (-not $e.Argument -and $e.ParameterName -match '\A(?i:First|Last|Skip|SkipLast)\z') { $i++ }
+    }
+    $true
 }
 
 # The parameters of the listers (ItemLister), from Get-Command's metadata in pwsh 7.7, with their aliases: v takes a
@@ -1072,8 +1094,10 @@ function Get-PowerShellListerTree {
         $operand++
     }
     if (-not $paths.Count) { $paths.Add('.') }
-    # A glob in a path names folders the guard doesn't list (review round 6: Get-Item ~/.ssh/*).
-    if (@($paths | Where-Object { $_ -match '[*?\[]' }).Count) { return $null }
+    # A glob in a path names folders the guard doesn't list (review round 6: Get-Item ~/.ssh/*), and a provider-
+    # qualified path (FileSystem::C:\…) one it doesn't read; a filter with Windows' own wildcards (<, >, ") or a folder
+    # in it matches names the guard's patterns don't (review round 7).
+    if (@($paths | Where-Object { $_ -match '[*?\[]|::' }).Count -or @($filters | Where-Object { $_ -match '[<>"/\\]' }).Count) { return $null }
     # Select-String's first operand is its pattern, which the deny check skips; the paths after it are files.
     $words = [Collections.Generic.List[string]]::new([string[]] @('Select-String', '.'))
     foreach ($path in $paths) {
@@ -1198,7 +1222,11 @@ function New-BashReader {
 function Test-BashNamesIfs {
     param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Command)
 
-    $Command.Contains("`$'") -or ($Command -replace '[''"\\]', '') -match '(?<![A-Za-z0-9_])IFS(?![A-Za-z0-9_])'
+    # Also a $"…" string and a line continuation, which Bash takes out before it reads a name (I$""FS, I\<newline>FS),
+    # and an array subscript built from an expansion, which Bash evaluates as arithmetic that can assign any name
+    # (a=( [$x$y=3]=1 ), [[ -v a[$x$y=3] ]]; review round 7).
+    $Command.Contains("`$'") -or $Command.Contains('$"') -or $Command -match '\\\r?\n' -or $Command -match '(?:\w|\(\s*)\[[^\]]*\$' -or
+    ($Command -replace '[''"\\]', '') -match '(?<![A-Za-z0-9_])IFS(?![A-Za-z0-9_])'
 }
 
 # The variables Bash sets or changes itself as it runs (Bash's manual, "Shell Variables" and "Special Parameters"), so
