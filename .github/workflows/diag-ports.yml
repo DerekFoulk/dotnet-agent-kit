@@ -1,5 +1,5 @@
-# A diagnostic, never merged: runs the solution's tests as CI does, again and again on several runners, so a page that
-# loads without blazor.web.js shows what the browser got (AppUnderTest's NOJS|INTERACTIVE FAIL|Locator expected report).
+# A diagnostic, never merged: runs the web UI fixture's E2E tests once inside the Playwright image, on the runner's
+# network, to show the container test that checks the browser's network fails there.
 name: Diag loop
 
 on:
@@ -21,15 +21,8 @@ jobs:
         with:
           global-json-file: global.json
       - name: Build
+        run: dotnet build fixtures/WebUi/tests/Kit.WebUi.E2E.Tests --configuration Release
+      - name: Test once
         shell: pwsh
         run: |
-          $filter = Join-Path $env:RUNNER_TEMP 'without-ui.slnf'
-          ./tools/Get-UiProject.ps1 -Solution dotnet-agent-kit.slnx -FilterPath $filter | Out-Null
-          dotnet restore $filter --locked-mode
-          dotnet build $filter --no-restore --configuration Release
-      - name: Test again and again
-        shell: pwsh
-        run: |
-          $filter = Join-Path $env:RUNNER_TEMP 'without-ui.slnf'
-          $loop = "for i in `$(seq 1 1); do echo ""=== iteration `$i""; dotnet test --project fixtures/WebUi/tests/Kit.WebUi.E2E.Tests --no-build --configuration Release > `$RUNNER_TEMP/out-`$i.txt 2>&1; grep -E 'NOJS|INTERACTIVE FAIL|Locator expected|failed |grep -q 'failed' `$RUNNER_TEMP/out-`$i.txt | head -5; if grep -q 'NOJS\|Locator expected' `$RUNNER_TEMP/out-`$i.txt; then cat `$RUNNER_TEMP/out-`$i.txt | grep -v 'Fluent\|Xceed\|license\|subscription'; fi; done"
-          ./tools/Invoke-WithPlaywrightImage.ps1 -Solution dotnet-agent-kit.slnx -Pin .config/playwright/Dockerfile -Share $env:RUNNER_TEMP -- bash -c "RUNNER_TEMP='$env:RUNNER_TEMP'; $loop"
+          ./tools/Invoke-WithPlaywrightImage.ps1 -Solution dotnet-agent-kit.slnx -Pin .config/playwright/Dockerfile -Share $env:RUNNER_TEMP -- dotnet test --project fixtures/WebUi/tests/Kit.WebUi.E2E.Tests --no-build --configuration Release
