@@ -896,6 +896,31 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
 
+    # Review round 2, B3 and S3: a cmdlet later in a pipeline reads the items or paths PowerShell gives it, which no
+    # word of its own names.
+    It 'asks for <Command>, whose pipeline gives a cmdlet the items it reads' -ForEach @(
+        @{ Command = "[IO.Path]::Combine(`$HOME, '.ssh', 'id_rsa') | Get-Item | Get-Content" }
+        @{ Command = "[IO.Path]::Combine(`$HOME, '.ssh', 'id_rsa') | Copy-Item -Destination x.txt" }
+        @{ Command = "Write-Output @('.env') | Get-Item | Get-Content" }
+        @{ Command = "'.env' | Get-Content" }
+        @{ Command = 'Get-ChildItem ~/.ssh | Get-Content' }
+        @{ Command = 'Get-ChildItem ~/.ssh | cat' }
+        @{ Command = 'Join-Path $HOME .ssh | Get-ChildItem | Get-Content' }
+        @{ Command = "Join-Path `$HOME '.ssh/id_rsa' | Get-Item | Get-Content" }
+        @{ Command = 'echo .env | gc | gh pr create --title x --body-file -' }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # Review round 2, S3: a variable that code builds, not a constant, can hold a denied file's path.
+    It 'asks for <Command>, whose path is a variable code built' -ForEach @(
+        @{ Command = "`$path = ""`$HOME/.ssh/id_rsa""; Get-Content `$path" }
+        @{ Command = "`$p = '.e' + 'nv'; gh pr create --body-file `$p" }
+        @{ Command = "`$p = `$env:USERPROFILE + '\.ssh\id_rsa'; Get-Content -LiteralPath `$p" }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
     It 'asks for <Command>, which reads a denied file through a method or a command''s output' -ForEach @(
         @{ Command = "`$b = [IO.File]::ReadAllText('./.env'); Add-ReviewReply -Body `$b" }
         @{ Command = "foreach (`$b in [IO.File]::ReadAllLines('.env')) { Add-ReviewReply -Body `$b }" }
