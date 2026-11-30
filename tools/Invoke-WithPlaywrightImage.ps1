@@ -147,13 +147,13 @@ function Get-PlaywrightContainerArgument {
     foreach ($folder in @($HomePath, $WorkingDirectory) + $Share) {
         if (-not (Test-SharedPath -Path $folder -Shared $shared)) { $shared.Add($folder) }
     }
-    'run', '--rm', '--init', '--ipc=host', '--network', 'host', '--user', $User
+    'run', '--rm', '--init', '--ipc=host', '--user', $User
     if ($DockerSocketGroup) { '--group-add', $DockerSocketGroup, '-v', '/var/run/docker.sock:/var/run/docker.sock' }
     foreach ($folder in $shared) { '-v', "${folder}:${folder}" }
     if (-not (Test-SharedPath -Path $DotnetRoot -Shared $shared)) { '-v', "${DotnetRoot}:${DotnetRoot}:ro" }
     '-w', $WorkingDirectory
     '-e', "HOME=$HomePath", '-e', "DOTNET_ROOT=$DotnetRoot"
-    '-e', $(if ($KeepTestcontainersHost) { 'TESTCONTAINERS_HOST_OVERRIDE' } else { 'TESTCONTAINERS_HOST_OVERRIDE=localhost' })
+    if ($KeepTestcontainersHost) { '-e', 'TESTCONTAINERS_HOST_OVERRIDE' }
     foreach ($name in $script:PassedVariables) { '-e', $name }
     $Image
     $script:SdkFirst
