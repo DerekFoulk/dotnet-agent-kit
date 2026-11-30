@@ -86,6 +86,7 @@ Accepted by the owner, 2026-11-28 ("Yes, build 1-6"), as audit items 1 to 5. Two
 - `gh api graphql -f query=...` still asks, read or mutation. Claude Code's wildcards have only `*`, with no character class or "not", and an ask rule wins over any allow rule. A rule therefore can't tell a query from a write: a mutation, or a REST call with a field named `query` (`gh api repos/o/r/issues -f query=x` is a POST), and `-F query=@file` hides the query's text. Review threads are read without a prompt through `Get-OpenFinding` (`KitReview.psm1`), which is allowed.
 - An app gets the same rules through `Export-KitApp`.
 - ADR-0035's list of `gh api` and `gh release` asks, ADR-0075's parent-segment asks and ADR-0077's examples of `*/..*` read as amended here.
+- **Superseded in part by ADR-0102 (2026-11-30):** the owner removed every ask rule counted here, and the command guard. The prompts and tests this ADR lists are gone with them.
 
 ## Pillars affected
 
