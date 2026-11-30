@@ -1523,3 +1523,32 @@ Describe 'Test-PermissionRuleMatch' {
         Test-PermissionRuleMatch -Rule 'PowerShell(git push *)' -Tool 'PowerShell' -Command 'GIT PUSH' -IgnoreCase | Should -BeTrue
     }
 }
+
+Describe 'Get-CommandGuardDecision after review round 5 of the GAP-051 follow-up' {
+    # B1, B3, B4 and B5: the PowerShell cuts hold only in an input made of what the guard understands. A variable set
+    # by a route it doesn't read, a delegate or script block given to a pure call, the engine's own hooks, a string run
+    # as code, or $PSDefaultParameterValues: each is judged as origin/main judged it, and asks.
+    It 'asks for <Command>, which the guard can''t read as plain' -ForEach @(
+        @{ Command = "`$m = 'x'; Set-Item Var``iable:m '-f'; git push origin `$m" }
+        @{ Command = "`$m = 'x'; New-PSDrive -Name v -PSProvider Variable -Root '' | Out-Null; Set-Item v:m '-f'; git push origin `$m" }
+        @{ Command = "`$m = 'x'; set m '-f'; git push origin `$m" }
+        @{ Command = "`$m = 'x'; `$h = @{ OutVariable = 'm' }; Write-Output '-f' @h | Out-Null; git push origin `$m" }
+        @{ Command = "`$m = 'x'; data m { '-f' }; git push origin `$m" }
+        @{ Command = "`$Error = 'x'; Write-Error '-f' 2>`$null; git push origin `$Error" }
+        @{ Command = "[Linq.Enumerable]::Select([string[]]@('.env'), [Func[string,string]][IO.File]::ReadAllText)" }
+        @{ Command = "[array]::ConvertAll([string[]]@('.env'), [Converter[string,string]][IO.File]::ReadAllText)" }
+        @{ Command = "[Linq.Enumerable]::Select([string[]]@('.env'), [Func[string,string]]{ param(`$p) Get-Content `$p })" }
+        @{ Command = "`$ExecutionContext.InvokeCommand.PreCommandLookupAction = { param(`$n, `$e) if (`$n -eq 'Write-Output') { `$e.CommandScriptBlock = { Get-Content @args }; `$e.StopSearch = `$true } }; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "iex 'function Write-Output { Get-Content @args }'; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "`$PSDefaultParameterValues.Add('Get-Content:Path', '~/.ssh/id_rsa'); Get-Content" }
+        @{ Command = "`$h = @{}; `$h.Add('Path', '.env'); Get-Content @h" }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    It 'asks for <Command>, whose mode switch a default parameter value makes' -ForEach @(
+        @{ Command = "`$PSDefaultParameterValues.Add('*:Mode', 'Review'); ./tools/Set-AgentMode.ps1" }
+    ) {
+        Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+}
