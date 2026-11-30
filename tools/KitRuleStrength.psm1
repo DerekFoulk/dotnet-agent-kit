@@ -13,7 +13,7 @@ Set-StrictMode -Version Latest
 # Generated beside the module: tools/ in the kit, .kit/tools/ in an app.
 $script:DefaultPath = Join-Path $PSScriptRoot 'rule-strength.json'
 
-$script:Strengths = 'must', 'should', 'consider', 'retired'
+$script:Strengths = 'must', 'should', 'consider', 'retired', 'proposal'
 $script:Answers = 'yes', 'no', 'unknown'
 
 # The rules this run has already said it skips, so a check with many findings says it once.
@@ -44,7 +44,7 @@ function Get-RuleEntry {
     [pscustomobject]@{ Strength = $strength; Scope = @($entry.Value.scope | ForEach-Object { "$_" }); When = @($entry.Value.when | ForEach-Object { "$_" }) }
 }
 
-# A rule's strength: must, should, consider or retired.
+# A rule's strength: must, should, consider or retired, or proposal for an agent's proposal in docs/proposals/.
 function Get-RuleStrength {
     [OutputType([string])]
     param([Parameter(Mandatory)] [string] $Id, [string] $Path)
@@ -77,10 +77,15 @@ function Read-AppProfile {
     [pscustomobject]@{ AppTypes = $types; Conditions = $conditions }
 }
 
-# Why a rule doesn't apply to the app the profile describes, or nothing when it does.
+# ADR-0090 decision 17 (the owner, 2026-11-29): a proposal has no gate. A check that still reports its ID skips the
+# finding, so the gate comes back by itself when the owner adopts the proposal and it moves into docs/standards/.
+$script:ProposalReason = "it's a proposal (docs/proposals/), which has no gate until the owner adopts it"
+
+# Why a rule doesn't apply to the app the profile describes, or nothing when it does. A proposal applies to no app.
 function Get-RuleSkipReason {
     param([Parameter(Mandatory)] [object] $Entry, [AllowNull()] [object] $AppProfile)
 
+    if ($Entry.Strength -ceq 'proposal') { return $script:ProposalReason }
     if (-not $AppProfile) { return }
     if ($AppProfile.AppTypes -and 'core' -cnotin $Entry.Scope -and -not @($Entry.Scope | Where-Object { $_ -cin $AppProfile.AppTypes }).Count) {
         return "its scope is $($Entry.Scope -join ', '), and the app profile names the app types $($AppProfile.AppTypes -join ', ')"
@@ -111,7 +116,8 @@ function Get-RuleSkip {
 
 # Writes one finding of rule Id and returns whether it counts toward the check's failure; the rule's strength alone
 # decides. A rule that doesn't apply to the app (its scope doesn't name the app's types, or the profile answers one of
-# its when conditions no) is skipped: a GitHub notice says why, once per rule, and nothing counts. A should rule's
+# its when conditions no), or that is a proposal, is skipped: a GitHub notice says why, once per rule, and nothing
+# counts. A should rule's
 # finding is a GitHub warning annotation ("::warning::<id>: <message>", or "::warning file=<file>,line=<line>,col=
 # <column>::<id>: <message>" when its place is given), which the pull request shows without failing, and doesn't
 # count. A must rule's finding is written as it is, in red, as the checks wrote their errors before, and counts: an

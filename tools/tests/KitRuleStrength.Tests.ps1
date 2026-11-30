@@ -161,10 +161,8 @@ Describe 'KitRuleStrength.psm1' {
         }
 
         It 'skips a proposal''s findings, once, with a notice, and counts none' {
-            { Write-RuleFinding -Id 'SEC-001' -Message 'first' -Path $script:strengthFile -ProfilePath $script:noProfile } | Should -Not -Throw
-            Import-Module $script:modulePath -Force
-            Mock Write-Host {} -ModuleName KitRuleStrength
-            Write-RuleFinding -Id 'SEC-001' -Message 'first' -Path $script:strengthFile -ProfilePath $script:noProfile | Should -BeFalse
+            { $script:first = Write-RuleFinding -Id 'SEC-001' -Message 'first' -Path $script:strengthFile -ProfilePath $script:noProfile } | Should -Not -Throw
+            $script:first | Should -BeFalse
             Write-RuleFinding -Id 'SEC-001' -Message 'second' -Path $script:strengthFile -ProfilePath $script:noProfile | Should -BeFalse
 
             Should -Invoke Write-Host -ModuleName KitRuleStrength -Times 1 -Exactly

@@ -266,7 +266,8 @@ function Get-RuleStrengthFile {
 }
 
 # Every rule's entry in rule-strength.json, sorted by id; a rule's diagnostics are in its entry only when it lists any
-# (ADR-0090 decision 13).
+# (ADR-0090 decision 13). Each proposal in docs/proposals/, beside docs/standards/, has the strength proposal, so a check
+# that still reports its ID skips the finding (ADR-0090 decision 17); its diagnostics take no part.
 function Get-RuleStrengthEntry {
     param([Parameter(Mandatory)] [string] $StandardsPath)
 
@@ -282,6 +283,16 @@ function Get-RuleStrengthEntry {
             if ($rule.Contains('diagnostics')) {
                 $entries[$id]['diagnostics'] = @(@($rule['diagnostics']) | ForEach-Object { "$_" })
                 $entries[$id]['layer'] = "$($rule['layer'])"
+            }
+        }
+    }
+    $proposalsPath = Join-Path (Split-Path -Parent $StandardsPath) 'proposals'
+    if (Test-Path -LiteralPath $proposalsPath -PathType Container) {
+        foreach ($file in Get-ChildItem -Path $proposalsPath -Filter '*.md' -File | Sort-Object Name) {
+            foreach ($proposal in @((Read-FrontMatter -Path $file.FullName)['proposals'] | Where-Object { $_ })) {
+                $id = "$($proposal['id'])"
+                if ($entries.ContainsKey($id)) { throw "Proposal $id has the id of a rule or another proposal; each id names one." }
+                $entries[$id] = [ordered]@{ strength = 'proposal'; scope = @(Get-RuleScope -Rule $proposal); when = @() }
             }
         }
     }

@@ -2041,6 +2041,13 @@
     ],
     "when": []
   },
+  "STY-015": {
+    "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
   "STY-016": {
     "strength": "must",
     "scope": [
