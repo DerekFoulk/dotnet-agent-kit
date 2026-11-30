@@ -218,16 +218,15 @@ function Get-PowerShellCommand {
         return [pscustomobject]@{ Words = @($readsItem.Extent.Text); PlainWords = @($readsItem.Extent.Text); Built = @(, $null); Inert = @($false); Native = $false; Runs = $readsItem.Extent.Text }
     }
     # An [IO.File] or [IO.Directory] call's paths, as the files it reads: checked as Get-Content's arguments would be.
-    # A path the guard can't read (code builds it, or a variable a command or method filled) asks.
+    # A path that isn't fixed text asks: written out with no variable or code in it, or built only from variables the
+    # input set to constants (review round 2: a variable code built, an environment variable or a pipeline's $_ can
+    # hold a denied file's path).
     foreach ($call in $ast.FindAll({ param($node) Test-PowerShellFileCall -Node $node }, $true)) {
         $count = if ($call.Member.Value -in 'Copy', 'Move', 'Replace', 'CreateSymbolicLink') { 3 } else { 1 }
         $arguments = @($call.Arguments | Select-Object -First $count)
-        # A plain variable no command filled is checked as Get-Content $p is, by the deny rules' reading of a built word.
         $unknown = @($arguments | Where-Object {
                 if ($null -ne (Resolve-PowerShellFixedWord -Element $_ -Fixed $fixed)) { return $false }
-                if ($_ -is [Management.Automation.Language.VariableExpressionAst]) { return $filled.Contains((Get-PowerShellVariableName -Variable $_)) }
-                if ($_.Find({ param($node) $node.GetType() -in $script:ComputedArgumentAst -or ($node -is [Management.Automation.Language.VariableExpressionAst] -and $filled.Contains((Get-PowerShellVariableName -Variable $node))) }, $true)) { return $true }
-                -not (Test-PowerShellLiteral -Element $_)
+                -not (Test-PowerShellLiteral -Element $_) -or [bool] $_.Find({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -or $node.GetType() -in $script:ComputedArgumentAst }, $true)
             })
         $words = @('Get-Content') + @($arguments | ForEach-Object { $value = Resolve-PowerShellFixedWord -Element $_ -Fixed $fixed; if ($null -ne $value) { $value } else { ConvertTo-PowerShellWord -Element $_ } })
         $built = @(, $null) + @($arguments | ForEach-Object {
