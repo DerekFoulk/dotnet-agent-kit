@@ -399,6 +399,14 @@ Describe 'Get-CommandGuardDecision for Bash' {
         @{ Command = 'IFS=/; for id in $(gh api x); do gh api repos/o/r/rulesets/$id; done' }
         @{ Command = 'for id in $(gh api x); do id=-XPUT; gh api repos/o/r/rulesets/$id; done' }
         @{ Command = 'for id in $(gh api x); do :; done; for id in "$(gh api y)"; do gh api repos/o/r/rulesets/$id; done' }
+        # Review round 1: a variable's name joined to its option, mapfile's callback, and wait -p.
+        @{ Command = 'r=x; printf -vr %s --force; git push origin $r' }
+        @{ Command = "r=x; printf -v'r' %s --force; git push origin `$r" }
+        @{ Command = 'r=x; read -ar < f; git push origin $r' }
+        @{ Command = 'r=x; read -t1 -ar < f; git push origin $r' }
+        @{ Command = 'r=x; wait -pr; git push origin $r' }
+        @{ Command = "r=x; mapfile -C 'declare r=--force;:' -c 1 a < f; git push origin `$r" }
+        @{ Command = "r=x; readarray -C 'declare r=--force;:' -c 1 a < f; git push origin `$r" }
         @{ Command = 'pwsh -NoProfile -File "./tools/$x"' }
         @{ Command = 'git push origin "+$b"' }
         @{ Command = 'git "pu$s" --force origin main' }
@@ -495,6 +503,11 @@ Describe 'Get-CommandGuardDecision for Bash' {
         @{ Command = 'env -i PATH=/usr/bin git clean -fd' }
         @{ Command = 'env -u GIT_DIR -C . git reset --hard origin/main' }
         @{ Command = 'cd x && env LC_ALL=C git clean -n' }
+        # Review round 1: env by its path, a cluster of options that ends in one that takes a value, and argv0.
+        @{ Command = '/usr/bin/env git reset --hard HEAD' }
+        @{ Command = 'env -iu X git clean -fdx' }
+        @{ Command = 'env -a x git clean -fdx' }
+        @{ Command = 'env --argv0 x git reset --hard' }
     ) {
         Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
     }
@@ -749,6 +762,14 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         @{ Command = 'git push origin "+$b"' }
         @{ Command = 'git "pu$s" --force origin main' }
         @{ Command = 'pwsh -NoProfile -File "./tools/$x"' }
+        # Review round 1: other routes that set a variable, and Legacy mode, which splits a string at its quotes.
+        @{ Command = "`$m = 'x'; Get-Variable m | ForEach-Object { `$_.Value = '--force' }; git push origin `$m" }
+        @{ Command = "`$m = 'x'; (Get-Variable m).Value = '--force'; git push origin `$m" }
+        @{ Command = "`$m = 'x'; `$c = 'Set-Variable'; & `$c m --force; git push origin `$m" }
+        @{ Command = "`$m = 'x'; Microsoft.PowerShell.Utility\Set-Variable m --force; git push origin `$m" }
+        @{ Command = "`$m = 'x'; `$PSDefaultParameterValues['*:OutVariable'] = 'm'; Get-Content x.txt; git push origin `$m" }
+        @{ Command = "`$m = 'x'; Set-Content -Path ('vari'+'able:m') -Value '--force'; git push origin `$m" }
+        @{ Command = "`$PSNativeCommandArgumentPassing = 'Legacy'; `$r = Read-Host; git push origin ""x`$r""" }
     ) {
         Get-KitDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
