@@ -36,6 +36,9 @@ $script:KitCopies = @(
     '.globalconfig', 'CodeMetricsConfig.txt', 'BannedSymbols.txt', 'BannedSymbols.Pure.txt',
     'CLAUDE.md', '.mcp.json', '.vscode/mcp.json', '.vscode/settings.json',
     '.claude/agents/reviewer.md', '.claude/skills/', 'docs/standards/', '.githooks/',
+    # The kit's proposals (ADR-0090 decision 17): the app's Build-AgentRules lists them in rule-strength.json, so a
+    # shared test that names one skips it with a notice instead of throwing on an unknown id.
+    'docs/proposals/',
     '.github/pull_request_template.md', 'docs/adr/0000-template.md', 'docs/database-guide.md', 'docs/code-review.md',
     # The kit's release policy, which every app releases by (ADR-0096).
     'release-please-config.json'
