@@ -191,7 +191,9 @@ Describe 'Shared CI for app repos' {
             foreach ($key in 'container', 'services') { $scJob.ContainsKey($key) | Should -BeFalse }
         }
 
-        It 'runs only actions the restrictions allow, each pinned to a full commit SHA' -Tag 'SUP-008' {
+        # The allowed actions are a publishing restriction of SUP-010, the Context's tag, and the SHA pins proposal
+        # SUP-021's, since the owner's policy of 2026-11-29 (ADR-0090 decision 17), so a failure here warns.
+        It 'runs only actions the restrictions allow, each pinned to a full commit SHA' -Tag 'SUP-021' {
             $scJob | Should -Not -BeNullOrEmpty -Because 'scorecard.reusable.yml has a Scorecard job'
             $steps = @($scJob['steps'])
             $steps.Count | Should -BeGreaterThan 0
