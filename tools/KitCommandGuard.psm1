@@ -618,8 +618,22 @@ function Test-PowerShellNoFileCommand {
     param([Parameter(Mandatory)] [Management.Automation.Language.CommandAst] $CommandAst)
 
     $name = $CommandAst.GetCommandName()
-    if (-not $name -or $CommandAst.InvocationOperator -eq 'Dot') { return $false }
+    if (-not $name -or $CommandAst.InvocationOperator -eq 'Dot' -or (Test-PowerShellRenamed -Node $CommandAst)) { return $false }
     ($name -replace '\A.*\\', '').ToLowerInvariant() -in $script:NoFileCommand
+}
+
+# Whether the input a node is in can give a command's name to another command (review round 2): it defines a function,
+# runs Set-Alias, New-Alias or Import-Alias, or names the alias: or function: drive. Then no name the guard trusts
+# (NoFileCommand, the current folder's Get-Location) means what it says, and a piped cmdlet may read what it's given.
+function Test-PowerShellRenamed {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
+
+    $root = $Node
+    while ($root.Parent) { $root = $root.Parent }
+    $root.Extent.Text -match '(?i)\b(?:alias|function):' -or [bool] $root.Find({ param($n)
+            $n -is [Management.Automation.Language.FunctionDefinitionAst] -or
+            ($n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -and ($n.GetCommandName() -replace '\A.*\\', '') -match '\A(?i:Set-Alias|sal|New-Alias|nal|Import-Alias|ipal)\z')
+        }, $true)
 }
 
 # Whether code only computes a value: every command in it is a NoFileCommand, it redirects nothing to a file, and it
@@ -642,7 +656,7 @@ function Test-PowerShellLocation {
 
     if ($Node -is [Management.Automation.Language.MemberExpressionAst] -and -not $Node.Static -and
         $Node.Member -is [Management.Automation.Language.StringConstantExpressionAst] -and $Node.Member.Value -eq 'Path') { $Node = $Node.Expression }
-    if ($Node -isnot [Management.Automation.Language.ParenExpressionAst] -or $Node.Pipeline -isnot [Management.Automation.Language.PipelineAst]) { return $false }
+    if ($Node -isnot [Management.Automation.Language.ParenExpressionAst] -or $Node.Pipeline -isnot [Management.Automation.Language.PipelineAst] -or (Test-PowerShellRenamed -Node $Node)) { return $false }
     $elements = @($Node.Pipeline.PipelineElements)
     $elements.Count -eq 1 -and $elements[0] -is [Management.Automation.Language.CommandAst] -and
     @($elements[0].CommandElements).Count -eq 1 -and $elements[0].GetCommandName() -in 'Get-Location', 'gl', 'pwd'
@@ -696,7 +710,7 @@ function Get-PowerShellPipedItem {
     if ($at -lt 1 -or -not $name -or $CommandAst.InvocationOperator -eq 'Dot') { return $null }
     $name = ($name -replace '\A.*\\', '').ToLowerInvariant()
     $before = @($pipeline.PipelineElements | Select-Object -First $at)
-    if ($name -in $script:PipedPathReader) { return $before[0] }
+    if ($name -in $script:PipedPathReader -or (Test-PowerShellRenamed -Node $CommandAst)) { return $before[0] }
     if ($name -in 'get-content', 'gc', 'cat', 'type') {
         return @($before | Where-Object { $_ -isnot [Management.Automation.Language.CommandAst] -or -not (Test-PowerShellProgram -CommandAst $_) }) | Select-Object -First 1
     }
