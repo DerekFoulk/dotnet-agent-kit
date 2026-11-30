@@ -101,9 +101,10 @@ function Test-AskedCommand {
     $names = @($words[$start]) + @(Get-PlainPathWord -Words @($words[$start]) -WorkingDirectory $WorkingDirectory)
     $rest = @($words | Select-Object -Skip ($start + 1))
     $places = @(Get-SubcommandPlace -Words $words -Start ($start + 1))
-    # The script pwsh runs is its -File's value, wherever that comes (pwsh -WorkingDirectory . -File x.ps1).
+    # The script pwsh runs is its -File's value, wherever that comes (pwsh -WorkingDirectory . -File x.ps1), spelled
+    # with one dash or two (--file).
     if ($words[$start].Replace('\', '/') -match '(?:\A|/)(?i:pwsh|powershell)(?:\.exe)?\z') {
-        $places += @(for ($i = $start + 1; $i + 1 -lt $words.Count; $i++) { if ($words[$i] -match '\A-(?i:f|fi|fil|file)\z') { $i + 1 } })
+        $places += @(for ($i = $start + 1; $i + 1 -lt $words.Count; $i++) { if ($words[$i] -match '\A--?(?i:f|fi|fil|file)\z') { $i + 1 } })
     }
     $builtSubcommand = [bool] @($places | Where-Object { $Resolved.Built[$_] }).Count
     foreach ($command in $Asked) {
@@ -121,7 +122,7 @@ function Test-AskedCommand {
 # The global options of git and gh that always take the next word as their value (git's and gh's own docs: git -C
 # <path>, -c <name>=<value>; gh -R <repo>), so the word after one is never the subcommand.
 $script:ValuedGlobalOption = @{
-    git = @('-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env')
+    git = @('-C', '-c', '--git-dir', '--work-tree', '--namespace', '--super-prefix', '--config-env', '--attr-source')
     gh  = @('-R', '--repo')
 }
 
@@ -1593,8 +1594,13 @@ function Get-BashInnerStart {
         while ($i -lt $Words.Count -and $Words[$i].StartsWith('-') -and $Words[$i] -ne '-') {
             $option = $Words[$i]
             if ($word -ceq 'env' -and $option -cmatch '\A(?:-[^-]*S|--sp)') { return $at }
-            # A cluster of short options whose last one takes a value (env -iu X) takes the next word, as one does.
-            $takes = $option -cin $wrapper.Valued -or ($option -cmatch '\A-[A-Za-z]{2,}\z' -and "-$($option[-1])" -cin $wrapper.Valued)
+            # In a cluster of short options, as getopt reads one, the first that takes a value takes the rest of the word
+            # (env -Cu: -C's value is u), or the next word when it's the last (env -iu X).
+            $takes = $option -cin $wrapper.Valued
+            if (-not $takes -and $option -cmatch '\A-[^-]{2,}\z') {
+                $first = @(1..($option.Length - 1) | Where-Object { "-$($option[$_])" -cin $wrapper.Valued }) | Select-Object -First 1
+                $takes = $null -ne $first -and $first -eq $option.Length - 1
+            }
             $i += if ($takes) { 2 } else { 1 }
         }
         if ($wrapper.Operand) { $i++ }
