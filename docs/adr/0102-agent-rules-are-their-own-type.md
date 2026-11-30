@@ -25,7 +25,7 @@ Constraints:
 The owner's definitions, 2026-11-30, relayed by his kit session with his approval of the sort ("Yes, apply it"):
 
 - **Kit default:** a code, tool, workflow or process choice the kit recommends to every developer, where a reasonable developer might choose otherwise. It usually has an onboarding card; it has none where nearly everyone agrees (SEC-001, GIT-006, STY-012).
-- **Agent rule:** how an AI agent must behave (honesty, integrity, safety, leaving decisions to the person), with no card. A check may read the code to enforce one (STY-024's generated-code ban), but the rule is about what the agent may do.
+- **Agent rule:** how an AI agent must behave (honesty, integrity, safety, leaving decisions to the person), with no card. A check may read the code to enforce one (STY-025's generated-code ban), but the rule is about what the agent may do.
 - **Personal preference:** one developer's taste, kept in their preferences file (ADR-0091).
 - **Authority rule:** a verbatim quote from an authority.
 - **Proposal:** not adopted.
@@ -76,18 +76,18 @@ Option 1: a separate type keeps the types apart, applies with no card, and ranks
 
 ### How it works
 
-1. **Place.** `docs/agent-rules.md` until ADR-0090's move into `docs/rules/` lands; then each agent rule goes to its layer's own file, `docs/rules/<layer>/agent.md`, beside `authority.md` and `kit.md` (STY-024 in the C# layer, the rest in `method`). One place at a time, never both.
+1. **Place.** `docs/agent-rules.md` until ADR-0090's move into `docs/rules/` lands; then each agent rule goes to its layer's own file, `docs/rules/<layer>/agent.md`, beside `authority.md` and `kit.md` (STY-025 in the C# layer, the rest in `method`). One place at a time, never both.
 2. **Rank.** With the kit defaults: developer preferences, then the owner's rules, then authorities. No change to `Select-WarningDiagnostic`.
 3. **Strength.** From the approver's words, like every other rule. Where his words hold no directive word, the adoption question names the strength, and the option label he picks records it (decision 17's rule for picked options).
-4. **Cards.** An agent rule has none. Each kit default records `card: offered`, `card: none`, or `card: after <ID>` (offered only when the developer took that rule's card; STY-005 is `after STY-021`), or `card: under <ID>` (asked on another rule's card, as DOD-008 is on DOD-003's). A card offers the rule and its alternatives, including taking none (decision 18).
+4. **Cards.** An agent rule has none. Each kit default records `card: offered`, `card: none`, or `card: after <ID>` (offered only when the developer took that rule's card; STY-005 is `after STY-024`), or `card: under <ID>` (asked on another rule's card, as DOD-008 is on DOD-003's). A card offers the rule and its alternatives, including taking none (decision 18).
 5. **Declining an agent rule.** Only in the developer's or team's preferences file (ADR-0091), with a reason, and listed where the app's rules are listed, as a loosening is (decision 16). Some parts can't be declined: every ask in "Always ask", which means SEC-003's asks and SEC-026's both-mode asks, not its review-mode ones (decision 18's last point); and the release-PR and hard-limit-yes parts of SEC-003, GIT-003 and GIT-008. Some of those have configuration behind them (the deny rules, the command guard, the rulesets). GIT-003's release-PR and hard-limit parts don't: only `finish-work` step 5 checks them, so the rule's text is what holds them.
 6. **A kit user's own agent rules,** kept light: when the user's agent suggests one, it puts the wording to the developer in the chat, and on their yes, in their own words, it's written to the app's own agent-rules file, which the kit's sync never writes. A suggestion they don't take isn't written down. Offering one back to the kit is an issue on the kit's repo, and the owner decides. Since no kit user needs this yet, it's built when the first one does, not in the build pull request.
-7. **IDs.** Rules keep their IDs. Where a rule splits, the first part listed keeps the ID and the other takes the next free ID in its topic at build time (today STY-024, DOD-012 and ARC-025). Where two merge, the survivor keeps its ID and the other retires, never reused.
+7. **IDs.** Rules keep their IDs. Where a rule splits, the first part listed keeps the ID and the other takes the next free ID in its topic at build time (today STY-024, STY-025, DOD-012 and ARC-025; COM-010 is next free). STY-005 keeps the test-project exemption it held when the owner saw it, so its new rule and the `!` label take new IDs; STY-021, which PR 169 removed before it reached main, isn't reused. Where two merge, the survivor keeps its ID and the other retires, never reused.
 8. **Wording.** In shipped rules, "the owner" becomes "the developer" (owner, 2026-11-30), since an app's rules speak to whoever develops it.
 
 ### The sort
 
-Approved by the owner on 2026-11-30 ("Yes, apply it"), which is his adopting words for every rule it adopts. IDs and places are as on PR 169's head `e4858619`.
+Approved by the owner on 2026-11-30 ("Yes, apply it"), which is his adopting words for every rule it adopts. IDs and places are as on PR 169's head `cbd6b812`, which already holds SEC-001 and GIT-006 as kit defaults and STY-005's four parts as agent rules with their layer pending; PR 169 adopts nothing else (agreed with its session, 2026-11-30).
 
 | ID | Statement, short | Now | Becomes | Card |
 |---|---|---|---|---|
@@ -102,8 +102,7 @@ Approved by the owner on 2026-11-30 ("Yes, apply it"), which is his adopting wor
 | DOD-007 | Every CI gate passes, docs and ADRs in the same PR; a should rule's failed test is fixed, never skipped to hide it | proposal | split: **kit default** (gates and docs, DOD-007) and **agent rule** (never skipped to hide it, DOD-012) | the kit default: under DOD-001 |
 | CRF-022 | A safety net that stays is labelled where it lives, with its reason | proposal | **agent rule** | none |
 | CRF-023 | A design known to be worse is never shipped as good enough without saying so; the PR names the better design and plans it | proposal | **agent rule**, whole | none |
-| STY-021 | Each `!` carries the safety-net label; no hand-made generated-code marker, except EF Core migrations and `.resx` designers | proposal | split: **kit default** (the `!` label, STY-021, without "outside test projects") and **agent rule** (the generated-code ban with its exceptions, STY-024) | the kit default: offered |
-| STY-005 | Test projects may use `!` without the label | kit default, must | **kit default, should** | after STY-021 |
+| STY-005 | Each `!` outside a test project carries the safety-net label; test projects may use it unlabelled; no hand-made generated-code marker, except EF Core migrations and `.resx` designers | four parts, each "agent rule, adopted by the owner 2026-11-30, layer pending" (PR 169) | split three ways: **kit default** (the `!` label, STY-024, without "outside a test project"); **kit default, should** (the test-project exemption, keeping STY-005); **agent rule** (the generated-code ban with its exceptions, STY-025) | the label: offered; the exemption: after STY-024; the ban: none |
 | ARC-012 | Recommend the industry-standard option; never drop a paid option, show prices | kit default | split: **kit default** (recommend the industry-standard option, ARC-012) and **agent rule** (never drop a paid option; show prices, ARC-025) | the kit default: per its gap list |
 | COM-005 | Point to a button or screen only after confirming it exists | proposal | **agent rule** | none |
 | COM-007 | Ask every question in the chat, never only in a PR or document | kit default | **agent rule** | none |
@@ -133,7 +132,7 @@ Accepted on 2026-11-30, relayed by the owner's kit session. Option 1, with the f
 
 | Question | His answer |
 |---|---|
-| STY-021 | First "Agent rule with card, yes", then split in the final sort: the `!` label a kit default with a card, the generated-code ban an agent rule. "Outside test projects" leaves the statement: "the separate exemption should handle the test project vs. not test project behavior" |
+| STY-021 (now STY-005's parts) | First "Agent rule with card, yes", then split in the final sort: the `!` label a kit default with a card, the generated-code ban an agent rule. "Outside test projects" leaves the statement: "the separate exemption should handle the test project vs. not test project behavior" |
 | STY-005 | "Kit default as a 'should'... Card IF (and only if) the main rule's card results in a user adopting the 'main rule'." |
 | DOD-005 | Holds only where a review exists (a reviewer agent, Copilot's PR review or a person), by a `when` condition |
 | SEC-004 | "I don't want to control connectors right now": all of it stays a proposal |
@@ -146,7 +145,7 @@ Accepted on 2026-11-30, relayed by the owner's kit session. Option 1, with the f
 
 - **Files:** `docs/agent-rules.md`, copied into an app like `docs/standards/` (`Export-KitApp`'s copy list); later each layer's `agent.md` (How it works, point 1). COM-002 and COM-003 go to the owner's personal layer (`docs/preferences.md` or where ADR-0091 puts it), not to shipped rules.
 - **Schema:** a third `basis` value, `agent`, allowed only in the agent-rules file, with `origin` required (decision 17's test) and no `card`; a `card` field on kit defaults (`offered`, `none`, `after <ID>` or `under <ID>`), where the ID must name a kit default that has a card; and the condition `has-code-review` in `conditions.yml`.
-- **Every rule reader learns the new file.** Today each reads only `docs/standards/` and `docs/proposals/`: `Build-AgentRules.ps1` (its rule-strength entries and AGENTS.md's block markers), Test-RuleSources, Test-Scorecard, Test-RuleQuotes and Build-AuthoritiesPage. With that, `rule-strength.json` keeps the same entries and strengths, and `Select-WarningDiagnostic` doesn't change. `Get-RuleEntry` (`KitRuleStrength.psm1`) needs no change, but it reads `rule-strength.json` and throws on an ID it can't find, so Test-CodeShape's STY021 findings, which split into STY021 and STY024, depend on Build-AgentRules listing the new file.
+- **Every rule reader learns the new file.** Today each reads only `docs/standards/` and `docs/proposals/`: `Build-AgentRules.ps1` (its rule-strength entries and AGENTS.md's block markers), Test-RuleSources, Test-Scorecard, Test-RuleQuotes and Build-AuthoritiesPage. With that, `rule-strength.json` keeps the same entries and strengths, and `Select-WarningDiagnostic` doesn't change. `Get-RuleEntry` (`KitRuleStrength.psm1`) needs no change, but it reads `rule-strength.json` and throws on an ID it can't find, so Test-CodeShape's STY005 findings, which split into STY024 (the label), STY005 (the exemption) and STY025 (the generated-code ban), depend on Build-AgentRules listing the new file.
 - **Generator:** `Build-AgentRules.ps1` writes an "Agent rules" section in AGENTS.md's rule block and `.claude/rules/`.
 - **Checks:** Test-RuleSources rejects `basis: agent` outside the agent-rules file, an agent rule without its approver's words or with a `card`, and a `card` ID that names no carded kit default. These are new checks, so the build pull request needs the owner's named exception to the freeze.
 - **Wording:** shipped rules say "the developer" for "the owner" (How it works, point 8).
