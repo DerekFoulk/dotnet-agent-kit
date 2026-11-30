@@ -213,10 +213,10 @@ Describe 'Test-CodeShape.ps1' {
             $output | Should -Match '(?m)^::warning file=tools/tests/fixtures/CodeShape/Deep/Deep\.cs,line=7,col=74::CRF-011: .*Deep\.cs\(7,74\): error CRF011: Run nests 5 levels deep'
         }
 
-        # Review round 3 of PR 169: STY-005 keeps only the test projects' exemption (ADR-0090 decision 17). A #nullable
-        # directive is STY-013's, a should, so it warns; an unlabelled ! and a hand-made generated marker are proposal
-        # STY-021's, which has no gate, so they're skipped with a notice. The kit's own rule-strength.json decides.
-        It 'warns on a #nullable directive (STY-013) and skips an unlabelled ! and a generated marker (STY-021), by the kit''s strengths' {
+        # A #nullable directive is STY-013's, a should, so it warns (ADR-0090 decision 17). An unlabelled ! and a hand-made
+        # generated marker are STY-005's, agent rules the owner adopted on 2026-11-30 ("Make it and the exemption 'agent
+        # rules'"), a must, so they fail. The kit's own rule-strength.json decides.
+        It 'warns on a #nullable directive (STY-013) and fails an unlabelled ! and a generated marker (STY-005), by the kit''s strengths' {
             $script = Join-Path $PSScriptRoot '..' 'Test-CodeShape.ps1'
 
             Push-Location -LiteralPath (Resolve-Path -LiteralPath $script:kitRoot).ProviderPath
@@ -226,10 +226,11 @@ Describe 'Test-CodeShape.ps1' {
             }
             finally { Pop-Location }
 
-            $exit | Should -Be 0 -Because $output
+            $exit | Should -Not -Be 0 -Because $output
             $output | Should -Match '(?m)^::warning file=tools/tests/fixtures/CodeShape/Nullable/Legacy\.cs,line=3,col=1::STY-013: .*Legacy\.cs\(3,1\): error STY013: #nullable changes'
-            $output | Should -Match "(?m)^::notice::STY-021 skipped: it's a proposal"
-            $output | Should -Not -Match 'error STY021'
+            $output | Should -Match 'Legacy\.cs\(8,\d+\): error STY005: The null-forgiving operator needs'
+            $output | Should -Match 'Marked\.g\.cs\(1,1\): error STY005: The file is marked as generated code'
+            $output | Should -Not -Match 'STY021|STY-021'
         }
     }
 
