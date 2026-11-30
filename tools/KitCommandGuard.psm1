@@ -62,15 +62,16 @@ function Get-AskedCommand {
         $subcommand = if ($parts.Count -gt 1) { $parts[1].TrimStart('*').Split('*')[0] }
         $subcommand = if ($subcommand -and -not $subcommand.StartsWith('-')) { $subcommand }
         # The rule's fixed text past its program and a subcommand that is a name: an option ("-X", "--force") or a
-        # refspec (":", "+"), maybe quoted, starts its word, and a path (./tools/Install-PlaywrightBrowser) is the
-        # script a command runs, in the subcommand's place, which Test-AskedCommand checks; a name ("create",
-        # "install") or a parent segment ("/..") a built value inside a word could make, so InWord.
+        # refspec (":", "+"), maybe quoted, starts its word, and a path (./tools/Install-PlaywrightBrowser, or the
+        # "/.." of "pwsh */..*", whose "subcommand" no word equals) is the script a command runs, in the subcommand's
+        # place, where Test-AskedCommand asks for any built word; a name ("create", "install") a built value inside a
+        # word could make, so InWord.
         $tail = @(($parts | Select-Object -Skip 1) -join ' ' -split '[*\s]' | Where-Object { $_ })
         if ($subcommand -cmatch '\A[A-Za-z][A-Za-z0-9-]*\z' -and $tail.Count -and $tail[0] -ceq $subcommand) { $tail = @($tail | Select-Object -Skip 1) }
         [pscustomobject]@{
             Program    = if ($program.Success) { $program.Value } else { $parts[0] }
             Subcommand = $subcommand
-            InWord     = [bool] @($tail | Where-Object { $_[0] -notin '-', '+', ':', "'", '"' -and ($_.Contains('..') -or $_ -notmatch '[\\/]') }).Count
+            InWord     = [bool] @($tail | Where-Object { $_[0] -notin '-', '+', ':', "'", '"' -and $_ -notmatch '[\\/]' }).Count
         }
     }
 }
