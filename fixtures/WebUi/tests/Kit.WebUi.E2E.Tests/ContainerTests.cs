@@ -1,3 +1,4 @@
+using System.Net.NetworkInformation;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,4 +36,24 @@ public sealed class ContainerTests
 
         Guid.TryParse(answer, out _).Should().BeTrue($"the container's /uuid answers with a GUID, not \"{answer}\"");
     }
+
+    // The browser shares this process's network. When a test starts a container on that network, Docker adds an
+    // interface for it, Chromium takes that for a network change and fails any request still connecting with
+    // net::ERR_NETWORK_CHANGED: a page then loads without blazor.web.js, and the interactive page never becomes
+    // interactive (CI runs 46246216616 and 46246404518). So the tests' containers must leave that network as it was.
+    [Fact]
+    public async Task StartingAContainerLeavesTheBrowsersNetworkInterfacesAsTheyWere()
+    {
+        string[] before = InterfaceNames();
+        await using IContainer container = new ContainerBuilder(Image)
+            .WithPortBinding(HttpPort, assignRandomHostPort: true)
+            .Build();
+
+        await container.StartAsync(TestContext.Current.CancellationToken);
+
+        InterfaceNames().Should().Equal(before, "a container a test starts mustn't change the network the browser is on");
+    }
+
+    private static string[] InterfaceNames() =>
+        [.. NetworkInterface.GetAllNetworkInterfaces().Select(network => network.Name).Order(StringComparer.Ordinal)];
 }
