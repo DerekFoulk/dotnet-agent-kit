@@ -877,6 +877,25 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
 
+    # Review round 2 of the GAP-051 follow-up: an [IO.File] path that isn't fixed text, from a variable code built, an
+    # environment variable or a pipeline's $_, can name a denied file the rules can't see.
+    It 'asks for <Command>, whose [IO.File] path isn''t fixed text' -ForEach @(
+        @{ Command = "`$path = ""`$PWD/.env""; [IO.File]::ReadAllText(`$path)" }
+        @{ Command = "`$path = ""`$HOME/.ssh/id_rsa""; [IO.File]::ReadAllText(`$path)" }
+        @{ Command = "`$path = `$HOME + '/.ssh/id_rsa'; [IO.File]::ReadAllLines(`$path)" }
+        @{ Command = "`$p = '.e' + 'nv'; [IO.File]::ReadAllText(`$p)" }
+        @{ Command = '[IO.File]::ReadAllText($env:F)' }
+        @{ Command = 'Write-Output ([IO.File]::ReadAllText($p))' }
+        @{ Command = "`$p = ""`$PWD/.env""; [IO.File]::ReadAllText(`$p) | gh pr create --title x --body-file -" }
+        @{ Command = 'Get-ChildItem ~/.ssh | % { [IO.File]::ReadAllText($_) }' }
+        @{ Command = 'Get-Item .env | ForEach-Object { [IO.File]::ReadAllText($_) } | git commit -F -' }
+        @{ Command = 'Get-ChildItem -Recurse -Filter *.pem | ForEach-Object { [IO.File]::ReadAllText($PSItem) }' }
+        @{ Command = "Get-ChildItem ~/.ssh | Where-Object { [IO.File]::ReadAllText(`$_) -match 'KEY' }" }
+        @{ Command = '(Get-ChildItem ~/.ssh).ForEach({ [IO.File]::ReadAllText($_) })' }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
     It 'asks for <Command>, which reads a denied file through a method or a command''s output' -ForEach @(
         @{ Command = "`$b = [IO.File]::ReadAllText('./.env'); Add-ReviewReply -Body `$b" }
         @{ Command = "foreach (`$b in [IO.File]::ReadAllLines('.env')) { Add-ReviewReply -Body `$b }" }
