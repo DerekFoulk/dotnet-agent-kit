@@ -221,6 +221,8 @@ public sealed class BookmarksApiTests : IDisposable
     private static string LongUrl(int length) => "https://example.com/" + new string('a', length - "https://example.com/".Length);
 
     [Fact]
+    [Trait("Rule", "API-014")]
+    [Trait("Rule", "API-002")]
     public async Task MalformedInputIsAClientErrorProblemInDevelopmentToo()
     {
         // Review 1 of PR 22: in Development a binding failure throws BadHttpRequestException, and the exception
@@ -241,6 +243,7 @@ public sealed class BookmarksApiTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "API-002")]
     public async Task EveryErrorResponseIsProblemDetails()
     {
         // API-002: clients get one error format (RFC 9457), whichever error it is.
@@ -260,6 +263,8 @@ public sealed class BookmarksApiTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "API-010")]
+    [Trait("Rule", "API-002")]
     public async Task AnUnhandledErrorIsAProblemWithoutItsDetailsInProduction()
     {
         // API-002: a 500 tells the client something failed, never what or where.

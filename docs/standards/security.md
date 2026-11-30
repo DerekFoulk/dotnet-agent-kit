@@ -403,9 +403,12 @@ rules:
         text: "Keep returned data structures to the bare minimum, according to the business/functional requirements for the endpoint."
     scope: [web-api]
     enforcement:
+      - kind: gate
+        in: [kit, app]
+        how: "ci: the kit's shared tests (tools/AppTests), which tests/Directory.Build.props compiles into every *.FunctionalTests and *.Architecture.Tests project, the sample's and an app's (ADR-0081): the host check ContractTypeTests' TheEndpointsAcceptAndReturnOnlyContractsTypes checks that no endpoint the OpenAPI document describes binds a body to, or answers with, anything but a Contracts type or a plain .NET type, so no domain entity is bound from client input or serialized whole, and the architecture test EndpointTests that no endpoint class depends on a domain type; both name this rule in their Rule traits beside proposal SEC-013's, so a failure fails"
       - kind: advisory
         in: [kit, app]
-        how: "code review checks the properties each endpoint returns and accepts, including an endpoint left out of the OpenAPI document (ExcludeFromDescription) or one that declares a success without a type and still answers with a body; the shared ContractTypeTests and EndpointTests check proposal SEC-013's Contracts types"
+        how: "code review checks the properties each endpoint returns and accepts, including an endpoint left out of the OpenAPI document (ExcludeFromDescription) or one that declares a success without a type and still answers with a body"
     paths: ["**/*Endpoints*.cs", "**/*Contracts*/**"]
   - id: SEC-024
     statement: "Don't use binary formatters; applications should stop using BinaryFormatter as soon as possible, even if they believe the data they're processing to be trustworthy. If you disable a security analyzer rule, you should clearly mark the reason in code and also inform the designated security officer for your development project."
@@ -488,7 +491,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's (ADR-0081): HostingSecurityTests checks that an HTTPS response carries HSTS in Production; the check names no rule in a Rule trait, so it fails rather than warns until it names this rule"
+        how: "ci: the kit's shared host checks (tools/AppTests/Functional), which tests/Directory.Build.props compiles into every *.FunctionalTests project, the sample's and an app's (ADR-0081): HostingSecurityTests checks that an HTTPS response carries HSTS in Production; while this rule is a should, a failure is a warning (its Rule trait, beside proposal SEC-011's, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [kit, app]
         how: "code review checks that an API host listens on no plain-HTTP port, or answers plain HTTP with 400, and that UseHsts runs outside Development"

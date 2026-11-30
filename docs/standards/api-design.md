@@ -296,7 +296,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit]
-        how: "ci: the sample's FunctionalTests check that malformed input is a 400 in Development (MalformedInputIsAClientErrorProblemInDevelopmentToo), which the sample's StatusCodeSelector keeps; while this rule is a should, a failure is a warning once the test names it in its Rule traits (ADR-0090 decision 13)"
+        how: "ci: the sample's FunctionalTests check that malformed input is a 400 in Development (MalformedInputIsAClientErrorProblemInDevelopmentToo), which the sample's StatusCodeSelector keeps; while this rule is a should, a failure is a warning (its Rule trait, beside proposal API-002's, Test-TestReport.ps1, ADR-0090 decision 13)"
       - kind: advisory
         in: [app]
         how: "code review checks that the app's own exception handler keeps BadHttpRequestException's status, until its own FunctionalTests check it, as the sample's do"

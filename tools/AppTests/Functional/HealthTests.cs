@@ -27,6 +27,7 @@ public sealed class HealthTests
     [Theory]
     [EachHost(Alive)]
     [EachHost(Health)]
+    [Trait("Rule", "OPS-002")]
     public async Task AHealthEndpointAnswersAnAnonymousProbeWithTheStatusOnlyInProduction(string host, string path)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production);
@@ -42,6 +43,7 @@ public sealed class HealthTests
     [Theory]
     [EachHost(Alive)]
     [EachHost(Health)]
+    [Trait("Rule", "OPS-002")]
     public async Task ASecondProbeWithinTheCacheWindowIsServedFromTheCache(string host, string path)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production);
@@ -58,6 +60,7 @@ public sealed class HealthTests
     [Theory]
     [EachHost(Alive)]
     [EachHost(Health)]
+    [Trait("Rule", "OPS-002")]
     public void AHealthEndpointIsTimeBoxed(string host, string path)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production);
@@ -73,6 +76,7 @@ public sealed class HealthTests
     // whatever the app names its policy. (The timeout middleware doesn't fire under a debugger.)
     [Theory]
     [EachHost]
+    [Trait("Rule", "OPS-002")]
     public async Task ASlowHealthCheckIsCutOffWithAGatewayTimeout(string host)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production, services =>

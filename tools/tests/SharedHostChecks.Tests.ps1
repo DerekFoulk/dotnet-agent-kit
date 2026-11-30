@@ -207,11 +207,11 @@ Describe 'the kit''s shared authorization checks' {
         $result.Output | Should -Match 'because CRF-013: the app''s part of AppHost must build and start the host in Start'
     }
 
-    # Review 1: the checks the fixture's defaults pass, made to fail one at a time, each naming its rule and its fix. With
-    # the Server header off, the Kestrel check reaches the request body cap.
+    # Review 1: the checks the fixture's defaults pass, made to fail one at a time, each naming its rule and its fix. The
+    # body cap has a test of its own since review round 3 of PR 169, which the fixture's Server header no longer reaches.
     It 'fail a site that <Case>, naming <Rule> and what to change' -ForEach @(
         @{ Case = 'keeps the 30 MB request body cap'; Class = 'HostingSecurityTests'; Switch = 'NoServerHeader'; Rule = 'SEC-011'
-            Check = 'KestrelSendsNoServerHeaderAndCapsTheRequestBody'; Because = 'because SEC-011: set Limits\.MaxRequestBodySize to 1 MB or less' }
+            Check = 'KestrelCapsTheRequestBody'; Because = 'because SEC-011: set Limits\.MaxRequestBodySize to 1 MB or less' }
         @{ Case = 'allows any origin'; Class = 'HostingSecurityTests'; Switch = 'AnyOrigin'; Rule = 'SEC-011'
             Check = 'ACrossOriginPreflightGetsNoPermission'; Because = 'because SEC-011: add CORS only with the origins the app trusts named' }
         @{ Case = 'starts with ValidateScopes off'; Class = 'DependencyInjectionTests'; Switch = 'NoScopeValidation'; Rule = 'CRF-013'
