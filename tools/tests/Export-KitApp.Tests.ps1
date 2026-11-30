@@ -29,11 +29,14 @@ Describe 'Export-KitApp' {
             Copy-Item -LiteralPath $source -Destination $target
         }
         # Reviews 4 and 5 of PR 32: an ask for every kit script the app does get, so the export test fails if the
-        # export ever filters with the wrong list of app tools (the real settings name only New-KitApp under tools/).
+        # export ever filters with the wrong list of app tools. The kit's own settings have no permission rules
+        # since ADR-0102, so the fixture adds the list where there is none.
         . $script
         $script:KitTools | Should -Not -BeNullOrEmpty
         $fixtureSettings = Join-Path $kit '.claude/settings.json'
         $settings = Get-Content -Raw -LiteralPath $fixtureSettings | ConvertFrom-Json -AsHashtable
+        if (-not $settings.Contains('permissions')) { $settings['permissions'] = [ordered]@{} }
+        if (-not $settings['permissions'].Contains('ask')) { $settings['permissions']['ask'] = @() }
         $settings['permissions']['ask'] += @($script:KitTools | ForEach-Object { "PowerShell(./tools/$_ -Fixture*)" })
         [IO.File]::WriteAllText($fixtureSettings, ($settings | ConvertTo-Json -Depth 100))
         git -C $kit init -q -b main
@@ -819,7 +822,8 @@ Describe 'Export-KitApp' {
         $kitSettings = Get-Content -Raw -LiteralPath (Join-Path $checkout '.claude/settings.json') | ConvertFrom-Json -AsHashtable
         $appSettings = Get-Content -Raw -LiteralPath (Join-Path $app '.claude/settings.json') | ConvertFrom-Json -AsHashtable
 
-        foreach ($list in 'allow', 'ask', 'deny') {
+        @($appSettings['permissions'].Keys) | Should -Be @($kitSettings['permissions'].Keys)
+        foreach ($list in $kitSettings['permissions'].Keys) {
             # The kit-only scripts with rules: New-KitApp, and Install-PlaywrightBrowser, which apps run only in CI.
             $expected = @($kitSettings['permissions'][$list] | Where-Object { $_ -notmatch 'New-KitApp|Install-PlaywrightBrowser' })
             @($appSettings['permissions'][$list]) | Should -Be $expected -Because "the app keeps every other $list rule, in order"
