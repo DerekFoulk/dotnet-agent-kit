@@ -623,17 +623,31 @@ function Test-PowerShellNoFileCommand {
     ($name -replace '\A.*\\', '').ToLowerInvariant() -in $script:NoFileCommand
 }
 
-# Whether the input a node is in can give a command's name to another command (review round 2): it defines a function,
-# runs Set-Alias, New-Alias or Import-Alias, or names the alias: or function: drive. Then no name the guard trusts
-# (NoFileCommand, the current folder's Get-Location) means what it says, and a piped cmdlet may read what it's given.
+# Whether the input a node is in can give a command's name to another command (review rounds 2 and 3), read from its
+# parse, not its text: it defines a function; runs Set-Alias, New-Alias, Import-Alias or New-PSDrive (a drive of the
+# Alias provider by another name); runs a cmdlet that writes an item (Set-Item, New-Item, Copy-Item, Rename-Item,
+# Move-Item) with a path built as it runs, which can be alias: or function:; or holds a string whose value (with its
+# escapes read: A`lias:) starts with alias: or function:, or a variable on either drive (${function:Join-Path}). Then
+# no name the guard trusts (NoFileCommand, the current folder's Get-Location) means what it says, and a piped cmdlet
+# may read what it's given. A commit message that mentions "alias:" doesn't count: only a string that starts with it.
+# With -Named, a built item path doesn't count, only the forms that name the rename: the pipeline check uses it, since
+# routine inputs create folders by built paths and pipe to Out-Null (New-Item -Force "$d\x" | Out-Null), and
+# origin/main's guard didn't ask for a piped cmdlet either.
 function Test-PowerShellRenamed {
-    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node)
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Node, [switch] $Named)
 
     $root = $Node
     while ($root.Parent) { $root = $root.Parent }
-    $root.Extent.Text -match '(?i)\b(?:alias|function):' -or [bool] $root.Find({ param($n)
-            $n -is [Management.Automation.Language.FunctionDefinitionAst] -or
-            ($n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -and ($n.GetCommandName() -replace '\A.*\\', '') -match '\A(?i:Set-Alias|sal|New-Alias|nal|Import-Alias|ipal)\z')
+    $drive = '\A(?i:alias|function):'
+    [bool] $root.Find({ param($n)
+            if ($n -is [Management.Automation.Language.FunctionDefinitionAst]) { return $true }
+            if ($n -is [Management.Automation.Language.VariableExpressionAst]) { return $n.VariablePath.IsDriveQualified -and $n.VariablePath.DriveName -match '\A(?i:alias|function)\z' }
+            if ($n -is [Management.Automation.Language.StringConstantExpressionAst] -or $n -is [Management.Automation.Language.ExpandableStringExpressionAst]) { return $n.Value -match $drive }
+            if ($n -isnot [Management.Automation.Language.CommandAst] -or -not $n.GetCommandName()) { return $false }
+            $name = $n.GetCommandName() -replace '\A.*\\', ''
+            if ($name -match '\A(?i:Set-Alias|sal|New-Alias|nal|Import-Alias|ipal|New-PSDrive|ndr|mount)\z') { return $true }
+            -not $Named -and $name -match '\A(?i:Set-Item|si|New-Item|ni|Copy-Item|cpi|copy|cp|Rename-Item|rni|ren|Move-Item|mi|move|mv)\z' -and
+            [bool] @($n.CommandElements | Select-Object -Skip 1 | Where-Object { -not (Test-PowerShellLiteral -Element $_) -or $_.Find({ param($v) $v -is [Management.Automation.Language.VariableExpressionAst] }, $true) }).Count
         }, $true)
 }
 
@@ -711,7 +725,7 @@ function Get-PowerShellPipedItem {
     if ($at -lt 1 -or -not $name -or $CommandAst.InvocationOperator -eq 'Dot') { return $null }
     $name = ($name -replace '\A.*\\', '').ToLowerInvariant()
     $before = @($pipeline.PipelineElements | Select-Object -First $at)
-    if ($name -in $script:PipedPathReader -or (Test-PowerShellRenamed -Node $CommandAst)) { return $before[0] }
+    if ($name -in $script:PipedPathReader -or (Test-PowerShellRenamed -Node $CommandAst -Named)) { return $before[0] }
     if ($name -in 'get-content', 'gc', 'cat', 'type') {
         return @($before | Where-Object { $_ -isnot [Management.Automation.Language.CommandAst] -or -not (Test-PowerShellProgram -CommandAst $_) }) | Select-Object -First 1
     }
