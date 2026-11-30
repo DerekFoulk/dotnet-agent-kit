@@ -678,16 +678,26 @@ function Set-BashInertWord {
 
     $ifs = $Command -match '(?<![A-Za-z0-9_])IFS(?![A-Za-z0-9_])'
     $fields = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($resolved in $Commands) {
+    # Each for loop's command, by its variable's name, and the names some loop gives a list that isn't plain fields. A
+    # name whose every loop is over plain fields, and that no other command could set, holds one field.
+    $loops = [Collections.Generic.Dictionary[string, Collections.Generic.HashSet[int]]]::new([StringComparer]::Ordinal)
+    $unsafe = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    for ($k = 0; $k -lt $Commands.Count; $k++) {
+        $resolved = $Commands[$k]
         if (-not $resolved.PSObject.Properties['Shapes']) { continue }
         $words = $resolved.Words
         $start = Get-BashInnerStart -Words $words
         if ($start + 2 -ge $words.Count -or $words[$start] -cne 'for' -or $words[$start + 2] -cne 'in' -or $words[$start + 1] -notmatch '\A[A-Za-z_][A-Za-z0-9_]*\z') { continue }
-        $list = @($resolved.Shapes | Select-Object -Skip ($start + 3))
-        if (@($list | Where-Object { $_.QuotedRisk -or $_.Glob -or $_.Brace }).Count) { continue }
         $name = $words[$start + 1]
-        $others = @($Commands | Where-Object { -not [object]::ReferenceEquals($_, $resolved) })
-        if (-not (Test-BashSetsName -Commands $others -Name $name)) { [void] $fields.Add($name) }
+        if (-not $loops.ContainsKey($name)) { $loops[$name] = [Collections.Generic.HashSet[int]]::new() }
+        [void] $loops[$name].Add($k)
+        $list = @($resolved.Shapes | Select-Object -Skip ($start + 3))
+        if (@($list | Where-Object { $_.QuotedRisk -or $_.Glob -or $_.Brace }).Count) { [void] $unsafe.Add($name) }
+    }
+    foreach ($entry in $loops.GetEnumerator()) {
+        if ($unsafe.Contains($entry.Key)) { continue }
+        $others = @(for ($k = 0; $k -lt $Commands.Count; $k++) { if (-not $entry.Value.Contains($k)) { $Commands[$k] } })
+        if (-not (Test-BashSetsName -Commands $others -Name $entry.Key)) { [void] $fields.Add($entry.Key) }
     }
     foreach ($resolved in $Commands) {
         $inert = [bool[]]::new($resolved.Words.Count)
