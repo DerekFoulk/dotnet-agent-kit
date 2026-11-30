@@ -155,23 +155,30 @@ function Write-RuleFinding {
     $true
 }
 
-# ADR-0090 decision 13: the analyzer and compiler IDs that stay warnings, sorted: those a should rule lists in its
-# diagnostics and no must rule does, since the owner's rules rank above outside authorities. -Entries maps each rule's
-# id to its entry in rule-strength.json (strength, and diagnostics when it lists any); Build-AgentRules passes the
-# entries it is writing, and the shared CI's format check reads the file through Get-WarningDiagnostic.
+# ADR-0090 decisions 13 and 16: the analyzer and compiler IDs that stay warnings, sorted. A kit default (layer owner)
+# ranks above an authority (layer outside), so an ID a kit rule lists takes the strongest kit rule's strength, and an ID
+# no kit rule lists takes the strongest authority rule's; it stays a warning when that strength is should. A retired or
+# consider rule takes no part, since neither has a gate. -Entries maps each rule's id to its entry in
+# rule-strength.json (strength, and diagnostics and layer when it lists any); Build-AgentRules passes the entries it is
+# writing, and the shared CI's format check reads the file through Get-WarningDiagnostic.
 function Select-WarningDiagnostic {
     [OutputType([string[]])]
     param([Parameter(Mandatory)] [System.Collections.IDictionary] $Entries)
 
-    $should = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    $must = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    # For each layer, each ID's strongest strength: must beats should.
+    $strongest = @{ owner = @{}; outside = @{} }
     foreach ($entry in $Entries.Values) {
-        # Assigned directly, not output from a switch, which would enumerate the set.
-        if ("$($entry['strength'])" -ceq 'should') { $set = $should } elseif ("$($entry['strength'])" -ceq 'must') { $set = $must } else { continue }
-        if (-not $entry.Contains('diagnostics')) { continue }
-        foreach ($id in @($entry['diagnostics'])) { [void] $set.Add("$id") }
+        $strength = "$($entry['strength'])"
+        if ($strength -cnotin 'must', 'should' -or -not $entry.Contains('diagnostics')) { continue }
+        $layer = if ("$($entry['layer'])" -ceq 'outside') { 'outside' } else { 'owner' }
+        foreach ($id in @($entry['diagnostics'])) {
+            if ($strongest[$layer]["$id"] -cne 'must') { $strongest[$layer]["$id"] = $strength }
+        }
     }
-    [string[]] $ids = @($should | Where-Object { -not $must.Contains($_) })
+    [string[]] $ids = @(@($strongest.owner.Keys) + @($strongest.outside.Keys) | Select-Object -Unique | Where-Object {
+            $decided = if ($strongest.owner.ContainsKey($_)) { $strongest.owner[$_] } else { $strongest.outside[$_] }
+            $decided -ceq 'should'
+        })
     [Array]::Sort($ids, [StringComparer]::Ordinal)
     , $ids
 }

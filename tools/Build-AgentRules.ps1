@@ -281,7 +281,11 @@ function Get-RuleStrengthEntry {
             $strength = if ("$($rule['status'])" -eq 'retired') { 'retired' } else { "$($rule['strength'])" }
             $when = @(@(if ($rule.Contains('when')) { $rule['when'] }) | Where-Object { $_ } | ForEach-Object { "$_" })
             $entries[$id] = [ordered]@{ strength = $strength; scope = @(Get-RuleScope -Rule $rule); when = $when }
-            if ($rule.Contains('diagnostics')) { $entries[$id]['diagnostics'] = @(@($rule['diagnostics']) | ForEach-Object { "$_" }) }
+            # ADR-0090 decision 16: the layer decides whose strength an ID takes, a kit default's over an authority's.
+            if ($rule.Contains('diagnostics')) {
+                $entries[$id]['diagnostics'] = @(@($rule['diagnostics']) | ForEach-Object { "$_" })
+                $entries[$id]['layer'] = "$($rule['layer'])"
+            }
         }
     }
     [string[]] $ids = @($entries.Keys)

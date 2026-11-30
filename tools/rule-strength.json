@@ -752,7 +752,8 @@
       "CA1051",
       "CA1002",
       "CA2227"
-    ]
+    ],
+    "layer": "outside"
   },
   "CRF-015": {
     "strength": "should",
@@ -965,7 +966,8 @@
     "when": [],
     "diagnostics": [
       "SYSLIB1045"
-    ]
+    ],
+    "layer": "outside"
   },
   "CS-024": {
     "strength": "must",
@@ -1889,7 +1891,8 @@
       "IDE0047",
       "IDE0048",
       "IDE0330"
-    ]
+    ],
+    "layer": "outside"
   },
   "STY-008": {
     "strength": "must",
@@ -1913,7 +1916,8 @@
       "CA1815",
       "CA1819",
       "IDE0250"
-    ]
+    ],
+    "layer": "owner"
   },
   "STY-010": {
     "strength": "should",
@@ -2007,7 +2011,8 @@
       "CS8824",
       "CS8825",
       "CS8847"
-    ]
+    ],
+    "layer": "outside"
   },
   "STY-014": {
     "strength": "must",
@@ -2018,7 +2023,8 @@
     "diagnostics": [
       "IDE1006",
       "IDE0290"
-    ]
+    ],
+    "layer": "owner"
   },
   "STY-015": {
     "strength": "must",
