@@ -127,7 +127,7 @@ areas:
     sources:
       - "https://asvs.owasp.org/, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/azure/well-architected/security/, retrieved 2026-11-07"
-    rules: [SEC-016, SEC-003, SEC-017, SEC-008, SEC-009, SEC-010, SEC-021, SEC-022, SEC-023, SEC-024, SEC-025, DAT-010, ASP-002, ASP-004, ASP-005, ASP-006, ASP-007, ASP-009, ASP-010, ASP-011, ASP-015, ASP-018, ASP-021, ASP-023, BLZ-009, BLZ-011, BLZ-012, BLZ-013, BLZ-014, BLZ-015, BLZ-016, BLZ-019, BLZ-021, CS-024, CS-030, CS-031, CS-032, MAU-012, MAU-013, OPS-013, OPS-017, SEC-018, SEC-019, SEC-020, SEC-027, SEC-028, SEC-029, SEC-030]
+    rules: [SEC-001, SEC-016, SEC-003, SEC-017, SEC-008, SEC-009, SEC-010, SEC-021, SEC-022, SEC-023, SEC-024, SEC-025, DAT-010, ASP-002, ASP-004, ASP-005, ASP-006, ASP-007, ASP-009, ASP-010, ASP-011, ASP-015, ASP-018, ASP-021, ASP-023, BLZ-009, BLZ-011, BLZ-012, BLZ-013, BLZ-014, BLZ-015, BLZ-016, BLZ-019, BLZ-021, CS-024, CS-030, CS-031, CS-032, MAU-012, MAU-013, OPS-013, OPS-017, SEC-018, SEC-019, SEC-020, SEC-027, SEC-028, SEC-029, SEC-030]
     gaps:
       - id: GAP-040
         gap: "SEC-005 (no package that isn't free for commercial use, in a commercial repo) has no check: nothing reads each package's license expression from its .nuspec and compares it with an allowlist (rules audit, 2026-11-12). Closed by ADR-0079: the shared .NET CI runs tools/Test-PackageLicenses.ps1, which reads every locked package's license from its .nuspec (an SPDX expression, or a license file or URL that a package entry must pin) against tools/package-licenses.json and the repo's .config/package-licenses.json, where a repo marks itself commercial; there, FluentAssertions 8 fails, naming AwesomeAssertions."
@@ -337,7 +337,7 @@ Each area in the front matter above has:
 | Proportion | 4 | 3 | 1 | 0 | 1 | 3 | 0 |
 | Code | 37 | 12 | 25 | 0 | 9 | 28 | 0 |
 | Tests | 12 | 6 | 6 | 0 | 6 | 6 | 2 |
-| Security | 48 | 34 | 14 | 0 | 10 | 38 | 2 |
+| Security | 49 | 35 | 14 | 0 | 11 | 38 | 2 |
 | Reliability | 33 | 18 | 14 | 1 | 3 | 30 | 1 |
 | Observability | 2 | 2 | 0 | 0 | 1 | 1 | 1 |
 | API design | 10 | 2 | 8 | 0 | 5 | 5 | 0 |
@@ -348,14 +348,14 @@ Each area in the front matter above has:
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
 | Process | 9 | 9 | 0 | 0 | 5 | 4 | 0 |
 
-**Overall:** 242 rules in force (123 must, 118 should, 1 consider), 65 checked by a tool and 177 advisory; 16 open gaps.
+**Overall:** 243 rules in force (124 must, 118 should, 1 consider), 66 checked by a tool and 177 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
-| Core (every app type) | 129 | 68 | 60 | 1 |
-| ASP.NET Core Web API | 190 | 98 | 91 | 1 |
-| Blazor Web App | 210 | 106 | 103 | 1 |
-| .NET MAUI | 153 | 77 | 75 | 1 |
+| Core (every app type) | 130 | 69 | 60 | 1 |
+| ASP.NET Core Web API | 191 | 99 | 91 | 1 |
+| Blazor Web App | 211 | 107 | 103 | 1 |
+| .NET MAUI | 154 | 78 | 75 | 1 |
 
 Open gaps:
 

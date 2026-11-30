@@ -1,15 +1,6 @@
 ---
 topic: security
 proposals:
-  - id: SEC-001
-    statement: "No secrets in any repo, whatever its type: no keys, tokens, passwords or connection strings with credentials, in any file or commit, the whole history included."
-    why: "A committed secret must be treated as leaked, even after deletion. An agent wrote this rule in the kit's brief (section 7), and the trace of 2026-11-29 found no words of the owner adopting it, so under his policy it's a proposal (ADR-0090 decision 17); asked on 2026-11-29 whether to keep it and SEC-002 as his own must rules, he answered 'Let them become proposals'. Its authority part, never storing passwords or other sensitive data in source code or configuration files, is ASP-002's (Microsoft's app secrets page), and what to do once a secret is exposed is SEC-016's. The secret scans in CI (gitleaks) are configuration that AGENTS.md's hard limits hold, and GitHub's secret scanning and push protection are repo settings; both still stop a found secret."
-    strength: must
-    sources: ["ADR-0024"]
-    origin:
-      - part: "no secrets in any file or commit of any repo, the whole history included, whatever the repo's type: no keys, tokens, passwords or connection strings with credentials"
-        by: agent
-        proposed: "2026-11-01, the kit's brief (section 7), which PR 2 brought in"
   - id: SEC-002
     statement: "Sign-in, secrets and tokens are the owner's: agents leave them to him, and that never changes; agents never read, print or store secrets, and never retrieve credentials from browsers or password managers."
     why: "A secret an agent reads can end up in a transcript, a log or a commit. Agents wrote each part, and the trace of 2026-11-29 found no words of the owner adopting one (his 'Yes, set it up' of 2026-11-08 answered a whole table at once), so under his policy it's a proposal (ADR-0090 decision 17); asked on 2026-11-29 whether to keep it and SEC-001 as his own must rules, he answered 'Let them become proposals'. No authority rule covers what an agent does with secrets. The deny rules for secret files in .claude/settings.json are configuration that AGENTS.md's hard limits hold, and they still deny."

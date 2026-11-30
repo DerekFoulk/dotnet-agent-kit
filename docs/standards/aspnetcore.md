@@ -25,7 +25,7 @@ rules:
 
   - id: ASP-002
     statement: "Never store passwords or other sensitive data in source code or configuration files, in configuration provider code or in plain text configuration files, and never store secrets in a configuration file such as appsettings.json, which might get checked in to a source code repository; don't use production secrets in development or test environments. Secrets shouldn't be deployed with the app. Using environment variables to store a production connection string is recommended against, as it's not the most secure approach. In complex app configuration scenarios, grouping and reading related hierarchical configuration data with the Options pattern is recommended."
-    why: "A secret in a configuration file, in code or shipped with the app can be read by anyone who gets those files. Since 2026-11-29 it also holds the part of SEC-001 (now a proposal) that Microsoft states: no secrets in source code or configuration files. Proposals OPS-006 and SEC-001 hold the kit's additions: validating options, and no secret in any file or commit of any repo."
+    why: "A secret in a configuration file, in code or shipped with the app can be read by anyone who gets those files. It also holds the part of SEC-001 that Microsoft states: no secrets in source code or configuration files. SEC-001 holds the kit's own rule, no secret in any file or commit of any repo, and proposal OPS-006 validating options."
     layer: outside
     basis: authority
     status: accepted

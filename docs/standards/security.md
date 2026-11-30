@@ -1,6 +1,28 @@
 ---
 topic: security
 rules:
+  - id: SEC-001
+    statement: "No secrets in any repo, whatever its type: no keys, tokens, passwords or connection strings with credentials, in any file or commit, the whole history included."
+    why: "A committed secret must be treated as leaked, even after deletion; what to do once one is exposed is SEC-016's, and Microsoft's part, never storing passwords or other sensitive data in source code or configuration files, is ASP-002's. An agent wrote this rule in the kit's brief (section 7); the owner adopted it on 2026-11-30 (\"Needs to be adopted\"), and it has no onboarding card: the new-app intake never asks about it (ADR-0102's build will record that on the rule). It's one of the hard limits."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: must
+    origin:
+      - part: "No secrets in any repo, whatever its type: no keys, tokens, passwords or connection strings with credentials, in any file or commit, the whole history included"
+        by: agent
+        words: "Needs to be adopted. I don't believe a card is necessary for this during onboarding..."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "ADR-0024"]
+    scope: core
+    enforcement:
+      - kind: gate
+        in: [kit, app]
+        how: "ci: gitleaks scans every commit HEAD reaches: dotnet-ci.reusable.yml on every pull request and push to main, and secret-scan.reusable.yml on every push to another branch and every tag push"
+      - kind: gate
+        in: [kit, app]
+        how: "github: secret scanning and push protection, on in the kit and turned on by New-KitApp in a public app (tools/tests/New-KitApp.Tests.ps1), block a push that holds a known provider's secret; non-provider patterns are off, a repo setting that is the owner's call"
+    paths: ["**"]
   - id: SEC-003
     statement: "Agents ask the owner before something destructive (deleting anything on GitHub or unmerged work, force-pushing or rewriting history), and before spending money or touching cloud resources, making anything public, changing main's protection (its ruleset, branch protection or merge settings), removing or weakening a secret scan, or installing software; a change to the hard limits (these asks, and how secrets and releases are guarded) merges only on the owner's yes for that PR; and agents never merge a release PR or publish a release: releases are the owner's."
     why: "The owner asked agents to police their own commands and \"only ask me before something destructive and/or for releases\" (2026-11-11), and wishes \"to maintain control of releases\" (2026-11-08); on 2026-11-29 he picked, as a question of its own, that only changes touching the floor (secrets, main protection, releases, money, cloud, deletions, installs) need his yes, and then added making a repo public. The rest of the old list, the asks before creating an app repo, removing or weakening a required CI check, turning off Dependabot alerts or security updates, adding a connector, switching the working mode or doing anything else that can't be undone, and review mode's extra asks, were an agent's and moved to proposal SEC-026, retired 2026-11-29 by his policy (ADR-0090 decision 17); their prompts in .claude/settings.json still ask, as configuration."
@@ -586,4 +608,4 @@ The sample applies Microsoft's [Kestrel production security checklist](https://l
 
 ## Pending ratification
 
-SEC-007 to SEC-010 were added in auto mode (ADR-0035), and so were SEC-017 to SEC-020, the parts of them that Microsoft, OWASP and ASVS pages state; the kit's are `should` until you make one a `must`, and the pages' have their strength (ADR-0090), except SEC-007, which the owner retired on 2026-11-18: it asked for a fallback policy in every ASP.NET Core app, where Microsoft asks for one only where most or all endpoints require authentication (SEC-017). On 2026-11-29 the owner's policy (ADR-0090 decision 17) kept only the parts of SEC-001 to SEC-006 and SEC-011 to SEC-015 in his own words or adopted by his own answer: SEC-003 keeps them, and SEC-001, SEC-002, SEC-004 to SEC-006 and SEC-011 to SEC-015 are agents' proposals in `docs/proposals/security.md`, with SEC-026 for the rest of SEC-003's old asks. Where they restated a page, the quoted rule holds it: SEC-021 to SEC-025, ASP-002 for secrets in files, CS-031 for DTDs, and SEC-027 to SEC-030, sourced that day from Microsoft's Enforce HTTPS page and the CA5394, CA5379 and CA5387 pages. The secret scans and the deny rules for secret files stay as configuration, which AGENTS.md's hard limits hold, and the license check still runs in CI and fails a disallowed license, though no rule in force holds it now.
+SEC-007 to SEC-010 were added in auto mode (ADR-0035), and so were SEC-017 to SEC-020, the parts of them that Microsoft, OWASP and ASVS pages state; the kit's are `should` until you make one a `must`, and the pages' have their strength (ADR-0090), except SEC-007, which the owner retired on 2026-11-18: it asked for a fallback policy in every ASP.NET Core app, where Microsoft asks for one only where most or all endpoints require authentication (SEC-017). On 2026-11-29 the owner's policy (ADR-0090 decision 17) kept only the parts of SEC-001 to SEC-006 and SEC-011 to SEC-015 in his own words or adopted by his own answer: SEC-003 keeps them, SEC-001 he adopted on 2026-11-30, and SEC-002, SEC-004 to SEC-006 and SEC-011 to SEC-015 are agents' proposals in `docs/proposals/security.md`, with SEC-026 for the rest of SEC-003's old asks. Where they restated a page, the quoted rule holds it: SEC-021 to SEC-025, ASP-002 for secrets in files, CS-031 for DTDs, and SEC-027 to SEC-030, sourced that day from Microsoft's Enforce HTTPS page and the CA5394, CA5379 and CA5387 pages. The secret scans and the deny rules for secret files stay as configuration, which AGENTS.md's hard limits hold, and the license check still runs in CI and fails a disallowed license, though no rule in force holds it now.

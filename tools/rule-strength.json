@@ -1798,7 +1798,7 @@
     "when": []
   },
   "SEC-001": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
