@@ -3,17 +3,15 @@ topic: code-style
 rules:
   - id: STY-001
     statement: "Follow the Microsoft .editorconfig baseline at the repo root; every rule it adopts is a warning (STY-004 makes warnings fail the build)."
-    why: "The owner follows Microsoft's published conventions; when severities weren't enforced, about 185 violations were found late. The baseline is the dotnet/runtime repo's .editorconfig at a pinned commit; making each adopted rule a warning is the owner's choice, since that file sets most of them to suggestion."
+    why: "The owner follows Microsoft's published conventions; when severities weren't enforced, about 185 violations were found late. The baseline is the dotnet/runtime repo's .editorconfig at a pinned commit; making each adopted rule a warning is the owner's choice, since that file sets most of them to suggestion. Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): the .editorconfig is the kit's configuration, started from dotnet/runtime's, and no rule comes from its settings (the owner, 2026-11-29: \"Let the .editorconfig be what it is, don't use any of them as 'rules'\"); a rule a setting matches has its own source, and the build still runs the settings (EnforceCodeStyleInBuild), which STY-004 fails on."
     layer: owner
     basis: preference
-    status: accepted
-    strength: must
-    ratified: ADR-0090
+    status: retired
     sources: ["owner, 2026-10-27", "ADR-0009", "https://github.com/dotnet/runtime/blob/860eddba936f4a7e8a04cb12ee3bc54385216cab/.editorconfig, retrieved 2026-11-17"]
     enforcement:
-      - kind: gate
+      - kind: advisory
         in: [kit, app]
-        how: "build: EnforceCodeStyleInBuild runs the style rules in every build, and STY-004's TreatWarningsAsErrors fails it on any of them; tools/tests/BuildConfig.Tests.ps1"
+        how: "none: retired; the .editorconfig is configuration, and STY-004 fails the build on its settings"
     scope: core
     paths: ["**/*.cs", ".editorconfig"]
   - id: STY-002
@@ -43,12 +41,16 @@ rules:
     paths: ["**/*.cs", ".editorconfig"]
   - id: STY-003
     statement: "Turn on every analyzer rule (AnalysisLevel latest-all, plus the root .globalconfig for the rules it leaves off); an opt-out needs an ADR."
-    why: "Analyzer rules catch real defects. By default the SDK enables only some of its code-quality rules as build warnings in each .NET release; turning on all of them is the owner's choice of full rigor (brief §2), not Microsoft's default."
+    why: "Analyzer rules catch real defects. By default the SDK enables only some of its code-quality rules as build warnings in each .NET release; turning on all of them is an agent's proposal (brief §2, ADR-0009) for the full rigor the owner asked for, which he approved in the 2026-11-13 rules audit, not Microsoft's default."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Every analyzer rule on, with the root .globalconfig for the rules latest-all leaves off; an opt-out needs an ADR"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337, the rules audit"
+        words: "Yes, accept them"
     sources: ["ADR-0009", "ADR-0043", "ADR-0049", "owner, 2026-11-16", "https://learn.microsoft.com/dotnet/core/project-sdk/msbuild-props#analysislevel, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-regex, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/native-interop/best-practices, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -57,28 +59,45 @@ rules:
     scope: core
     paths: ["**/*.cs", "Directory.Build.props", ".globalconfig"]
   - id: STY-004
-    statement: "Zero warnings: warnings are errors in every build, except the diagnostics only should rules list, which stay warnings so CI shows them without failing (ADR-0090 decision 13); before a pull request is done each one is fixed or labelled where it lives (DOD-001)."
-    why: "A warning nobody must fix becomes noise that hides the next real one."
+    statement: "Zero warnings: warnings are errors in every build, the .editorconfig's naming rules (IDE1006) and primary constructors (IDE0290) included, except a diagnostic whose deciding rule is a should, which stays a warning so CI shows it without failing: a kit rule's strength decides a diagnostic over an authority's (ADR-0090 decisions 13 and 16); before a pull request is done each one is fixed or labelled where it lives (DOD-001)."
+    why: "A warning nobody must fix becomes noise that hides the next real one. The owner kept the build's enforcement as it was when STY-014's .editorconfig parts stopped being a rule (2026-11-29), so naming and primary constructors still fail the build through this rule."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["ADR-0009", "owner, 2026-11-09"]
+    diagnostics: [IDE1006, IDE0290]
+    origin:
+      - part: "Zero warnings: warnings are errors in every build"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "IDE1006 and IDE0290 stay errors, as they were under STY-014, when STY-014's configuration parts retired"
+        by: owner
+        words: "Let the .editorconfig be what it is"
+        said: "2026-11-29, relayed by the kit session local_35834b75"
+    sources: ["ADR-0009", "owner, 2026-11-09", "owner, 2026-11-29"]
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: TreatWarningsAsErrors (compiler and NuGet warnings) and MSBuildTreatWarningsAsErrors (MSBuild task warnings), less the generated block in Directory.Build.props that keeps should rules' diagnostics warnings (WarningsNotAsErrors and MSBuildWarningsNotAsErrors, which CI's -warnaserror keeps too); tools/tests/BuildConfig.Tests.ps1"
+        how: "build: TreatWarningsAsErrors (compiler and NuGet warnings) and MSBuildTreatWarningsAsErrors (MSBuild task warnings), less the generated block in Directory.Build.props that keeps the diagnostics a should rule decides warnings (WarningsNotAsErrors and MSBuildWarningsNotAsErrors, which CI's -warnaserror keeps too); tools/tests/BuildConfig.Tests.ps1"
     scope: core
     paths: ["Directory.Build.props"]
   - id: STY-005
-    statement: "Nullable reference types are on in every project and stay on in every file: no #nullable directive, no null-forgiving operator (!, null!, default!) outside a test project (a name ending in Tests) without the comment // CRF-001 safety net: <reason> on its line or the line above, and no file marked as generated code (a generated name or an <auto-generated> comment) that a tool didn't write into source; EF Core's migrations, in a Migrations folder, may carry the marker and #nullable disable, and a .resx file's designer the marker."
+    statement: "Beyond STY-013, nullable reference types stay on in every file: no #nullable directive, no null-forgiving operator (!, null!, default!) outside a test project (a name ending in Tests) without the comment // CRF-001 safety net: <reason> on its line or the line above, and no file marked as generated code (a generated name or an <auto-generated> comment) that a tool didn't write into source; EF Core's migrations, in a Migrations folder, may carry the marker and #nullable disable, and a .resx file's designer the marker."
     why: "The compiler then catches null misuse; part of the platinum standard the owner asked for. STY-013 holds what Microsoft's pages say (a migrated project ends with no #nullable directives, and the operator is used sparingly); the kit goes further: it labels each operator, and it checks that no file is marked generated by hand, since the compiler treats a file marked as generated as nullable-disabled while its analyzers, the code shape check and the coverage gate skip it, so a marker on a hand-written file takes it out of all of them unseen (C# guidance pass, owner 2026-11-16: \"Yes, accept them\"). A test's ! follows an assertion that checked the value, or passes null on purpose to test a guard, so test projects may use the operator unlabelled, as STY-008 and CA2007 leave test projects out (owner, 2026-11-16: \"exempt tests\"). EF Core writes #nullable disable into every migration it generates."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Nullable on in every project and every file, no #nullable directive"
+        by: agent
+        approved: "2026-11-09, kit session 90a76337"
+        words: "For everything except the 3 replies here, I accept your recommendations"
+      - part: "Labelled null-forgiving operators, no hand-made generated marker, the migration and test-project exceptions"
+        by: agent
+        approved: "2026-11-16, kit session 90a76337, the C# guidance pass"
+        words: "Yes, accept them"
     sources: ["owner, 2026-10-27", "owner, 2026-11-09", "owner, 2026-11-16"]
     enforcement:
       - kind: gate
@@ -91,17 +110,15 @@ rules:
     paths: ["**/*.cs", "Directory.Build.props"]
   - id: STY-006
     statement: "Don't loosen a kit rule in a repo's own .editorconfig; an exception needs an ADR."
-    why: "An .editorconfig entry overrides settings shipped in a package, so local edits could quietly turn rules off."
+    why: "An .editorconfig entry overrides settings shipped in a package, so local edits could quietly turn rules off. Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): it governs edits to the .editorconfig, which is configuration, not a source of rules (the owner, 2026-11-29)."
     layer: owner
     basis: preference
-    status: accepted
-    strength: must
-    ratified: ADR-0090
+    status: retired
     sources: ["ADR-0009"]
     enforcement:
       - kind: advisory
         in: [app]
-        how: "until the sync step's check for local overrides (after v0.1)"
+        how: "none: retired; the .editorconfig is configuration"
     scope: core
     paths: [".editorconfig"]
   - id: STY-007
@@ -218,29 +235,41 @@ rules:
     scope: core
     paths: ["**/*.cs", ".editorconfig"]
   - id: STY-008
-    statement: "Every publicly visible type and member has an XML documentation comment; STY-015 leaves test projects out."
+    statement: "Every publicly visible type and member has an XML documentation comment, outside test projects."
     why: "The owner asked for the C# documentation's recommendations as rules (owner O7, 2026-11-12), and the coding conventions pass made XML documentation on every public member a gate. That goes beyond Microsoft's page, which says which comment style describes a member (STY-018), not that every public member has one, so it's the kit's decision. A comment on the public surface is what IntelliSense and a reviewer read."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "XML documentation comments on every publicly visible type and member, outside test projects"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337, the C# conventions pass"
+        words: "Yes, to both"
     sources: ["owner, 2026-11-12", "ADR-0069"]
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: Directory.Build.props sets GenerateDocumentationFile in every project whose name doesn't end in Tests (STY-015), so the compiler reports CS1591 for an undocumented public member and STY-004 fails the build on it; tools/tests/BuildConfig.Tests.ps1 (the UndocumentedPublicMember fixture fails)"
+        how: "build: Directory.Build.props sets GenerateDocumentationFile in every project whose name doesn't end in Tests, nor the project BenchmarkDotNet generates for a run, so the compiler reports CS1591 for an undocumented public member and STY-004 fails the build on it; tools/tests/BuildConfig.Tests.ps1 (the UndocumentedPublicMember fixture fails)"
     scope: core
     paths: ["**/*.cs", "Directory.Build.props"]
   - id: STY-009
     statement: "Code follows the Framework Design Guidelines wherever an analyzer checks them: the Design, Naming and Usage rules, CA1815 and CA1819 check internal APIs as well as public and protected ones, a struct whose members are all read-only is declared readonly, and the non-generic collections (ArrayList, Hashtable, Queue, Stack) give way to the generic ones."
-    why: "The owner asked for Microsoft Learn's guidance as rules (owner O7, 2026-11-12); the Framework Design Guidelines pass found that 70 of the guidelines an analyzer gates rest on rules that check only public APIs by default, so they never reach an app, whose types CA1515 makes internal (owner, 2026-11-13: \"Yes, accept them\"; ADR-0070). Making every analyzer-checked guideline a build gate, on internal APIs too, and banning the non-generic collections are the owner's choices; the guidelines themselves are in STY-010."
+    why: "The owner asked for Microsoft Learn's guidance as rules (owner O7, 2026-11-12); the Framework Design Guidelines pass found that 70 of the guidelines an analyzer gates rest on rules that check only public APIs by default, so they never reach an app, whose types CA1515 makes internal (owner, 2026-11-13: \"Yes, accept them\"; ADR-0070). Making every analyzer-checked guideline a build gate, on internal APIs too, and banning the non-generic collections are an agent's proposals the owner approved; the guidelines themselves are in STY-010, whose quotes include \"DO NOT use weakly typed collections in public APIs\"."
     layer: owner
     basis: preference
     status: accepted
     strength: must
     diagnostics: [CA1051, CA1002, CA2227, CA1711, CA2225, CA1815, CA1819, IDE0250]
-    ratified: ADR-0090
+    origin:
+      - part: "The analyzer-checked Framework Design Guidelines as gates, on internal APIs too, and readonly structs (IDE0250)"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337, the Framework Design Guidelines pass"
+        words: "Yes, accept them"
+      - part: "The non-generic collections give way to the generic ones"
+        by: agent
+        approved: "2026-11-16, kit session 90a76337, the .NET best-practices pass"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-13", "ADR-0070", "owner, 2026-11-16", "https://learn.microsoft.com/dotnet/standard/design-guidelines/, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/code-quality-rule-options#api_surface, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/collections/thread-safe/, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
@@ -301,13 +330,17 @@ rules:
     scope: core
     paths: ["**/*.cs"]
   - id: STY-011
-    statement: "Code awaits a task instead of blocking on it: no Task.Wait, Task.WaitAll, Task.WaitAny, Task<T>.Result or Thread.Sleep; where await can't reach, such as a synchronous interface the code must implement, it blocks with GetAwaiter().GetResult() and a comment saying why. No method or lambda is async void, except an event handler, which suppresses the rule where it lives with that reason: VSTHRD100 on a method, VSTHRD101 on a lambda (with #pragma warning disable, since a SuppressMessage attribute on a lambda compiles but doesn't suppress it). A returned Task is awaited or kept, never dropped unseen (fire-and-forget on purpose assigns it to a discard, _ = ..., with a comment saying why), and never disposed by a using in place of an await."
-    why: "STY-017 holds what Microsoft's pages recommend; this rule turns it into bans and gates, which is the owner's choice. CA1849 flags a blocking call only inside an async method, so a ban covers the rest. Thread.Sleep is in the C# async page's table too: a pause is awaited, with Task.Delay. Event handlers are the one async void exception, and the threading analyzers flag them too, so each says why where it lives (ADR-0076). A dropped Task's exception is lost and nothing waits for it to finish, and a using over a Task<T> disposes the task, not the result it holds; the threading analyzers catch both where nothing else does, since CS4014 looks only inside async methods (owner, 2026-11-16: GAP-045)."
+    statement: "Beyond STY-017, code never blocks on a task: no Task.Wait, Task.WaitAll, Task.WaitAny, Task<T>.Result or Thread.Sleep; where await can't reach, such as a synchronous interface the code must implement, it blocks with GetAwaiter().GetResult() and a comment saying why. No method or lambda is async void, except an event handler, which suppresses the rule where it lives with that reason: VSTHRD100 on a method, VSTHRD101 on a lambda (with #pragma warning disable, since a SuppressMessage attribute on a lambda compiles but doesn't suppress it). A returned Task is awaited or kept, never dropped unseen (fire-and-forget on purpose assigns it to a discard, _ = ..., with a comment saying why), and never disposed by a using in place of an await."
+    why: "STY-017 holds what Microsoft's pages recommend; this rule turns it into bans and gates, an agent's proposal the owner approved. CA1849 flags a blocking call only inside an async method, so a ban covers the rest. Thread.Sleep is in the C# async page's table too: a pause is awaited, with Task.Delay. Event handlers are the one async void exception, and the threading analyzers flag them too, so each says why where it lives (ADR-0076). A dropped Task's exception is lost and nothing waits for it to finish, and a using over a Task<T> disposes the task, not the result it holds; the threading analyzers catch both where nothing else does, since CS4014 looks only inside async methods (owner, 2026-11-16: GAP-045)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "The bans on blocking calls, GetAwaiter().GetResult() with a reason, and the threading analyzers' async void, dropped Task and using rules"
+        by: agent
+        approved: "2026-11-16, kit session 90a76337, the .NET best-practices pass"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-16", "ADR-0076"]
     enforcement:
       - kind: gate
@@ -323,13 +356,21 @@ rules:
     paths: ["**/*.cs", "BannedSymbols.txt", ".editorconfig", "Directory.Packages.props"]
   - id: STY-012
     statement: "Code follows Microsoft's .NET best-practices and C# guidance pages where no analyzer checks them; code review checks the themes docs/code-review.md lists."
-    why: "The owner asked for Microsoft Learn's guidance as rules (owner O7, 2026-11-12). The .NET best-practices pass (21 pages) found 67 of its 157 recommendations, and the C# pass (8 pages) 30 of its 67, are judgment no analyzer checks; the owner accepted one advisory rule for them, like STY-010, with the themes worth a reviewer's eye listed for code review (owner, 2026-11-16: \"Yes, accept them\"). No one page says to follow the others, so this is the owner's decision to adopt them as a review checklist, and each recommendation stands at the strength of its own page. Where an analyzer, a ban or a kit rule checks a recommendation, that rule is its source (STY-003, STY-005, STY-007, STY-009, STY-011, ARC-008, OPS-003)."
+    why: "The owner asked for Microsoft Learn's guidance as rules (owner O7, 2026-11-12). The .NET best-practices pass (21 pages) found 67 of its 157 recommendations, and the C# pass (8 pages) 30 of its 67, are judgment no analyzer checks; the owner accepted one advisory rule for them, like STY-010, with the themes worth a reviewer's eye listed for code review (owner, 2026-11-16: \"Yes, accept them\"). No one page says to follow the others, so adopting them as a review checklist is an agent's proposal the owner approved, and each recommendation stands at the strength of its own page. Where an analyzer, a ban or a kit rule checks a recommendation, that rule is its source (STY-003, STY-005, STY-007, STY-009, STY-011, ARC-008, OPS-003)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["owner, 2026-11-16", "owner, 2026-11-12", "https://learn.microsoft.com/dotnet/standard/exceptions/best-practices-for-exceptions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-strings, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-display-data, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-regex, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/core/extensions/best-practices-for-developing-world-ready-apps, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/threading/managed-threading-best-practices, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/task-based-asynchronous-pattern-tap, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/garbage-collection/implementing-dispose, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/garbage-collection/implementing-disposeasync, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/memory-and-spans/memory-t-usage-guidelines, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/datetime/choosing-between-datetime, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/core/extensions/options, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/exceptions/creating-and-throwing-exceptions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/programming-guide/statements-expressions-operators/how-to-define-value-equality-for-a-type, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/types/records, retrieved 2026-11-17"]
+    origin:
+      - part: "Code follows Microsoft's .NET and C# guidance"
+        by: owner
+        words: "I also try to adhere to all of the guidance provided by Microsoft Learn."
+        said: "2026-10-27, StarCitizenCcuTool session 7d44c7a2"
+      - part: "As one advisory rule, with code review checking the themes docs/code-review.md lists"
+        by: agent
+        approved: "2026-11-16, kit session 90a76337, the .NET best-practices pass"
+        words: "Yes, accept them"
+    sources: ["owner, 2026-10-27", "owner, 2026-11-16", "owner, 2026-11-12", "https://learn.microsoft.com/dotnet/standard/exceptions/best-practices-for-exceptions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-strings, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-display-data, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/base-types/best-practices-regex, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/core/extensions/best-practices-for-developing-world-ready-apps, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/threading/managed-threading-best-practices, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/task-based-asynchronous-pattern-tap, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/garbage-collection/implementing-dispose, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/garbage-collection/implementing-disposeasync, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/memory-and-spans/memory-t-usage-guidelines, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/datetime/choosing-between-datetime, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/core/extensions/options, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/exceptions/creating-and-throwing-exceptions, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/programming-guide/statements-expressions-operators/how-to-define-value-equality-for-a-type, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/csharp/fundamentals/types/records, retrieved 2026-11-17"]
     enforcement:
       - kind: advisory
         in: [kit, app]
@@ -366,47 +407,35 @@ rules:
     scope: core
     paths: ["**/*.cs", "Directory.Build.props"]
   - id: STY-014
-    statement: "Where the kit departs from STY-007's pages: a static readonly field that isn't private takes PascalCase, not s_; a thread-static field takes s_, not t_ (a naming rule can't tell a field by its [ThreadStatic] attribute); a constructor that only assigns its parameters is a primary constructor (IDE0290); and an Async suffix isn't required on an event handler, a controller action (MVC trims the suffix, so nameof() in CreatedAtAction would name a missing action), middleware's Invoke or a test method (ADR-0076: a naming rule tripped these, so the owner's decision keeps the suffix advisory)."
-    why: "The kit's choices where the pages leave room or the build can't follow them. Microsoft's field naming guidelines give a public static field PascalCase and no prefix, and the identifier names page gives an internal static field s_, which CA1707, checking internal APIs here, fails as an underscore: CA1707 fails an underscore in a static readonly field on an internal API (STY-009), so no name is built on one, and a static readonly field that isn't private takes the PascalCase the Framework Design Guidelines give a public one (owner, 2026-11-16). A primary constructor is the owner's addition from the IDE style rules (owner, 2026-11-12)."
+    statement: "An Async suffix isn't required on an event handler, a controller action (MVC trims the suffix, so nameof() in CreatedAtAction would name a missing action), middleware's Invoke or a test method."
+    why: "STY-007's pages ask for the suffix on a method that returns an awaitable, and say it doesn't necessarily apply to methods your code doesn't call explicitly; these are the kit's exceptions (ADR-0076: a naming rule tripped these, so the suffix stays advisory). The rule once also held the .editorconfig's naming and primary-constructor settings; those are configuration since 2026-11-29 (the owner's policy, ADR-0090 decision 17), and STY-004 keeps them failing the build."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    diagnostics: [IDE1006, IDE0290]
-    ratified: ADR-0090
-    sources: ["owner, 2026-11-12", "owner, 2026-11-16", "ADR-0076", "https://learn.microsoft.com/dotnet/standard/design-guidelines/names-of-type-members#names-of-fields, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1707, retrieved 2026-11-17"]
+    origin:
+      - part: "The Async suffix exceptions: event handlers, controller actions, middleware's Invoke and test methods"
+        by: agent
+        approved: "2026-11-16, PR 95"
+    sources: ["owner, 2026-11-16", "ADR-0076"]
     enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "build: .editorconfig's naming rules with IDE1006 at warning, and IDE0290 at warning; tools/tests/BuildConfig.Tests.ps1 has a failing fixture for each, a static readonly field's s_ on each side of the private boundary among them, and a fixture that builds with a PascalCase static readonly field at every accessibility but private"
       - kind: advisory
         in: [kit, app]
         how: "code review checks the Async suffix and its exceptions"
     scope: core
-    paths: ["**/*.cs", ".editorconfig"]
-  - id: STY-015
-    statement: "Test projects (names ending in Tests) and the project BenchmarkDotNet generates for a run are left out of STY-008's XML documentation requirement."
-    why: "A test class's name already says what it checks (ADR-0069); a comment on the public surface is what IntelliSense and a reviewer read, and a test project has none."
-    layer: owner
-    basis: preference
-    status: accepted
-    strength: must
-    ratified: ADR-0090
-    sources: ["ADR-0069", "owner, 2026-11-12"]
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "build: Directory.Build.props sets GenerateDocumentationFile only in a project whose name doesn't end in Tests, and not in the project BenchmarkDotNet generates for a run; tools/tests/BuildConfig.Tests.ps1 (the UndocumentedTestProject and BenchmarkDotNetGenerated fixtures build)"
-    scope: core
-    paths: ["**/*.cs", "Directory.Build.props"]
+    paths: ["**/*.cs"]
   - id: STY-016
     statement: "Code review applies STY-010's Framework Design Guidelines themes to internal APIs too."
-    why: "The guidelines are written for public APIs; like STY-009, the kit applies the themes to internal ones, since CA1515 makes an app's types internal (owner, 2026-11-13)."
+    why: "The guidelines are written for public APIs; like STY-009, an agent proposed applying the themes to internal ones, since CA1515 makes an app's types internal, and the owner approved it (2026-11-13)."
     layer: owner
     basis: preference
     status: accepted
     strength: must
-    ratified: ADR-0090
+    origin:
+      - part: "Code review applies the Framework Design Guidelines themes to internal APIs too"
+        by: agent
+        approved: "2026-11-13, kit session 90a76337, the Framework Design Guidelines pass"
+        words: "Yes, accept them"
     sources: ["owner, 2026-11-13"]
     enforcement:
       - kind: advisory

@@ -20,12 +20,12 @@ BeforeDiscovery {
         @{ Fixture = 'UsesVar'; Diagnostic = 'IDE0008'; Description = 'var where the type isn''t apparent from the right side, because code style is enforced on build (STY-002)' }
         # STY-007 (rules audit, owner 2026-11-12): Microsoft's C# coding conventions and identifier names pages, as gates.
         @{ Fixture = 'ParameterInPascalCase'; Diagnostic = 'IDE1006'; Description = 'a parameter in PascalCase, where the naming rules ask for camelCase (STY-007)' }
-        @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'IDE1006'; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (STY-014)' }
+        @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'IDE1006'; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (the .editorconfig's setting, which STY-004 keeps an error)' }
         @{ Fixture = 'PrivateStaticReadonlyUnprefixed'; Diagnostic = 'IDE1006'; Description = 'a private static readonly field without the s_ prefix (STY-007)' }
         @{ Fixture = 'UsingBlock'; Diagnostic = 'IDE0063'; Warns = $true; Description = 'a using block where a simple using declaration does (STY-007)' }
         @{ Fixture = 'ArrayInitializer'; Diagnostic = 'IDE0300'; Warns = $true; Description = 'an array creation where a collection expression does (STY-007)' }
         @{ Fixture = 'ExplicitNew'; Diagnostic = 'IDE0090'; Warns = $true; Description = 'new with the type repeated where a target-typed new() does (STY-007)' }
-        @{ Fixture = 'ConstructorOnlyAssigns'; Diagnostic = 'IDE0290'; Description = 'a constructor that only assigns its parameters, where a primary constructor does (STY-007)' }
+        @{ Fixture = 'ConstructorOnlyAssigns'; Diagnostic = 'IDE0290'; Description = 'a constructor that only assigns its parameters, where a primary constructor does (the .editorconfig's setting, which STY-004 keeps an error)' }
         @{ Fixture = 'MixedOperators'; Diagnostic = 'IDE0048'; Warns = $true; Description = 'operators of different precedence with no parentheses to show the order (STY-007)' }
         # STY-008 (rules audit, owner 2026-11-12): XML documentation comments on every publicly visible member.
         @{ Fixture = 'UndocumentedPublicMember'; Diagnostic = 'CS1591'; Description = 'a public member with no XML documentation comment (STY-008)' }

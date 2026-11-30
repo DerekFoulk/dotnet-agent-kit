@@ -1,4 +1,8 @@
-# Microsoft .NET code-style baseline (D9).
+# The kit's code-style configuration (D9), started from Microsoft's own repos' .editorconfig files.
+#
+# It's configuration, not a source of rules (the owner, 2026-11-29, ADR-0090 decision 17): a comment that names a rule
+# says which rule, with its own quoted source, the setting matches. The build runs every setting (EnforceCodeStyleInBuild),
+# and STY-004 fails it on any warning.
 #
 # Sources:
 #   https://github.com/dotnet/runtime/blob/860eddba936f4a7e8a04cb12ee3bc54385216cab/.editorconfig  retrieved 2026-11-01
@@ -7,7 +11,7 @@
 # Based on dotnet/runtime (the newer of the two), with dotnet/docs additions marked "(docs)".
 # Every rule Microsoft adopts is raised from suggestion to warning, and TreatWarningsAsErrors makes it
 # fail the build. Options Microsoft leaves at silent, none or refactoring stay that way: no preference.
-# Deviations from the sources are marked "(kit)". New exceptions need an ADR.
+# Deviations from the sources are marked "(kit)".
 #
 # Left out (repo-specific to dotnet/runtime): the .NET Foundation file header, xUnit1051, the CA2025
 # workaround for one runtime file, and the IDE0031/IDE0071 netstandard workarounds.
@@ -97,8 +101,8 @@ dotnet_naming_symbols.constant_fields.applicable_kinds   = field
 dotnet_naming_symbols.constant_fields.required_modifiers = const
 dotnet_naming_style.pascal_case_style.capitalization = pascal_case
 
-# (kit) STY-014: a static readonly field that isn't private is PascalCase, as a public one is in the Framework Design
-# Guidelines. CA1707 fails an underscore in a static readonly field, and it checks internal APIs here (STY-009), so the
+# (kit) A static readonly field that isn't private is PascalCase, as a public one is in the Framework Design
+# Guidelines (agent-written, approved by the owner 2026-11-16; STY-004 keeps IDE1006 an error). CA1707 fails an underscore in a static readonly field, and it checks internal APIs here (STY-009), so the
 # s_ prefix the identifier names page gives an internal static field can't build on a readonly one. An internal static
 # field that isn't readonly keeps s_, since CA1707 doesn't check it; CA1051 fails a visible instance field. A naming
 # rule with more modifiers comes first, so this one wins over the s_ rule below.
