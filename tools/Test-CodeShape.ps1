@@ -3,7 +3,7 @@
 .SYNOPSIS
     Reports C# code that breaks a CRF-011 limit that no analyzer checks: nesting, statements per member, file length,
     members per type, public types per file or LCOM4 (ADR-0050, ADR-0071); a #nullable directive outside EF Core's own
-    migration files in a Migrations folder (STY-013, as STY013); and what proposal STY-021 asks for (as STY021): a
+    migration files in a Migrations folder (STY-013, as STY013); and what STY-005 asks for (as STY005): a
     null-forgiving operator (!) outside a test project with no "// CRF-001 safety net: <reason>" comment on its line or
     the line above (STY-005 lets test projects leave it out), or a file marked as generated code other than EF Core's
     own migration files (a .resx file's designer excepted). Each finding's rule decides what it does: a must rule's

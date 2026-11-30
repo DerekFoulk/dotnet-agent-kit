@@ -1,11 +1,11 @@
 namespace Kit.CodeShape.Tests;
 
-// The nullable pages: use the null-forgiving operator sparingly (STY-013); proposal STY-021 labels each one that stays, as
+// The nullable pages: use the null-forgiving operator sparingly (STY-013); STY-005 labels each one that stays, as
 // CRF-001 labels a safety net.
 public sealed class NullForgivingRuleTests
 {
     private const string Message =
-        "The null-forgiving operator needs // CRF-001 safety net: <reason> on its line or the line above (STY-021).";
+        "The null-forgiving operator needs // CRF-001 safety net: <reason> on its line or the line above (STY-005).";
 
     [Fact]
     public void AnUnlabelledOperatorIsReportedAtTheOperator() =>

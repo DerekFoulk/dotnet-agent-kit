@@ -1,6 +1,6 @@
 # .NET gates for any repo that uses the kit: locked restore with NuGet audit, build with zero warnings,
 # format check, tests with a coverage gate (browser tests too, in the pinned Playwright image), deprecated
-# packages, empty projects (ARC-009), code shape (CRF-011, STY-013's #nullable rule, and proposal STY-021's label and marker rules), duplicate code (CRF-003), an SBOM artifact (SUP-009), and
+# packages, empty projects (ARC-009), code shape (CRF-011, STY-013's #nullable rule, and STY-005's label and marker rules), duplicate code (CRF-003), an SBOM artifact (SUP-009), and
 # a secret scan of every commit HEAD reaches.
 # Called by this repo's ci.yml, and by app repos pinned to the commit a kit release tag points to:
 #   uses: DerekFoulk/dotnet-agent-kit/.github/workflows/dotnet-ci.reusable.yml@<commit SHA> # v0.1.0

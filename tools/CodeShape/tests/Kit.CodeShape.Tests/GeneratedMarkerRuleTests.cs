@@ -1,11 +1,11 @@
 namespace Kit.CodeShape.Tests;
 
 // The compiler treats a file marked as generated as nullable-disabled and its analyzers skip it, as these checks and the
-// coverage gate do; so only what a tool writes into source, EF Core's migrations and a .resx file's designer, may carry a marker (STY-021).
+// coverage gate do; so only what a tool writes into source, EF Core's migrations and a .resx file's designer, may carry a marker (STY-005).
 public sealed class GeneratedMarkerRuleTests
 {
     private const string Message =
-        "The file is marked as generated code, which the compiler's nullable analysis, its analyzers and these checks skip; only EF Core migrations, in a Migrations folder, and a .resx file's designer may be (STY-021).";
+        "The file is marked as generated code, which the compiler's nullable analysis, its analyzers and these checks skip; only EF Core migrations, in a Migrations folder, and a .resx file's designer may be (STY-005).";
 
     [Theory]
     [InlineData("Widget.g.cs", "")]

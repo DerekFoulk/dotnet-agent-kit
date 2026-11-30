@@ -2248,13 +2248,6 @@
     ],
     "when": []
   },
-  "STY-021": {
-    "strength": "proposal",
-    "scope": [
-      "core"
-    ],
-    "when": []
-  },
   "STY-022": {
     "strength": "must",
     "scope": [
