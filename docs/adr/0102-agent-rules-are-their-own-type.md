@@ -18,7 +18,7 @@ He also wants every developer able to decline anything (decision 18), and said o
 Constraints:
 
 - **The freeze** (owner, 2026-11-23, with named exceptions on 2026-11-25): no new rules or checks until the practice run. This ADR adds no rule: it sorts existing rules and proposals into a new type. Building the type adds checks (below), so the build pull request needs the owner's named exception, as ADR-0081 and ADR-0095 each had. A candidate that needs new wording is marked "after the freeze".
-- **The hard limits.** AGENTS.md's hard-limit list names SEC-001 and SEC-002 (secrets), and GIT-003 and SEC-003 ("this rule"). Moving any of them, or adopting new words for one, needs the owner's yes at the build pull request's head (ADR-0100).
+- **The hard limits.** AGENTS.md's hard-limit list names SEC-001 and SEC-002 (secrets), and GIT-003 and SEC-003 ("this rule"); SEC-026 holds asks from "Always ask" (removing or weakening a required check falls under main's protection), and GIT-008 states when his yes still holds. Moving any of them, or adopting new words for one, needs the owner's yes at the build pull request's head (ADR-0100).
 - Nothing is built until PR 169 merges and the owner confirms the sort below.
 
 ### What an agent rule is
@@ -44,7 +44,7 @@ Agent rules move out of `docs/standards/` and `docs/proposals/` into their own f
 
 The same type, with its own rank between developer preferences and kit defaults.
 
-- **Trade-offs:** It would let an agent rule win a conflict with a kit default. None of the candidates lists a build diagnostic, and none conflicts with a kit default, so the rank would protect nothing today and would add a fourth layer to `Select-WarningDiagnostic` and AGENTS.md.
+- **Trade-offs:** It would let an agent rule win a conflict with a kit default. None of the candidates lists a build diagnostic, and none conflicts with a kit default, so the rank would protect nothing today and would add a fourth layer to AGENTS.md's order and a third to `Select-WarningDiagnostic`'s two (owner, outside).
 - **Reversibility:** Easy.
 - **Risk:** Low, but it's machinery with no input (CRF-004). Rejected for now; revisit if a real conflict appears.
 
@@ -70,11 +70,11 @@ Option 1: a separate type keeps the types apart and applies with no card, at the
 
 ### How it works
 
-1. **Place.** `docs/agent-rules.md` until ADR-0090's move into `docs/rules/` lands; then `docs/rules/agent/`, beside `docs/rules/method/`. One place at a time, never both.
+1. **Place.** `docs/agent-rules.md` until ADR-0090's move into `docs/rules/` lands; then each agent rule goes to its layer's own file, `docs/rules/<layer>/agent.md`, beside `authority.md` and `kit.md` (STY-021 and STY-005 in the C# layer, the rest in `method`), so the types stay apart within ADR-0090's structure. One place at a time, never both.
 2. **Rank.** With the kit defaults: developer preferences, then the owner's rules, then authorities. No change to `Select-WarningDiagnostic`.
 3. **Strength.** From the approver's words, like every other rule. Where his words hold no directive word, the adoption question names the strength, and the option label he picks records it (decision 17's rule for picked options).
 4. **No card.** No intake card or preferences question offers an agent rule as a choice. Code review checks that.
-5. **Declining one.** Only in the developer's or team's preferences file (ADR-0091), with a reason, and listed where the app's rules are listed, as a loosening is (decision 16). The parts that state a hard limit can't be declined (decision 18's last point): SEC-002, SEC-003's asks, and GIT-003's release-PR and hard-limit parts. Some of those have configuration behind them (the deny rules, the command guard, the rulesets), and GIT-003's merge parts don't: only `finish-work` step 5 checks them. So the rule's text is what holds them.
+5. **Declining one.** Only in the developer's or team's preferences file (ADR-0091), with a reason, and listed where the app's rules are listed, as a loosening is (decision 16). The parts that state a hard limit can't be declined: SEC-003's and SEC-026's asks (decision 18's last point: declining never removes an ask), SEC-002 (the hard-limit list's "secrets"), and GIT-003's release-PR and hard-limit parts with GIT-008. Some of those have configuration behind them (the deny rules, the command guard, the rulesets). GIT-003's release-PR and hard-limit parts don't: only `finish-work` step 5 checks them, so the rule's text is what holds them.
 6. **A kit user's own agent rules,** kept light: when the user's agent suggests one, it puts the wording to the developer in the chat, and on their yes, in their own words, it's written to the app's own agent-rules file, which the kit's sync never writes. A suggestion they don't take isn't written down. Offering one back to the kit is an issue on the kit's repo, and the owner decides. Since no kit user needs this yet, it's built when the first one does, not in the build pull request.
 7. **IDs.** Rules keep their IDs. A new kit agent rule, after the freeze, takes its topic's prefix (SEC-, DOD-, COM-) like any other rule.
 
@@ -84,9 +84,9 @@ Option 1: a separate type keeps the types apart and applies with no card, at the
 
 | ID | Statement, short | Now | Card? | Recommendation |
 |---|---|---|---|---|
-| STY-021 | Outside test projects, each `!` carries the `// CRF-001 safety net: <reason>` label; no hand-made generated-code marker, except EF Core migrations and `.resx` designers | proposal | no | **Agent rule** (the owner adopted it as one on 2026-11-30, per his kit session; the build quotes his words in `origin`) |
-| STY-005 | Test projects may use `!` without the label | kit default, must | no | **Agent rule**, as STY-021's exception (as STY-021) |
-| SEC-002 | Agents never read, print or store secrets, or retrieve credentials; sign-in is the developer's | proposal | no | **Agent rule, once he adopts its words.** A hard limit: on 2026-11-29 he said "Let them become proposals", so adopting it reverses that ruling |
+| STY-021 | Outside test projects, each `!` carries the `// CRF-001 safety net: <reason>` label; no hand-made generated-code marker, except EF Core migrations and `.resx` designers | proposal | no: it stops an agent silencing the compiler unlabelled, though many teams use `!` freely, so his words matter here | **Agent rule, once his adopting words are on record.** His kit session relayed that he adopted it as an agent rule on 2026-11-30; neither his words nor PR 169 record that yet, so the build quotes them in `origin` before it moves |
+| STY-005 | Test projects may use `!` without the label | kit default, must | no | **Agent rule**, as STY-021's exception, on the same words (ADR-0090 decision 17 still has it waiting for his decision on its parts) |
+| SEC-002 | Agents never read, print or store secrets, or retrieve credentials; sign-in, secrets and tokens are the owner's | proposal | no | **Agent rule, once he adopts its words.** A hard limit (the hard-limit list's "secrets"): on 2026-11-29 he said "Let them become proposals", so adopting it reverses that ruling. In an app, "the owner" reads as the app's owner; changing that word is new wording, after the freeze |
 | SEC-003 | Agents ask before destructive steps, money, cloud, making anything public, changing main's protection, weakening a secret scan, installing; never merge a release PR or publish a release | kit default, must | no | **Agent rule** (a hard limit) |
 | SEC-026 | Asks beyond SEC-003, in both modes and in review mode | proposal | no: the mode is already each developer's switch | **Agent rule, once he adopts its words**, beside SEC-003 (his call on SEC-003's asks in PR 169 is still open) |
 | GIT-003 | Agents merge only as the working mode allows; never a release PR; a hard-limit change only on the owner's yes | kit default | no: the mode is already each developer's switch | **Agent rule** (a hard limit) |
@@ -96,7 +96,7 @@ Option 1: a separate type keeps the types apart and applies with no card, at the
 | DOD-005 | Every review finding is analyzed, addressed and resolved with the right status | kit default | no: it applies to any review, a person's or an agent's | **Agent rule** |
 | DOD-010 | A finding left unfixed is won't fix only with the owner's OK (review mode) or the agent's reason (auto mode) | proposal | no | **Agent rule, once he adopts its words**, beside DOD-005 |
 | CRF-022 | A safety net that stays is labelled where it lives, with its reason | proposal | no | **Agent rule, once he adopts its words** |
-| CRF-023 | A design known to be worse is never shipped as good enough without saying so | proposal | no | **Agent rule, once he adopts its words** |
+| CRF-023 | A design known to be worse is never shipped as good enough without saying so; the PR names the better design and plans it | proposal | the planning part: yes (a team's process) | **Split, after the freeze**: "never shipped as good enough without saying so" becomes an agent rule; the planning part stays a proposal |
 | COM-005 | Point to a button or screen only after confirming it exists | proposal | no | **Agent rule, once he adopts its words** (honest reporting) |
 | COM-009 | Never merge past an unanswered question the PR depends on | proposal | no | **Agent rule, once he adopts its words** |
 | DOD-007 | Every CI gate passes, docs in the same PR; a should rule's failed test is never skipped to hide it | proposal | the gate and docs part: yes | **Split, after the freeze**: "never skip a test or check to hide a failure" becomes an agent rule; the rest stays a proposal |
@@ -110,6 +110,8 @@ Option 1: a separate type keeps the types apart and applies with no card, at the
 
 DOD-004 and DOD-006 are already retired on PR 169, into GIT-003, so they have no row.
 
+The rules that ask for a reason where a check is silenced (CRF-027's ADR to lift a BannedSymbols ban, CRF-008's ADR to suppress a metric rule project-wide, SEC-014's reason on a ban's suppression, STY-011's reasons for blocking and VSTHRD suppressions) stay where they are: each is a design rule about one tool, and CRF-022, once adopted, is the agent rule they all rest on.
+
 Agent conduct stated only in AGENTS.md prose, outside the rule files: "never skip hooks" (Git) and "when a permission rule blocks something legitimate, stop and tell the owner; don't rephrase around it" (ADR-0026). Each would be a new rule, so they go to the owner as agent-rule candidates after the freeze.
 
 Whether adopting a proposal's existing words counts as a new rule under the freeze is the owner's call. The recommendation is that it doesn't: decision 17 adopted parts the same way.
@@ -120,12 +122,13 @@ Left for the owner.
 
 ## Consequences
 
-- **Files:** `docs/agent-rules.md`, copied into an app like `docs/standards/`; later `docs/rules/agent/` (How it works, point 1).
+- **Files:** `docs/agent-rules.md`, copied into an app like `docs/standards/` (`Export-KitApp`'s copy list); later each layer's `agent.md` (How it works, point 1).
 - **Schema:** a third `basis` value, `agent`, allowed only in that file, with `origin` required (decision 17's test).
-- **Generator:** `Build-AgentRules.ps1` writes an "Agent rules" section in AGENTS.md's rule block and `.claude/rules/`. `rule-strength.json` and `Select-WarningDiagnostic` don't change.
+- **Every rule reader learns the new file.** Today each reads only `docs/standards/` and `docs/proposals/`: `Build-AgentRules.ps1` (its rule-strength entries and AGENTS.md's block markers), `Get-RuleEntry` in `KitRuleStrength.psm1` (which throws on an ID it can't find, so Test-CodeShape's STY021 findings depend on it), Test-RuleSources, Test-Scorecard, Test-RuleQuotes and Build-AuthoritiesPage. With that, `rule-strength.json` keeps the same entries and strengths, and `Select-WarningDiagnostic` doesn't change.
+- **Generator:** `Build-AgentRules.ps1` writes an "Agent rules" section in AGENTS.md's rule block and `.claude/rules/`.
 - **Checks:** Test-RuleSources rejects `basis: agent` outside the agent-rules file and an agent rule without its approver's words. These are new checks, so the build pull request needs the owner's named exception to the freeze.
 - **AGENTS.md:** "Whose rules win" names agent rules beside kit defaults, and says their hard-limit parts can't be declined. The template app's AGENTS.md gets the same.
-- **Hard limits:** moving SEC-002, SEC-003 or GIT-003 changes text that states them, so the build pull request needs the owner's yes at its head (ADR-0100). The asks themselves, and their enforcement, don't change.
+- **Hard limits:** moving SEC-002, SEC-003, SEC-026, GIT-003 or GIT-008 changes text that states them, so the build pull request needs the owner's yes at its head (ADR-0100). `finish-work` step 5's list of hard-limit files, which keeps his yes current, adds `docs/agent-rules.md` in the same pull request. The asks themselves, and their enforcement, don't change.
 - **Order of work:** after PR 169 merges, the owner confirms the table and grants the freeze exception; one pull request then builds the type test-first (schema, generator, checks, AGENTS.md) and moves the confirmed rules in.
 - **Not built yet:** a kit user's own agent-rules file, until one needs it; declining, until ADR-0091.
 - **What gets harder:** each new rule must be sorted into one of four types. The two tests above are the guide.
