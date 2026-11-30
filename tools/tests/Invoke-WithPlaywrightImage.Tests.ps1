@@ -227,7 +227,10 @@ Describe 'Invoke-WithPlaywrightImage.ps1' {
             }
         }
 
-        It 'starts the image with an init process, the host''s IPC and network, as the runner''s user, then runs the command' {
+        # The container keeps Docker's own network, not the runner's: on the runner's, each container a test starts adds an
+        # interface Chromium sees, and Chromium then fails a request still connecting with net::ERR_NETWORK_CHANGED. That
+        # broke the web UI fixture's pages now and then (runs 46246216616 and 46246404518).
+        It 'starts the image with an init process and the host''s IPC, on a network of its own, as the runner''s user, then runs the command' {
             Get-Command Get-PlaywrightContainerArgument -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
 
             $arguments = @(Get-PlaywrightContainerArgument @common)
@@ -235,7 +238,7 @@ Describe 'Invoke-WithPlaywrightImage.ps1' {
             $arguments[0..1] | Should -Be @('run', '--rm')
             $arguments | Should -Contain '--init'
             $arguments | Should -Contain '--ipc=host'
-            ($arguments -join ' ') | Should -Match '--network host'
+            ($arguments -join ' ') | Should -Not -Match '--net(work)?[= ]' -Because 'the runner''s network changes whenever a test starts a container'
             ($arguments -join ' ') | Should -Match '--user 1001:1002'
             ($arguments -join ' ') | Should -Match '-w /home/runner/work/app/app'
             $arguments[-7..-1] | Should -Be @($image, 'sh', '-c', 'PATH="$DOTNET_ROOT:$PATH" exec "$@"', 'sh', 'dotnet', 'test')
@@ -256,16 +259,16 @@ Describe 'Invoke-WithPlaywrightImage.ps1' {
             $arguments | Should -Contain 'PATH="$DOTNET_ROOT:$PATH" exec "$@"'
         }
 
-        # Review round 1: inside a container, Testcontainers looks for Docker's ports at a network gateway. With the
-        # runner's network, its containers' ports are on localhost, which TESTCONTAINERS_HOST_OVERRIDE ("the host that
-        # exposes Docker's ports") says. A value the repo sets itself is passed on instead.
-        It 'tells Testcontainers its containers'' ports are on localhost, unless the repo sets that itself' {
+        # On Docker's own network, Testcontainers finds its containers' ports itself: TESTCONTAINERS_HOST_OVERRIDE ("the
+        # host that exposes Docker's ports") "is not needed in the case of Docker Engine" (Testcontainers for .NET,
+        # "Running inside a container"). A value the repo sets itself is still passed on.
+        It 'leaves Testcontainers to find its containers'' ports, unless the repo names the host itself' {
             Get-Command Get-PlaywrightContainerArgument -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
 
             $default = @(Get-PlaywrightContainerArgument @common)
             $own = @(Get-PlaywrightContainerArgument @common -KeepTestcontainersHost)
 
-            $default | Should -Contain 'TESTCONTAINERS_HOST_OVERRIDE=localhost'
+            @($default | Where-Object { $_ -like 'TESTCONTAINERS_HOST_OVERRIDE*' }) | Should -BeNullOrEmpty
             $own | Should -Contain 'TESTCONTAINERS_HOST_OVERRIDE'
             $own | Should -Not -Contain 'TESTCONTAINERS_HOST_OVERRIDE=localhost'
         }
