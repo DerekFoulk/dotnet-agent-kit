@@ -170,7 +170,9 @@ function ConvertTo-PowerShellWord {
 function Test-PowerShellConstantList {
     param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Element)
 
-    $Element -is [Management.Automation.Language.ArrayLiteralAst] -and
+    # Its text holds no white space either: a native program gets "a.b=c, reset" split there, as two words (review
+    # round 13: git -c a.b=c, reset --hard).
+    $Element -is [Management.Automation.Language.ArrayLiteralAst] -and $Element.Extent.Text -notmatch '\s' -and
     -not @($Element.Elements | Where-Object {
             -not ($_ -is [Management.Automation.Language.StringConstantExpressionAst] -or $_ -is [Management.Automation.Language.ConstantExpressionAst]) -or
             ([string] $_.Value) -match '[\s''"`]'
@@ -1032,8 +1034,9 @@ function Get-BashInnerStart {
         $word = $Words[$i]
         $next = if ($i + 1 -lt $Words.Count) { $Words[$i + 1] } else { '' }
         if ($word -cin $reserved -or $word -match '^[A-Za-z_][A-Za-z0-9_]*\+?=') { $i++; continue }
-        # env by its path too (/usr/bin/env), or its .exe name (review round 12), which runs the same program.
-        if ($word.Replace('\', '/') -cmatch '(?:\A|/)env(?:\.exe)?\z') { $word = 'env' }
+        # env by its path too (/usr/bin/env), or its .exe name (review round 12), in any case, as Windows finds it
+        # (review round 13), which runs the same program.
+        if ($word.Replace('\', '/') -match '(?:\A|/)(?i:env)(?:\.(?i:exe))?\z') { $word = 'env' }
         if (-not $wrappers.ContainsKey($word) -or ($word -ceq 'command' -and $next -cin '-v', '-V') -or ($word -ceq 'xargs' -and $next.StartsWith('-'))) { break }
         $wrapper = $wrappers[$word]
         $at = $i
