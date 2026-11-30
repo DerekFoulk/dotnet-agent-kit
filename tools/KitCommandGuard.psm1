@@ -60,18 +60,9 @@ function Get-AskedCommand {
         # Up to the first literal part with a name in it: ./*playwright.ps1 is one program, not "./*".
         $program = [regex]::Match($parts[0], '\A(?:[^*A-Za-z0-9]*\*)*[^*]*[A-Za-z0-9][^*]*\*')
         $subcommand = if ($parts.Count -gt 1) { $parts[1].TrimStart('*').Split('*')[0] }
-        $subcommand = if ($subcommand -and -not $subcommand.StartsWith('-')) { $subcommand }
-        # The rule's fixed text past its program and a subcommand that is a name: an option ("-X", "--force") or a
-        # refspec (":", "+"), maybe quoted, starts its word, and a path (./tools/Install-PlaywrightBrowser, or the
-        # "/.." of "pwsh */..*", whose "subcommand" no word equals) is the script a command runs, in the subcommand's
-        # place, where Test-AskedCommand asks for any built word; a name ("create", "install") a built value inside a
-        # word could make, so InWord.
-        $tail = @(($parts | Select-Object -Skip 1) -join ' ' -split '[*\s]' | Where-Object { $_ })
-        if ($subcommand -cmatch '\A[A-Za-z][A-Za-z0-9-]*\z' -and $tail.Count -and $tail[0] -ceq $subcommand) { $tail = @($tail | Select-Object -Skip 1) }
         [pscustomobject]@{
             Program    = if ($program.Success) { $program.Value } else { $parts[0] }
-            Subcommand = $subcommand
-            InWord     = [bool] @($tail | Where-Object { $_[0] -notin '-', '+', ':', "'", '"' -and $_ -notmatch '[\\/]' }).Count
+            Subcommand = if ($subcommand -and -not $subcommand.StartsWith('-')) { $subcommand }
         }
     }
 }
@@ -81,10 +72,7 @@ function Get-AskedCommand {
 # names no subcommand, or one of the command's words is that subcommand (a path by its last part: .../playwright.ps1),
 # or the subcommand's place holds a word built when the command runs. That place is the first word after the program
 # that isn't an option, read both ways: with every option taking no value (git --no-pager $p) and with each taking the
-# next word (git -C . $p). A program that is itself built could be anything. A built word elsewhere counts unless it's
-# inert (Set-BashInertWord; PowerShell's words never are): one word that starts with fixed text other than
-# "-", so it can't be an option or a refspec, which is all an asked rule's text past its subcommand names, unless that
-# text is one a value inside a word could make (InWord: "pwsh */..*", "*gh release* create *").
+# next word (git -C . $p). A program that is itself built could be anything.
 function Test-AskedCommand {
     param(
         [Parameter(Mandatory)] [pscustomobject] $Resolved, [Parameter(Mandatory)] [ValidateSet('Bash', 'PowerShell')] [string] $Tool,
@@ -95,36 +83,23 @@ function Test-AskedCommand {
     $start = Get-InnerStart -Words $words -Tool $Tool
     if ($start -ge $words.Count) { return $false }
     if ($Resolved.Built[$start]) { return $true }
-    $inert = @(if ($Resolved.PSObject.Properties['Inert']) { $Resolved.Inert })
-    $built = @(for ($i = 0; $i -lt $words.Count; $i++) { if ($i -ne $start -and $Resolved.Built[$i]) { $i } })
-    $open = @($built | Where-Object { -not ($_ -lt $inert.Count -and $inert[$_]) })
     $names = @($words[$start]) + @(Get-PlainPathWord -Words @($words[$start]) -WorkingDirectory $WorkingDirectory)
     $rest = @($words | Select-Object -Skip ($start + 1))
-    # The built words that can split into several: in Bash, one with an unquoted expansion, a glob or a brace
-    # expansion ("$W" can't); in PowerShell, any (a variable can hold a list).
-    $splits = if ($Resolved.PSObject.Properties['Shapes']) {
-        @($built | Where-Object { $_ -lt @($Resolved.Shapes).Count -and $Resolved.Shapes[$_] -and (@($Resolved.Shapes[$_].Expansions).Count -or $Resolved.Shapes[$_].Glob -or $Resolved.Shapes[$_].Brace) })
-    }
-    else { $built }
-    # A built value of git's -c or --config-env can define the subcommand itself, through an alias (review round 10:
-    # git -c "alias.x=$(cat f)" x), so it stays open too.
-    $splits = @($splits) + @($built | Where-Object { $_ -gt 0 -and $words[$_ - 1] -cin '-c', '--config-env' })
-    $places = @(Get-SubcommandPlace -Words $words -Start ($start + 1) -Open $splits)
-    # The script pwsh runs can be any word after it: the value of -File, or the first word that isn't an option's, which
-    # the guard can't tell apart from an option's value without pwsh's own list of options (review round 9: pwsh
-    # -ExecutionPolicy Bypass -NoProfile "./tools$r").
+    # A built word can split into several (git -C $x, where $x holds ". reset --hard"), so a valued global option of
+    # git's or gh's takes one only in the reading where every option takes a value (review round 9).
+    $built = @(for ($i = $start + 1; $i -lt $words.Count; $i++) { if ($Resolved.Built[$i]) { $i } })
+    $places = @(Get-SubcommandPlace -Words $words -Start ($start + 1) -Open $built)
+    # The script pwsh runs can be any word after it: the value of -File, or the first word that isn't an option's,
+    # which the guard can't tell apart from an option's value without pwsh's own list of options (review round 9).
     if ($words[$start].Replace('\', '/') -match '(?:\A|/)(?i:pwsh|powershell)(?:\.exe)?\z') {
         $places += @(($start + 1)..($words.Count - 1) | Where-Object { $_ -gt $start -and $_ -lt $words.Count })
     }
     $builtSubcommand = [bool] @($places | Where-Object { $Resolved.Built[$_] }).Count
     foreach ($command in $Asked) {
         if (-not @($names | Where-Object { Test-WildcardMatch -Pattern $command.Program -Text $_ -IgnoreCase }).Count) { continue }
-        if ($builtSubcommand) { return $true }
-        if ($command.Subcommand) {
-            $leaves = $rest | ForEach-Object { $_.Substring($_.Replace('\', '/').LastIndexOf('/') + 1) }
-            if (-not @($leaves | Where-Object { [string]::Equals($_, $command.Subcommand, [StringComparison]::OrdinalIgnoreCase) }).Count) { continue }
-        }
-        if ($open.Count -or ($built.Count -and $command.InWord)) { return $true }
+        if (-not $command.Subcommand -or $builtSubcommand) { return $true }
+        $leaves = $rest | ForEach-Object { $_.Substring($_.Replace('\', '/').LastIndexOf('/') + 1) }
+        if (@($leaves | Where-Object { [string]::Equals($_, $command.Subcommand, [StringComparison]::OrdinalIgnoreCase) }).Count) { return $true }
     }
     $false
 }
@@ -440,197 +415,18 @@ function Test-PowerShellCommandName {
 # reading a quoted heredoc (whose output is fixed text), or a variable, whose value comes from this input or the environment. Redirections and heredoc
 # bodies aren't words. Throws when a quote, substitution or parenthesis isn't closed, since Bash won't run that either.
 # Bash runs nothing inside an argument that Claude Code doesn't check: its rules apply inside a substitution.
-# A variable the input's first commands set to fixed text (Get-BashFixedVariable) is read as that text, and Inert,
-# beside each word, says whether a built word's value can't be an option or a refspec (Set-BashInertWord).
 function Get-BashCommand {
     param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Command)
 
     $reader = New-BashReader -Text $Command -Commands ([Collections.Generic.List[object]]::new())
     Read-BashList -Reader $reader -Close ''
-    $fixed = Get-BashFixedVariable -Command $Command -Commands $reader.Commands
-    if ($fixed.Count) {
-        $first = $reader.Commands
-        $reader = New-BashReader -Text $Command -Commands ([Collections.Generic.List[object]]::new()) -Fixed $fixed
-        Read-BashList -Reader $reader -Close ''
-        # A fixed value in a word with an unquoted glob still leaves it a word Bash builds: pathname expansion can turn
-        # it into a file named like an option ($d[-]force with d=-; review round 10). Unquoted fixed values hold no
-        # white space, so both reads give each command the same words.
-        for ($k = 0; $k -lt [Math]::Min($first.Count, $reader.Commands.Count); $k++) {
-            $was = $first[$k]; $now = $reader.Commands[$k]
-            if (-not $now.PSObject.Properties['Shapes'] -or @($was.Built).Count -ne @($now.Built).Count) { continue }
-            for ($i = 0; $i -lt @($now.Built).Count; $i++) {
-                if ($was.Built[$i] -and -not $now.Built[$i] -and $now.Shapes[$i] -and $now.Shapes[$i].Glob) { $now.Built[$i] = $was.Built[$i] }
-            }
-        }
-    }
-    Set-BashInertWord -Command $Command -Commands $reader.Commands
     $reader.Commands
 }
 
 function New-BashReader {
-    param(
-        [Parameter(Mandatory)] [AllowEmptyString()] [string] $Text, [Parameter(Mandatory)] [AllowEmptyCollection()] [Collections.Generic.List[object]] $Commands,
-        [hashtable] $Fixed = @{}
-    )
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Text, [Parameter(Mandatory)] [AllowEmptyCollection()] [Collections.Generic.List[object]] $Commands)
 
-    [pscustomobject]@{ Text = $Text; Index = 0; Commands = $Commands; Heredocs = [Collections.Generic.List[object]]::new(); ListAdded = $false; Fixed = $Fixed }
-}
-
-# Whether a Bash input can name IFS (review round 6): its text with every quote and backslash taken out, as Bash's
-# quote removal does before it reads a name (declare I''FS=,, I\FS), holds IFS as a word; or it holds a $'…' string,
-# whose escapes can spell any name ($'I\x46S').
-function Test-BashNamesIfs {
-    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Command)
-
-    # Also a $"…" string and a line continuation, which Bash takes out before it reads a name (I$""FS, I\<newline>FS),
-    # and an array subscript built from an expansion, which Bash evaluates as arithmetic that can assign any name
-    # (a=( [$x$y=3]=1 ), [[ -v a[$x$y=3] ]]; review round 7).
-    # And arithmetic Bash runs on a value the guard doesn't read (review round 9): a subscript that names a variable,
-    # whose value Bash evaluates in turn (read z; [[ -v a[z] ]]), or an integer variable Bash evaluates an assignment
-    # to as arithmetic (RANDOM=$x$y=3).
-    # The subscript test reads the text with quotes and backslashes taken out, as Bash reads a name ("a"[z], a\[z]),
-    # and any "[" before a name, which also covers [[ … ]], whose comparisons Bash evaluates as arithmetic and the guard
-    # doesn't read past && or ( (review round 10).
-    $Command.Contains("`$'") -or $Command.Contains('$"') -or $Command -match '\\\r?\n' -or ($Command -replace '[''"\\]', '') -match '\[[^\]]*[$A-Za-z_]' -or $Command.Contains('[[') -or
-    ($Command -replace '[''"\\]', '') -match '(?<![A-Za-z0-9_])(?:IFS|RANDOM|SRANDOM|OPTIND|HISTCMD)(?![A-Za-z0-9_])'
-}
-
-# The variables Bash sets or changes itself as it runs (Bash's manual, "Shell Variables" and "Special Parameters"), so
-# none holds what an assignment gave it: $_ is the last command's last argument, OLDPWD the folder cd left, and the
-# rest are counters, clocks or Bash's own state. Every BASH_ name counts too.
-$script:BashOwnVariable = @(
-    '_', 'IFS', 'OLDPWD', 'PWD', 'RANDOM', 'SRANDOM', 'SECONDS', 'LINENO', 'EPOCHSECONDS', 'EPOCHREALTIME', 'BASHPID',
-    'PPID', 'UID', 'EUID', 'GROUPS', 'FUNCNAME', 'PIPESTATUS', 'REPLY', 'OPTARG', 'OPTIND', 'HISTCMD', 'COLUMNS', 'LINES',
-    'DIRSTACK', 'SHLVL', 'COMP_WORDS', 'COMP_CWORD', 'COMP_LINE', 'COMP_POINT', 'MAPFILE', 'HOSTNAME', 'HOSTTYPE',
-    'MACHTYPE', 'OSTYPE'
-)
-
-# The variables a Bash input's first commands set to fixed text, by name, with their values: each NAME=value (or
-# export NAME=value) in the run of commands at the input's start that only assign or cd to fixed text, joined by ";",
-# "&&" or a line break, so each runs before anything else (an assignment always succeeds). A value is fixed text when
-# it's single-quoted, double-quoted with no $, backquote, backslash or !, or plain with none of those, no quote, no
-# space, no ~ (an assignment expands it) and no glob or brace. A name counts only when no later command could set it
-# (Test-BashSetsName). A function from the environment that sets it isn't seen (ADR-0077's Known limits). In an input
-# that names IFS, no value is read as fixed, since Bash splits an unquoted one at IFS's characters (review round 5:
-# IFS=,; r=reset,--hard; git $r); nor is a variable Bash sets itself (BashOwnVariable).
-function Get-BashFixedVariable {
-    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Command, [Parameter(Mandatory)] [AllowEmptyCollection()] [Collections.Generic.List[object]] $Commands)
-
-    $fixed = @{}
-    if (Test-BashNamesIfs -Command $Command) { return $fixed }
-    $value = '(?:''[^'']*''|"[^"$`\\!]*"|[^\s;&|<>()$`"''\\~*?\[\]{}!#]*)'
-    $assignment = "(?<name>[A-Za-z_][A-Za-z0-9_]*)=(?<value>$value)"
-    $item = "\G[ \t]*(?:cd[ \t]+$value|(?:export[ \t]+)?(?<set>$assignment(?:[ \t]+$assignment)*))[ \t]*(?:;|&&|\r?\n)"
-    $at = 0
-    $count = 0
-    $assigned = [Collections.Generic.List[object]]::new()
-    while ($true) {
-        $match = [regex]::new($item).Match($Command, $at)
-        if (-not $match.Success -or $match.Length -eq 0) { break }
-        $count++
-        for ($k = 0; $k -lt $match.Groups['name'].Captures.Count; $k++) {
-            $assigned.Add([pscustomobject]@{ Name = $match.Groups['name'].Captures[$k].Value; Value = $match.Groups['value'].Captures[$k].Value })
-        }
-        $at = $match.Index + $match.Length
-    }
-    if (-not $assigned.Count) { return $fixed }
-    # The commands after the run: those the run's items made come first, one each.
-    $later = @($Commands | Select-Object -Skip $count)
-    foreach ($one in $assigned) {
-        if ($one.Name -cin $script:BashOwnVariable -or $one.Name -cmatch '\ABASH_') { continue }
-        # A name the run assigns twice keeps the first value when a cd between them fails (review round 9:
-        # r=--force; cd /nonexist && r=x), so neither is its value.
-        if (@($assigned | Where-Object { $_.Name -ceq $one.Name }).Count -gt 1) { continue }
-        $text = $one.Value
-        if ($text.Length -ge 2 -and $text[0] -in "'", '"') { $text = $text.Substring(1, $text.Length - 2) }
-        $fixed[$one.Name] = $text
-    }
-    foreach ($name in @($fixed.Keys)) { if (Test-BashSetsName -Commands $later -Name $name) { $fixed.Remove($name) } }
-    $fixed
-}
-
-# Whether any of the commands could set the variable Name, as the guard reads them: a word that is the name or
-# assigns it (NAME=, NAME+=, NAME[i]=), which read, mapfile, printf -v, unset, getopts, declare, export, for and an
-# assignment all take it as; ${NAME:=…} or ${NAME=…}; arithmetic or code the guard can't see that names it; or any
-# command that can set a variable whose name the guard can't read: eval, source, ., trap, a declare -n nameref, or
-# read, mapfile, printf -v, declare and the like given a built word.
-function Test-BashSetsName {
-    param([Parameter(Mandatory)] [AllowEmptyCollection()] [object[]] $Commands, [Parameter(Mandatory)] [string] $Name)
-
-    $writers = 'read', 'mapfile', 'readarray', 'declare', 'typeset', 'local', 'readonly', 'export', 'getopts', 'unset', 'let', 'printf', 'wait'
-    $escaped = [regex]::Escape($Name)
-    $named = "(?<![A-Za-z0-9_])$escaped(?![A-Za-z0-9_])"
-    foreach ($resolved in $Commands) {
-        $words = $resolved.Words
-        if ($resolved.Runs -and $resolved.Runs -match $named) { return $true }
-        $start = Get-BashInnerStart -Words $words
-        $program = if ($start -lt $words.Count) { $words[$start] } else { '' }
-        # A program built as it runs could be any of these (review round 9: c=eval; $c R=-XDELETE), and an alias
-        # runs text the guard doesn't read as a command (alias s='r=--hard').
-        if ($start -lt $words.Count -and $start -lt @($resolved.Built).Count -and $resolved.Built[$start]) { return $true }
-        if ($program -cin 'eval', 'source', '.', 'trap', 'alias') { return $true }
-        $nameref = $program -cin 'declare', 'typeset', 'local' -and @($words | Where-Object { $_ -cmatch '\A-[A-Za-z]*n' }).Count
-        # mapfile's -C runs a callback, code the guard doesn't read.
-        $callback = $program -cin 'mapfile', 'readarray' -and @($words | Where-Object { $_ -cmatch '\A-[A-Za-z]*C' }).Count
-        if ($nameref -or $callback -or ($program -cin $writers -and @($resolved.Built | Where-Object { $_ }).Count)) { return $true }
-        # A writer may take the name joined to its option (printf -vr, read -ar, wait -pr): any word naming it counts.
-        if ($program -cin $writers -and @($words | Select-Object -Skip ($start + 1) | Where-Object { $_ -cmatch $named -or $_ -cmatch "\A-[A-Za-z0-9]*$escaped\z" }).Count) { return $true }
-        foreach ($word in $words) {
-            if ($word -ceq $Name -or $word -cmatch "\A$escaped(?:\+?=|\[)" -or $word -cmatch "\$\{$escaped(?:\[[^\]]*\])?:?=") { return $true }
-        }
-    }
-    $false
-}
-
-# Marks, beside each word of each command, whether it's a built word whose value can't be an option or a refspec,
-# because it's one word whatever the value, after fixed text that doesn't start with "-": "repos/$r" or
-# repos/o/r/$id where $id is a for loop's field. A word Bash could split (an unquoted variable, substitution or
-# arithmetic) or that brace expansion makes several, or one whose first character is the value's, isn't. A for
-# loop's variable is one field when its list holds no quoted expansion, no quoted white space and no unquoted glob,
-# and no other command could set it (Test-BashSetsName). Nothing is inert in an input that names IFS, which sets how
-# Bash splits.
-function Set-BashInertWord {
-    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Command, [Parameter(Mandatory)] [AllowEmptyCollection()] [Collections.Generic.List[object]] $Commands)
-
-    $ifs = Test-BashNamesIfs -Command $Command
-    $fields = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    # Each for loop's command, by its variable's name, and the names some loop gives a list that isn't plain fields. A
-    # name whose every loop is over plain fields, and that no other command could set, holds one field.
-    $loops = [Collections.Generic.Dictionary[string, Collections.Generic.HashSet[int]]]::new([StringComparer]::Ordinal)
-    $unsafe = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    for ($k = 0; $k -lt $Commands.Count; $k++) {
-        $resolved = $Commands[$k]
-        if (-not $resolved.PSObject.Properties['Shapes']) { continue }
-        $words = $resolved.Words
-        $start = Get-BashInnerStart -Words $words
-        if ($start + 2 -ge $words.Count -or $words[$start] -cne 'for' -or $words[$start + 2] -cne 'in' -or $words[$start + 1] -notmatch '\A[A-Za-z_][A-Za-z0-9_]*\z') { continue }
-        $name = $words[$start + 1]
-        if (-not $loops.ContainsKey($name)) { $loops[$name] = [Collections.Generic.HashSet[int]]::new() }
-        [void] $loops[$name].Add($k)
-        $list = @($resolved.Shapes | Select-Object -Skip ($start + 3))
-        # An unquoted expansion's fields go through pathname expansion, and a tilde takes a folder's name, either of
-        # which can hold white space the input itself made (review round 9: touch 'a --force'; for b in $(echo '*')).
-        $tilde = @($resolved.Words | Select-Object -Skip ($start + 3) | Where-Object { $_.Contains('~') }).Count
-        if ($tilde -or @($list | Where-Object { $_.QuotedRisk -or $_.Glob -or $_.Brace -or @($_.Expansions).Count }).Count) { [void] $unsafe.Add($name) }
-    }
-    foreach ($entry in $loops.GetEnumerator()) {
-        if ($unsafe.Contains($entry.Key)) { continue }
-        $others = @(for ($k = 0; $k -lt $Commands.Count; $k++) { if (-not $entry.Value.Contains($k)) { $Commands[$k] } })
-        if (-not (Test-BashSetsName -Commands $others -Name $entry.Key)) { [void] $fields.Add($entry.Key) }
-    }
-    foreach ($resolved in $Commands) {
-        $inert = [bool[]]::new($resolved.Words.Count)
-        if (-not $ifs -and $resolved.PSObject.Properties['Shapes']) {
-            for ($i = 0; $i -lt $resolved.Words.Count; $i++) {
-                $shape = $resolved.Shapes[$i]
-                # A glob in the word can expand to a file named like an option or a refspec ([-]-"$r"; review round 10).
-                if (-not $resolved.Built[$i] -or $shape.Brace -or $shape.Glob -or -not $shape.Lead -or $shape.Lead -eq '-') { continue }
-                $split = @($shape.Expansions | Where-Object { $_ -notmatch '\A\$\{?(?<n>[A-Za-z_][A-Za-z0-9_]*)\}?\z' -or -not $fields.Contains($Matches['n']) })
-                $inert[$i] = -not $split.Count
-            }
-        }
-        $resolved | Add-Member -NotePropertyName Inert -NotePropertyValue $inert -Force
-    }
+    [pscustomobject]@{ Text = $Text; Index = 0; Commands = $Commands; Heredocs = [Collections.Generic.List[object]]::new(); ListAdded = $false }
 }
 
 # Reads commands up to the end of the text or, when Close is ')', up to the unquoted ')' that ends a $( ) or <( ).
@@ -710,9 +506,6 @@ function New-BashBuilder {
        Word = [Text.StringBuilder]::new(); PlainWord = [Text.StringBuilder]::new(); Unquoted = [Text.StringBuilder]::new()
         InWord = $false; Quoted = $false; WordComputed = $null; Redirect = $null; Depth = 0; CaseDepth = 0; InPattern = $false; Added = $false; Runs = $null
         Inputs = [Collections.Generic.List[string]]::new()
-        # The current word's shape (Set-BashInertWord): its first character when fixed text starts it ('' when an
-        # expansion does), its unquoted expansions, and whether it holds a quoted expansion or quoted white space.
-        Shapes = [Collections.Generic.List[object]]::new(); Lead = $null; Expansions = [Collections.Generic.List[string]]::new(); QuotedRisk = $false; Brace = $false
     }
 }
 
@@ -724,40 +517,17 @@ function Add-BashText {
     [void] $Builder.Unquoted.Append($(if ($Quoted) { "`0" } else { $Text }))
     $Builder.InWord = $true
     if ($Quoted) { $Builder.Quoted = $true }
-    if ($null -eq $Builder.Lead -and $Text.Length) { $Builder.Lead = [string] $Text[0] }
-    if ($Quoted -and $Text -match '\s') { $Builder.QuotedRisk = $true }
 }
 
 # An expansion in the current word, kept as written and left out of its plain form. -Computed marks a value Bash
-# builds when it runs, which no rule can read. -InQuotes marks one inside double quotes, which Bash doesn't split,
-# except "$@" and "${a[@]}", which give a word per element.
+# builds when it runs, which no rule can read.
 function Add-BashExpansion {
-    param([Parameter(Mandatory)] [pscustomobject] $Builder, [Parameter(Mandatory)] [string] $Text, [switch] $Computed, [switch] $InQuotes)
+    param([Parameter(Mandatory)] [pscustomobject] $Builder, [Parameter(Mandatory)] [string] $Text, [switch] $Computed)
 
     [void] $Builder.Word.Append($Text)
     [void] $Builder.Unquoted.Append("`0")
     $Builder.InWord = $true
     if ($Computed -and -not $Builder.WordComputed) { $Builder.WordComputed = $Text }
-    if ($null -eq $Builder.Lead) { $Builder.Lead = '' }
-    if ($InQuotes) { $Builder.QuotedRisk = $true }
-    # "${!prefix@}" gives a word per name, as "$@" does (review round 10).
-    if (-not $InQuotes -or $Text -match '\A\$(?:@|\{[!#]?@|\{[^}]*\[@\]|\{![A-Za-z_][A-Za-z0-9_]*@\})') { $Builder.Expansions.Add($Text) }
-}
-
-# A variable the input set to fixed text (Get-BashFixedVariable), added to the current word as that text when Bash
-# would pass it as written: inside double quotes, or unquoted when it holds no white space or glob and isn't empty,
-# since Bash would split, expand or drop it there. Returns whether it was added.
-function Add-BashFixedValue {
-    param([Parameter(Mandatory)] [pscustomobject] $Reader, [Parameter(Mandatory)] [pscustomobject] $Builder, [Parameter(Mandatory)] [string] $Name, [switch] $Quoted)
-
-    if (-not $Reader.Fixed.ContainsKey($Name)) { return $false }
-    $value = $Reader.Fixed[$Name]
-    # Unquoted, a value with white space splits, and one with a glob, a parenthesis (an extglob: !(x), @(-)), a "!" or a
-    # backslash can expand to other words (review round 9).
-    if (-not $Quoted -and ($value -eq '' -or $value -match '[\s*?\[\]()!\\]')) { return $false }
-    # Quoted, so its text isn't read as a brace expression or a reserved word, which Bash doesn't do to a value.
-    Add-BashText -Builder $Builder -Text $value -Quoted
-    $true
 }
 
 # Ends the current word: a command's word, a redirection's target (dropped), or a heredoc's delimiter. An unquoted
@@ -767,8 +537,7 @@ function Add-BashWord {
 
     if (-not $Builder.InWord) { return }
     $word = $Builder.Word.ToString()
-    $Builder.Brace = $Builder.Unquoted.ToString() -match '\{[^{}\s]*(,|\.\.)[^{}\s]*\}'
-    if (-not $Builder.WordComputed -and $Builder.Brace) { $Builder.WordComputed = $word }
+    if (-not $Builder.WordComputed -and $Builder.Unquoted.ToString() -match '\{[^{}\s]*(,|\.\.)[^{}\s]*\}') { $Builder.WordComputed = $word }
     if ($Builder.Redirect -like 'heredoc*') {
         $Reader.Heredocs.Add([pscustomobject]@{ Delimiter = $word; Quoted = $Builder.Quoted; StripTabs = $Builder.Redirect -eq 'heredoc-strip' })
     }
@@ -786,10 +555,6 @@ function Add-BashWord {
     $Builder.InWord = $false
     $Builder.Quoted = $false
     $Builder.WordComputed = $null
-    $Builder.Lead = $null
-    $Builder.Expansions.Clear()
-    $Builder.QuotedRisk = $false
-    $Builder.Brace = $false
 }
 
 # Adds a word to the command being read, except where a case statement makes it something else: "case WORD in" ends
@@ -810,10 +575,6 @@ function Add-BashCommandWord {
     $Builder.Words.Add($Word)
     $Builder.PlainWords.Add($PlainWord)
    $Builder.Built.Add($Builder.WordComputed)
-    $Builder.Shapes.Add([pscustomobject]@{
-            Lead = $Builder.Lead; Expansions = $Builder.Expansions.ToArray(); QuotedRisk = $Builder.QuotedRisk; Brace = $Builder.Brace
-            Glob = $Builder.Unquoted.ToString() -match '[*?[]'
-        })
     if ($Builder.Words.Count -eq 3 -and $Builder.Words[0] -ceq 'case' -and $Word -ceq 'in' -and -not $Builder.Quoted) {
         Add-BashCommand -Reader $Reader -Builder $Builder
         $Builder.CaseDepth++
@@ -838,7 +599,7 @@ function Add-BashCommand {
         Set-BashRuns -Builder $Builder -Text "$arithmetic" -When ([bool] $arithmetic)
         $Reader.Commands.Add([pscustomobject]@{
                 Words = $Builder.Words.ToArray(); PlainWords = $Builder.PlainWords.ToArray(); Native = $true
-                Built = $Builder.Built.ToArray(); Runs = $Builder.Runs; Inputs = $Builder.Inputs.ToArray(); Shapes = $Builder.Shapes.ToArray()
+                Built = $Builder.Built.ToArray(); Runs = $Builder.Runs; Inputs = $Builder.Inputs.ToArray()
             })
         $Builder.Inputs.Clear()
         $Builder.Added = $true
@@ -846,7 +607,6 @@ function Add-BashCommand {
         $Builder.Words.Clear()
         $Builder.PlainWords.Clear()
        $Builder.Built.Clear()
-        $Builder.Shapes.Clear()
     }
     elseif ($Builder.Runs) {
         # Code with no word to carry it, such as a lone ((i)), is a command of its own.
@@ -897,7 +657,7 @@ function Read-BashDoubleQuoted {
         if ($c -eq '\' -and ($next -in '$', '`', '\' -or ($next -eq '"' -and -not $Heredoc))) { Add-BashText -Builder $Builder -Text $next -Quoted; $Reader.Index += 2 }
         elseif ($c -eq '\' -and $next -eq "`n") { $Reader.Index += 2 }
         elseif ($c -eq '$') { Read-BashDollar -Reader $Reader -Builder $Builder -Quoted }
-        elseif ($c -eq '`') { $Reader.Index++; Add-BashExpansion -Builder $Builder -Text (Read-BashBackquote -Reader $Reader) -Computed -InQuotes }
+        elseif ($c -eq '`') { $Reader.Index++; Add-BashExpansion -Builder $Builder -Text (Read-BashBackquote -Reader $Reader) -Computed }
         else { Add-BashText -Builder $Builder -Text $c -Quoted; $Reader.Index++ }
     }
     if (-not $Heredoc) { throw "Bash can't read it: a double quote isn't closed." }
@@ -919,27 +679,25 @@ function Read-BashDollar {
         # $((…)), or the older $[…]: arithmetic, which reads a variable's value as an expression.
         $arithmetic = if ($next -eq '[') { Read-BashBracketed -Reader $Reader -Open '[' -Close ']' } else { Read-BashBracketed -Reader $Reader -Open '(' -Close ')' }
         Set-BashRuns -Builder $Builder -Text $arithmetic -When (Test-BashNamesVariable -Text $arithmetic.Substring(1))
-        Add-BashExpansion -Builder $Builder -Text $arithmetic -Computed -InQuotes:$Quoted
+        Add-BashExpansion -Builder $Builder -Text $arithmetic -Computed
         return
     }
     if ($next -eq '(') {
         $substitution = Read-BashSubstitution -Reader $Reader
-        Add-BashExpansion -Builder $Builder -Text $substitution -Computed:(-not (Test-BashFixedSubstitution -Text $substitution)) -InQuotes:$Quoted
+        Add-BashExpansion -Builder $Builder -Text $substitution -Computed:(-not (Test-BashFixedSubstitution -Text $substitution))
         return
     }
     if ($next -eq '{') {
         Assert-NoBashFunctionSubstitution -Text $text -At $start
         $expansion = Read-BashBracketed -Reader $Reader -Open '{' -Close '}'
         Set-BashRuns -Builder $Builder -Text $expansion -When (Test-BashExpansionRunsValue -Expansion $expansion)
-        if ($expansion -match '\A\$\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\}\z' -and (Add-BashFixedValue -Reader $Reader -Builder $Builder -Name $Matches['name'] -Quoted:$Quoted)) { return }
-        Add-BashExpansion -Builder $Builder -Text $expansion -Computed -InQuotes:$Quoted
+        Add-BashExpansion -Builder $Builder -Text $expansion -Computed
         return
     }
     $name = [regex]::Match($text.Substring($start + 1), '^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9#?@*!$-])')
     if ($name.Success) {
         $Reader.Index += 1 + $name.Length
-        if (Add-BashFixedValue -Reader $Reader -Builder $Builder -Name $name.Value -Quoted:$Quoted) { return }
-        Add-BashExpansion -Builder $Builder -Text "`$$($name.Value)" -Computed -InQuotes:$Quoted
+        Add-BashExpansion -Builder $Builder -Text "`$$($name.Value)" -Computed
         return
     }
     $Reader.Index++
@@ -1117,7 +875,7 @@ function Read-BashBackquote {
         if ($c -eq '\' -and $next -in '`', '\', '$') { [void] $inner.Append($next); $Reader.Index += 2 }
         else { [void] $inner.Append($c); $Reader.Index++ }
     }
-    $sub = New-BashReader -Text $inner.ToString() -Commands $Reader.Commands -Fixed $Reader.Fixed
+    $sub = New-BashReader -Text $inner.ToString() -Commands $Reader.Commands
     Read-BashList -Reader $sub -Close ''
     $text = '`' + $inner.ToString() + '`'
     Add-BashRedirectOnly -Commands $Reader.Commands -HeldCommand $sub.ListAdded -Text $text
@@ -1187,7 +945,7 @@ function Read-BashHeredocBody {
         }
         if (-not $heredoc.Quoted) {
             # The body is the command's input, not a word, so only the commands its substitutions run matter.
-            $bodyReader = New-BashReader -Text $body.ToString() -Commands $Reader.Commands -Fixed $Reader.Fixed
+            $bodyReader = New-BashReader -Text $body.ToString() -Commands $Reader.Commands
             $bodyBuilder = New-BashBuilder
             Read-BashDoubleQuoted -Reader $bodyReader -Builder $bodyBuilder -Heredoc
             # Its @P or arithmetic on a variable runs too, as the body expands.
@@ -1238,7 +996,6 @@ function Get-RunnerCommand {
             PlainWords = $command
             # By index: a pipeline would drop the list's empty entries and shift the rest.
             Built      = @($Resolved.Built[$j..($words.Count - 1)])
-            Inert      = if ($Resolved.PSObject.Properties['Inert']) { [bool[]] @($Resolved.Inert[$j..($words.Count - 1)]) } else { [bool[]]::new($command.Count) }
             Native     = -not (Test-PowerShellCommandName -Name $command[0])
         }
     }

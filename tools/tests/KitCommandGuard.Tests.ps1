@@ -1385,15 +1385,6 @@ Describe 'Get-CommandGuardDecision for the routine commands agents run in the ki
         @{ Tool = 'Bash'; Command = 'for id in CRF-011 STY-005; do f=$(grep -l "id: $id\$" docs/standards/*.md); echo "=== $id ($f)"; done' }
         # A variable in a gh api read, or in a kit script's path, whose value can't be an option, a refspec or the
         # subcommand: set to fixed text at the input's start, quoted after fixed text, or a for loop's field after it.
-        @{ Tool = 'Bash'; Command = "R=DerekFoulk/dotnet-agent-kit; gh api repos/`$R/actions/runs/45511841079/artifacts --jq '.artifacts[].name'" }
-        @{ Tool = 'Bash'; Command = "gh api ""repos/dotnet/docs/commits?path=`$p&per_page=6"" --jq '.[].sha'" }
-        @{ Tool = 'Bash'; Command = 'S="C:/Users/derek/AppData/Local/Temp/claude/x/scratchpad"; pwsh -NoProfile -NonInteractive -File "$S/run.ps1" 2>&1 | tail -5' }
-        @{ Tool = 'Bash'; Command = 'cd "C:/src/dak" && S="C:/tmp/s"; export MSYS_NO_PATHCONV=1; pwsh -NoProfile -File "$S/runset.ps1" -Extra Invoke-Mutant' }
-        @{ Tool = 'Bash'; Command = "get(){ gh api ""repos/`$1/contents/`$2"" --jq '.content' | base64 -d | head -5; }; get microsoft/vs-threading LICENSE" }
-        @{ Tool = 'Bash'; Command = "id=`$(gh pr checks 138 --json link --jq '.[0].link' | sed 's|.*/job/||'); gh api ""repos/DerekFoulk/dotnet-agent-kit/actions/jobs/`$id/logs"" | tail -20" }
-        @{ Tool = 'Bash'; Command = 'W="C:/x/worktrees/gap-025"; cd C:/src/dak-g25 && git status --porcelain | grep lock.json | while read -r st p; do cp "$p" "$W/$p"; done' }
-        @{ Tool = 'Bash'; Command = 'git -C "$W" fetch -q origin' }
-        @{ Tool = 'Bash'; Command = "for r in NuGet/docs microsoft/aspire.dev; do gh api repos/`$r/contents/LICENSE --jq .content | base64 -d | head -2; done; for r in dotnet/docs github/docs; do echo ""== `$r""; gh api repos/`$r/readme --jq .name; done" }
         # A PowerShell list of plain strings, which a native program gets as one word of fixed text.
         @{ Tool = 'PowerShell'; Command = 'gh release view --json name,publishedAt --jq .name' }
         @{ Tool = 'PowerShell'; Command = 'gh release list --json tagName,isLatest' }
