@@ -17,8 +17,7 @@ BeforeDiscovery {
     # tests run them. GlobalConfig marks a rule that .globalconfig turns on, and the '.globalconfig' test checks that the
     # marked rules are exactly the ones it turns on.
     $violations = @(
-        @{ Fixture = 'UsesVar'; Diagnostic = 'IDE0008'; Description = 'var, because code style is enforced on build' }
-        @{ Fixture = 'VarForBuiltInType'; Diagnostic = 'IDE0008'; Description = 'var for a built-in type, even after a cast that names it (STY-002)' }
+        @{ Fixture = 'UsesVar'; Diagnostic = 'IDE0008'; Description = 'var where the type isn''t apparent from the right side, because code style is enforced on build (STY-002)' }
         # STY-007 (rules audit, owner 2026-11-12): Microsoft's C# coding conventions and identifier names pages, as gates.
         @{ Fixture = 'ParameterInPascalCase'; Diagnostic = 'IDE1006'; Description = 'a parameter in PascalCase, where the naming rules ask for camelCase (STY-007)' }
         @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'IDE1006'; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (STY-014)' }
@@ -341,9 +340,10 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
     }
 
-    # STY-002 (rules audit, owner 2026-11-12): var is allowed where the type is named on the right side (a new, a cast),
-    # as in dotnet/runtime's .editorconfig; everywhere else the type is written (the UsesVar fixture).
-    Context 'var where the type is named on the right' {
+    # STY-002, Microsoft's C# coding conventions (the owner's choice, 2026-11-29): var is allowed where the type is clear
+    # from the right side, a new, an explicit cast or a literal, a built-in type included; where it isn't, the type is
+    # written (the UsesVar fixture).
+    Context 'var where the type is clear from the right side' {
         It 'builds with no warnings or errors' {
             $workspace = New-FixtureWorkspace -Fixture 'VarWhenApparent'
             $build = Invoke-FixtureBuild -Workspace $workspace
