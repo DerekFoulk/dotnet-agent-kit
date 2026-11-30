@@ -933,6 +933,17 @@ Describe 'Export-KitApp' {
         $app['env']['B'] | Should -BeExactly '2026-11-09T10:00:00.1234567Z'
     }
 
+    # ADR-0102: the kit's settings hold only "$schema", with no permission rules and no hooks, and an app gets the same.
+    It 'gives the app the kit''s settings as they are when they have no permissions object' {
+        $kit = '{ "$schema": "https://json.schemastore.org/claude-code-settings.json" }'
+
+        { $script:appSettingsText = Get-KitAppSettingsText -SettingsText $kit -AppTools 'Set-AgentMode.ps1' } | Should -Not -Throw
+        $app = $script:appSettingsText | ConvertFrom-Json -AsHashtable
+
+        @($app.Keys) | Should -Be @('$schema')
+        $app['$schema'] | Should -BeExactly 'https://json.schemastore.org/claude-code-settings.json'
+    }
+
     It 'stops with a clear error when the kit''s settings have no permissions object, in <Case>' -ForEach @(
         @{ Case = 'an object without one'; Text = '{"x":1}' }
         @{ Case = 'a permissions list'; Text = '{"permissions":[]}' }
