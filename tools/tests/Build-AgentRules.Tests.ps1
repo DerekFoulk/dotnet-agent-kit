@@ -101,22 +101,23 @@ Describe 'Build-AgentRules.ps1' {
             (Get-File '.claude/rules/git.md').Content | Should -Match "(?m)^- GIT-004 \($Strength\): Advice\.$"
         }
 
-        # ADR-0090 decision 9 (the owner, 2026-11-29: "Yes, unchanged"): a rule carried over at must keeps today's gates,
-        # but its strength isn't decided until its origin is traced, so the agents read it as must for now. A must the
-        # owner ratified himself is written as plain must.
-        It 'writes a rule carried over by ADR-0090 as must for now, origin not yet traced, in <Where>' -ForEach @(
+        # ADR-0090 decision 17 (the owner, 2026-11-29): the carried-over rules' origins are traced, so the "must for now,
+        # origin not yet traced" label is gone, and every rule is written with its plain strength, whatever records the
+        # owner's approval.
+        It 'writes a must rule as plain must, whether its origin or ratified records the approval, in <Where>' -ForEach @(
             @{ Where = 'the Claude Code rules'; Path = '.claude/rules/git.md' }
             @{ Where = 'the Copilot instructions'; Path = '.github/instructions/git.instructions.md' }
         ) {
-            $carried = New-Rule -Id 'GIT-001' -Statement 'Merge.'
+            $traced = New-Rule -Id 'GIT-001' -Statement 'Merge.'
+            $traced['origin'] = @([ordered]@{ part = 'Merge'; by = 'owner'; words = 'Merge.'; said = '2026-11-01, here' })
+            $carried = New-Rule -Id 'GIT-002' -Statement 'Branch.'
             $carried['ratified'] = 'ADR-0090'
-            $owned = New-Rule -Id 'GIT-002' -Statement 'Branch.'
-            $owned['ratified'] = 'owner, 2026-11-25'
-            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @($carried, $owned)
+            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @($traced, $carried)
 
             $content = (Get-File $Path).Content
-            $content | Should -Match '(?m)^- GIT-001 \(must for now, origin not yet traced\): Merge\.$'
+            $content | Should -Match '(?m)^- GIT-001 \(must\): Merge\.$'
             $content | Should -Match '(?m)^- GIT-002 \(must\): Branch\.$'
+            $content | Should -Not -Match 'origin not yet traced'
         }
 
         It 'writes no file for a topic with no rules in force' {
@@ -153,15 +154,15 @@ Describe 'Build-AgentRules.ps1' {
             $filled | Should -BeExactly "## Git`n`n$script:open`n- GIT-001 (must): Merge with a merge commit.`n- GIT-003 (must): Never force-push.`n<!-- end rules -->`n`nHand-written note.`n"
         }
 
-        # ADR-0090 decision 9: AGENTS.md's blocks say a carried-over rule is must for now too (review of PR 152).
-        It 'writes a rule ADR-0090 carried over as must for now, origin not yet traced' {
+        # ADR-0090 decision 17: AGENTS.md's blocks write the plain strength too.
+        It 'writes a rule that was carried over by ADR-0090 as plain must' {
             $carried = New-Rule -Id 'GIT-001' -Statement 'Merge.'
             $carried['ratified'] = 'ADR-0090'
             New-StandardsFile -Topic 'git' -Title 'Git' -Rules @($carried)
 
             $filled = Update-RuleBlock -Text "$script:open`n<!-- end rules -->`n" -StandardsPath $script:standards
 
-            $filled | Should -Match '(?m)^- GIT-001 \(must for now, origin not yet traced\): Merge\.$'
+            $filled | Should -Match '(?m)^- GIT-001 \(must\): Merge\.$'
         }
 
         # AGENTS.md's "Generated files" note quotes the marker in a sentence; only a marker that starts a line opens a block.
@@ -358,8 +359,8 @@ types:
             $filled | Should -Match '(?m)^After\.$'
         }
 
-        # ADR-0090 decision 9: the ruleset ADRs say a carried-over rule is must for now too (review of PR 152).
-        It 'writes a rule ADR-0090 carried over as must for now, origin not yet traced, in a ruleset''s block' {
+        # ADR-0090 decision 17: the ruleset ADRs write the plain strength too.
+        It 'writes a rule that was carried over by ADR-0090 as plain must, in a ruleset''s block' {
             New-RulesetStandards
             $rules = (Read-FrontMatter -Path (Join-Path $script:standards 'data.md'))['rules']
             foreach ($rule in $rules | Where-Object { $_['id'] -eq 'DAT-001' }) { $rule['ratified'] = 'ADR-0090' }
@@ -367,7 +368,7 @@ types:
 
             $filled = Update-RulesetBlock -Text "<!-- ruleset: core -->`n<!-- end ruleset -->`n" -StandardsPath $script:standards
 
-            $filled | Should -Match '(?m)^- \[DAT-001\]\(\.\./standards/data\.md\) \(must for now, origin not yet traced\): Everywhere\.$'
+            $filled | Should -Match '(?m)^- \[DAT-001\]\(\.\./standards/data\.md\) \(must\): Everywhere\.$'
         }
 
         It 'fills the core ruleset''s block with the rules for every type' {
