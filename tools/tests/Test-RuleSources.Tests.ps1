@@ -393,7 +393,17 @@ conditions:
             $problems = @(Get-Problem)
 
             $problems.Count | Should -Be 1
-            $problems[0].Message | Should -BeLike "*kit rule*must*ratified*owner*ADR-0090*"
+            $problems[0].Message | Should -BeLike "*kit rule*must*ratified*owner*origin*"
+        }
+
+        # ADR-0090 decision 17: the 93 carried-over rules' origins are traced, so the marker for an untraced one is gone.
+        It 'reports a rule in force still ratified by ADR-0090, the marker for an untraced origin' {
+            New-StandardsFile -Rules @(New-Rule -Override @{ strength = 'must'; ratified = 'ADR-0090' })
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike "*ratified: ADR-0090*origin*decision 17*"
         }
 
         It 'reports a kit must ratified by <Ratified>' -ForEach @(
