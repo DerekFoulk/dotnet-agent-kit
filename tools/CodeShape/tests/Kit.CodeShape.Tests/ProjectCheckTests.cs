@@ -65,7 +65,8 @@ public sealed class ProjectCheckTests : IDisposable
         found.Should().Equal("A.cs:1:Ledger's methods", "A.cs:1:B nests", "A.cs:3:Run nests", "B.cs:1:Run nests", "C.cs:1:Run has", "D.cs:401:The file", "E.cs:1:The file", "F.cs:1:Wide has");
     }
 
-    // STY-005: the nullable rules run on every hand-written file, and the marker rule on every generated one.
+    // A #nullable directive is STY-013's, an unlabelled ! and a generated marker proposal STY-021's: the nullable rules run on
+    // every hand-written file, and the marker rule on every generated one.
     [Fact]
     public void TheNullableRulesReportOnHandWrittenFilesAndTheMarkerRuleOnGeneratedOnes()
     {
@@ -75,7 +76,7 @@ public sealed class ProjectCheckTests : IDisposable
         IEnumerable<string> found = ProjectCheck.Check(new ProjectFiles("App.csproj", [], [legacy, marked]))
             .Select(finding => $"{Path.GetFileName(finding.Path)}:{finding.Line}:{finding.Rule}");
 
-        found.Should().Equal("Legacy.cs:1:STY005", "Legacy.cs:2:STY005", "Marked.g.cs:1:STY005");
+        found.Should().Equal("Legacy.cs:1:STY013", "Legacy.cs:2:STY021", "Marked.g.cs:1:STY021");
     }
 
     // The owner, 2026-11-16 ("exempt tests"): a test's ! follows an assertion that checked the value, or passes null on
