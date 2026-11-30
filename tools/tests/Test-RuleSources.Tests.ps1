@@ -408,6 +408,38 @@ conditions:
             $problems[0].Message | Should -BeLike "*ratified*$Ratified*"
         }
 
+        # ADR-0090 decision 17 (the owner, 2026-11-29): a kit default says where each part came from, the owner's own words
+        # or an agent's text he approved, so origin stands in for ratified.
+        It 'accepts a kit must whose origin is <Case>, with no ratified' -ForEach @(
+            @{ Case = 'the owner''s words'; Part = [ordered]@{ part = 'Merge commits'; by = 'owner'; words = 'I have always used GitFlow with no fast-forward merges.'; said = '2026-10-26, StarCitizenCcuTool session 7d44c7a2' } }
+            @{ Case = 'an agent part approved by PR before the policy'; Part = [ordered]@{ part = 'Merge commits'; by = 'agent'; approved = '2026-11-15, PR 88' } }
+            @{ Case = 'an agent part approved later in his words'; Part = [ordered]@{ part = 'Merge commits'; by = 'agent'; approved = '2026-12-02, kit session 1234'; words = 'Yes, make it a must.' } }
+        ) {
+            New-StandardsFile -Rules @(New-Rule -Override @{ strength = 'must'; origin = @($Part) })
+
+            Get-Problem | Should -BeNullOrEmpty
+        }
+
+        It 'reports an origin <Case>' -ForEach @(
+            @{ Case = 'that isn''t a list'; Origin = 'the owner'; Expected = '*origin must be a list of parts*' }
+            @{ Case = 'part with no part'; Origin = @([ordered]@{ by = 'owner'; words = 'Merge.'; said = '2026-10-26, here' }); Expected = "*origin part*no 'part'*" }
+            @{ Case = 'part by someone else'; Origin = @([ordered]@{ part = 'p'; by = 'team'; words = 'Merge.'; said = '2026-10-26, here' }); Expected = "*origin part*by 'team'*owner or agent*" }
+            @{ Case = 'owner part with no words'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; said = '2026-10-26, here' }); Expected = "*owner part*words*" }
+            @{ Case = 'owner part with no said'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; words = 'Merge.' }); Expected = "*owner part*said*YYYY-MM-DD, where*" }
+            @{ Case = 'owner part said with no date'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; words = 'Merge.'; said = 'in a chat' }); Expected = "*said 'in a chat'*YYYY-MM-DD, where*" }
+            @{ Case = 'owner part said on a day its sources don''t name'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; words = 'Merge.'; said = '2026-11-02, here' }); Expected = "*said 2026-11-02*owner, 2026-11-02*sources*" }
+            @{ Case = 'agent part with no approved'; Origin = @([ordered]@{ part = 'p'; by = 'agent' }); Expected = "*agent part*approved*" }
+            @{ Case = 'agent part approved with no date'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = 'PR 88' }); Expected = "*approved 'PR 88'*YYYY-MM-DD, where*" }
+            @{ Case = 'agent part approved after the policy with no words'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = '2026-12-02, PR 200' }); Expected = "*approved 2026-12-02*owner's own words*2026-11-29*" }
+        ) {
+            New-StandardsFile -Rules @(New-Rule -Override @{ origin = $Origin })
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike $Expected
+        }
+
         It 'reports an authority rule that cites no URL' {
             New-StandardsFile -Rules @(New-Rule -Override @{ basis = 'authority'; sources = @('owner, 2026-10-26', 'ADR-0007') })
 
