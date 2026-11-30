@@ -106,6 +106,9 @@ function Test-AskedCommand {
         @($built | Where-Object { $_ -lt @($Resolved.Shapes).Count -and $Resolved.Shapes[$_] -and (@($Resolved.Shapes[$_].Expansions).Count -or $Resolved.Shapes[$_].Glob -or $Resolved.Shapes[$_].Brace) })
     }
     else { $built }
+    # A built value of git's -c or --config-env can define the subcommand itself, through an alias (review round 10:
+    # git -c "alias.x=$(cat f)" x), so it stays open too.
+    $splits = @($splits) + @($built | Where-Object { $_ -gt 0 -and $words[$_ - 1] -cin '-c', '--config-env' })
     $places = @(Get-SubcommandPlace -Words $words -Start ($start + 1) -Open $splits)
     # The script pwsh runs can be any word after it: the value of -File, or the first word that isn't an option's, which
     # the guard can't tell apart from an option's value without pwsh's own list of options (review round 9: pwsh
@@ -446,8 +449,19 @@ function Get-BashCommand {
     Read-BashList -Reader $reader -Close ''
     $fixed = Get-BashFixedVariable -Command $Command -Commands $reader.Commands
     if ($fixed.Count) {
+        $first = $reader.Commands
         $reader = New-BashReader -Text $Command -Commands ([Collections.Generic.List[object]]::new()) -Fixed $fixed
         Read-BashList -Reader $reader -Close ''
+        # A fixed value in a word with an unquoted glob still leaves it a word Bash builds: pathname expansion can turn
+        # it into a file named like an option ($d[-]force with d=-; review round 10). Unquoted fixed values hold no
+        # white space, so both reads give each command the same words.
+        for ($k = 0; $k -lt [Math]::Min($first.Count, $reader.Commands.Count); $k++) {
+            $was = $first[$k]; $now = $reader.Commands[$k]
+            if (-not $now.PSObject.Properties['Shapes'] -or @($was.Built).Count -ne @($now.Built).Count) { continue }
+            for ($i = 0; $i -lt @($now.Built).Count; $i++) {
+                if ($was.Built[$i] -and -not $now.Built[$i] -and $now.Shapes[$i] -and $now.Shapes[$i].Glob) { $now.Built[$i] = $was.Built[$i] }
+            }
+        }
     }
     Set-BashInertWord -Command $Command -Commands $reader.Commands
     $reader.Commands
@@ -474,7 +488,10 @@ function Test-BashNamesIfs {
     # And arithmetic Bash runs on a value the guard doesn't read (review round 9): a subscript that names a variable,
     # whose value Bash evaluates in turn (read z; [[ -v a[z] ]]), or an integer variable Bash evaluates an assignment
     # to as arithmetic (RANDOM=$x$y=3).
-    $Command.Contains("`$'") -or $Command.Contains('$"') -or $Command -match '\\\r?\n' -or $Command -match '(?:\w|\(\s*)\[[^\]]*[$A-Za-z_]' -or
+    # The subscript test reads the text with quotes and backslashes taken out, as Bash reads a name ("a"[z], a\[z]),
+    # and any "[" before a name, which also covers [[ … ]], whose comparisons Bash evaluates as arithmetic and the guard
+    # doesn't read past && or ( (review round 10).
+    $Command.Contains("`$'") -or $Command.Contains('$"') -or $Command -match '\\\r?\n' -or ($Command -replace '[''"\\]', '') -match '\[[^\]]*[$A-Za-z_]' -or $Command.Contains('[[') -or
     ($Command -replace '[''"\\]', '') -match '(?<![A-Za-z0-9_])(?:IFS|RANDOM|SRANDOM|OPTIND|HISTCMD)(?![A-Za-z0-9_])'
 }
 
@@ -606,7 +623,8 @@ function Set-BashInertWord {
         if (-not $ifs -and $resolved.PSObject.Properties['Shapes']) {
             for ($i = 0; $i -lt $resolved.Words.Count; $i++) {
                 $shape = $resolved.Shapes[$i]
-                if (-not $resolved.Built[$i] -or $shape.Brace -or -not $shape.Lead -or $shape.Lead -eq '-') { continue }
+                # A glob in the word can expand to a file named like an option or a refspec ([-]-"$r"; review round 10).
+                if (-not $resolved.Built[$i] -or $shape.Brace -or $shape.Glob -or -not $shape.Lead -or $shape.Lead -eq '-') { continue }
                 $split = @($shape.Expansions | Where-Object { $_ -notmatch '\A\$\{?(?<n>[A-Za-z_][A-Za-z0-9_]*)\}?\z' -or -not $fields.Contains($Matches['n']) })
                 $inert[$i] = -not $split.Count
             }
@@ -722,7 +740,8 @@ function Add-BashExpansion {
     if ($Computed -and -not $Builder.WordComputed) { $Builder.WordComputed = $Text }
     if ($null -eq $Builder.Lead) { $Builder.Lead = '' }
     if ($InQuotes) { $Builder.QuotedRisk = $true }
-    if (-not $InQuotes -or $Text -match '\A\$(?:@|\{[!#]?@|\{[^}]*\[@\])') { $Builder.Expansions.Add($Text) }
+    # "${!prefix@}" gives a word per name, as "$@" does (review round 10).
+    if (-not $InQuotes -or $Text -match '\A\$(?:@|\{[!#]?@|\{[^}]*\[@\]|\{![A-Za-z_][A-Za-z0-9_]*@\})') { $Builder.Expansions.Add($Text) }
 }
 
 # A variable the input set to fixed text (Get-BashFixedVariable), added to the current word as that text when Bash
