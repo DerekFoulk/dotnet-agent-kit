@@ -105,7 +105,8 @@ The type comes from what the rule governs (agent conduct, or the team's process,
 | DOD-003 | An independent reviewer agent reviews every branch; the owner decides what's open after the third round | kit default | yes: some users opt out | **Stays a kit default** |
 | DOD-008, DOD-009, DOD-011 | Reviewer details; the PR template; a bot PR's evidence comment | proposals | yes: they follow DOD-003 or a team's PR template | **Stay proposals** |
 | DOD-001 | Every warning fixed or labelled; nothing reaches main with a failing required check | kit default | yes: a warnings policy is a team's choice | **Stays a kit default** |
-| SEC-001, GIT-006 | No secrets in any repo; nobody force-pushes or deletes main | proposals | no, but they govern everyone, not only agents | **Stay proposals**; configuration holds them: the secret scans for SEC-001, the ruleset for GIT-006 |
+| SEC-001 | No secrets in any repo | proposal on PR 169's head `74c038d0` | no | **Kit default at must, no card**, made in PR 169 (owner, 2026-11-30: "Needs to be adopted. I don't believe a card is necessary for this during onboarding."). Not an agent rule: it governs everyone, not only agents |
+| GIT-006 | Nobody force-pushes or deletes main | proposal | no, but it governs everyone, not only agents | **Stays a proposal**; the ruleset (configuration) holds it |
 | CRF-001, CRF-002 | Fix root causes, never a workaround; never settle | kit defaults | yes: craft taste | **Stay kit defaults** |
 | TST-001, TST-002 | Test first; one test-list item at a time | kit default, proposal | yes: a workflow choice | **Stay** |
 
@@ -129,6 +130,7 @@ Not yet decided as a whole. The owner's answers so far (2026-11-30, relayed by h
 | SEC-004 | "I don't want to control connectors right now": all of it stays a proposal |
 
 | SEC-002 | "Proposal, please": it stays a proposal, enforced by configuration |
+| SEC-001 | "Needs to be adopted. I don't believe a card is necessary for this during onboarding.": a kit default at must, with no card, made in PR 169 |
 
 Still open: the rest of the table.
 
