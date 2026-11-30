@@ -100,6 +100,10 @@ function Test-AskedCommand {
     $names = @($words[$start]) + @(Get-PlainPathWord -Words @($words[$start]) -WorkingDirectory $WorkingDirectory)
     $rest = @($words | Select-Object -Skip ($start + 1))
     $places = @(Get-SubcommandPlace -Words $words -Start ($start + 1))
+    # The script pwsh runs is its -File's value, wherever that comes (pwsh -WorkingDirectory . -File x.ps1).
+    if ($words[$start].Replace('\', '/') -match '(?:\A|/)(?i:pwsh|powershell)(?:\.exe)?\z') {
+        $places += @(for ($i = $start + 1; $i + 1 -lt $words.Count; $i++) { if ($words[$i] -match '\A-(?i:f|fi|fil|file)\z') { $i + 1 } })
+    }
     $builtSubcommand = [bool] @($places | Where-Object { $Resolved.Built[$_] }).Count
     foreach ($command in $Asked) {
         if (-not @($names | Where-Object { Test-WildcardMatch -Pattern $command.Program -Text $_ -IgnoreCase }).Count) { continue }
@@ -1499,7 +1503,7 @@ function Get-CommandWordForm {
     foreach ($words in $bases) {
         $inner = @($words | Select-Object -Skip (Get-InnerStart -Words $words -Tool $Tool))
         $forms = @(, $words) + @(if ($inner.Count -and $inner.Count -ne $words.Count) { , [string[]] $inner })
-        $forms = @($forms) + @(foreach ($form in $forms) { $without = Remove-GhRootRepository -Words $form; if ($without) { , $without } })
+        $forms = @($forms) + @(foreach ($form in $forms) { $without = Remove-RootOption -Words $form; if ($without) { , $without } })
         foreach ($form in $forms) {
             , $form
             # Each word's plain spelling, once: the program as Get-PlainPathWord names it, the rest as arguments.
@@ -1530,25 +1534,26 @@ function Get-CommandWordForm {
     }
 }
 
-# A gh command's words without the -R or --repo (with its value, joined or not) that comes before its subcommand,
-# where gh reads it as it does after the subcommand: "gh -R o/r release delete v1" is "gh release delete v1", which the
-# rules that write "gh release" as one phrase meet. Nothing when the command isn't gh's or has no such option.
-function Remove-GhRootRepository {
+# A git or gh command's words without the options before its subcommand: git's global options (-C <path>,
+# -c <name>=<value>, --git-dir, --no-pager), and gh's -R or --repo, which gh reads there as after the subcommand. Each
+# option in ValuedGlobalOption takes the next word with it, unless joined ("-Ro/r", "--repo=o/r", "--git-dir=.git").
+# So "gh -R o/r release delete v1" is also "gh release delete v1", which the rules that write "gh release" as one
+# phrase meet, and "git -C x reset --hard" is "git reset --hard", which "git reset --hard *" meets. Nothing when the
+# command isn't git's or gh's or has no such option.
+function Remove-RootOption {
     param([Parameter(Mandatory)] [AllowEmptyCollection()] [AllowEmptyString()] [string[]] $Words)
 
-    if (-not $Words.Count -or $Words[0].Replace('\', '/') -notmatch '(?:\A|/)(?i:gh)(?:\.exe)?\z') { return }
-    $kept = [Collections.Generic.List[string]]::new()
-    $kept.Add($Words[0])
-    $removed = $false
+    if (-not $Words.Count) { return }
+    $leaf = $Words[0].Replace('\', '/')
+    $program = ($leaf.Substring($leaf.LastIndexOf('/') + 1) -replace '(?i)\.exe\z', '').ToLowerInvariant()
+    if (-not $script:ValuedGlobalOption.ContainsKey($program)) { return }
+    $valued = $script:ValuedGlobalOption[$program]
     $i = 1
-    for (; $i -lt $Words.Count -and $Words[$i].StartsWith('-'); $i++) {
-        if ($Words[$i] -cin '-R', '--repo') { $removed = $true; $i++; continue }
-        if ($Words[$i] -cmatch '\A(?:-R.|--repo=)') { $removed = $true; continue }
-        $kept.Add($Words[$i])
+    while ($i -lt $Words.Count -and $Words[$i].StartsWith('-') -and $Words[$i] -ne '--') {
+        $i += if ($Words[$i] -cin $valued) { 2 } else { 1 }
     }
-    if (-not $removed) { return }
-    for (; $i -lt $Words.Count; $i++) { $kept.Add($Words[$i]) }
-    , [string[]] $kept.ToArray()
+    if ($i -eq 1 -or $i -ge $Words.Count) { return }
+    , [string[]] @(@($Words[0]) + @($Words | Select-Object -Skip $i))
 }
 
 # A command's words with each path in one plain spelling, as the file system reads it: "\" as "/", and "/./" and "//"
