@@ -914,7 +914,7 @@ Describe 'Agent configuration' {
             $merge | Should -Match 'a conflict resolved in a hard limit''s text needs a new yes'
             $merge | Should -Match 'Before you merge, run it again and compare: where a hard limit''s part differs, ask again\.'
             $files = [regex]::Match($merge, 'for the files that hold them \((.*?)\)\. Before you merge').Groups[1].Value
-            foreach ($file in '`AGENTS.md`', '`.claude/settings.json`', 'command guard', '`AgentConfig.Tests.ps1`', '`KitCommandGuard.Tests.ps1`', '`.gitleaksignore`', '`docs/standards/security.md`', 'secret scans') {
+            foreach ($file in '`AGENTS.md`', '`.claude/settings.json`', 'command guard', '`AgentConfig.Tests.ps1`', '`KitCommandGuard.Tests.ps1`', '`.gitleaksignore`', '`docs/standards/security.md`', '`docs/proposals/security.md`', '`docs/proposals/git.md`', 'secret scans') {
                 $files | Should -Match ([regex]::Escape($file)) -Because "his yes is compared over $file"
             }
             $merge | Should -Match 'Guardrail change, merged in auto mode'

@@ -199,7 +199,7 @@ The build lands in two pull requests: strengths and `when` first, with the rules
 ## Pillars affected
 
 - **Operational excellence:** an agent's rules say where each comes from, and a person can find a rule by its technology.
-- **Security:** the security authorities stay in force and are tagged with their source, and the former floor rules (SEC-001, SEC-002, SEC-005) stay in force as kit defaults with their statements and enforcement unchanged (decision 16). A security rule can't be hidden among preferences.
+- **Security:** the security authorities stay in force and are tagged with their source, and of the former floor rules, SEC-001 is a kit default with its gates (the owner adopted it, decision 17), while SEC-002 and SEC-005 are proposals whose enforcement stays as configuration: the deny rules, the secret scans and the license check (decision 17). A security rule can't be hidden among preferences.
 - **Reliability, cost, performance:** none. This changes only docs and offline checks.
 
 ## Sources
