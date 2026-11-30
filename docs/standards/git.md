@@ -80,7 +80,7 @@ rules:
         said: "2026-11-15, kit session 90a76337"
       - part: "His yes is kept for the hard limits only, and holds while the PR's own change to them stays as he saw it"
         by: agent
-        approved: "2026-11-29, PR 160"
+        approved: "2026-11-28, kit session 90a76337, ADR-0100's item 7 (merged in PR 160 on 2026-11-29)"
     sources: ["ADR-0007", "ADR-0010", "ADR-0035", "owner, 2026-11-09", "owner, 2026-11-10", "owner, 2026-11-28", "ADR-0100", "owner, 2026-11-08", "owner, 2026-11-15"]
     enforcement:
       - kind: gate

@@ -615,7 +615,8 @@ Describe 'Repo build configuration' -Tag 'Build' {
     }
 
     # STY-008, ADR-0069: a test project (a name ending in Tests) writes no documentation file, so its public classes need
-    # no XML comments.
+    # no XML comments. The project BenchmarkDotNet generates for a run is left out by configuration too; no rule holds
+    # that part (it's proposal STY-015, docs/proposals/code-style.md), so its test checks Directory.Build.props as it is.
     Context 'XML documentation leaves out test projects' {
         It 'allows an undocumented public class in a test project' {
             $build = Invoke-FixtureBuild -Workspace (New-FixtureWorkspace -Fixture 'UndocumentedTestProject') -Project 'Widgets.Tests'
