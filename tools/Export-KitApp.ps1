@@ -86,7 +86,7 @@ $script:KitToolSources = @('tools/CodeShape/src/', 'tools/AppTests/')
 $script:KitBuildRoot = @('Directory.Build.props', 'Directory.Packages.props', 'CodeMetricsConfig.txt', 'BannedSymbols.txt')
 
 # Templates the app owns from the start: the sync job never changes them. The app fills in its runbook (OPS-004) and
-# its architecture diagram (ARC-013), and
+# its architecture diagram (ARC-021), and
 # names its load test in performance.yml (ADR-0062); Dependabot still moves that file's kit pin. release-please writes
 # each release's version to .release-please-manifest.json (ADR-0096).
 $script:AppOwnedTemplates = @('README.md', 'App.slnx', 'docs/corrections-log.md', 'docs/runbook.md', 'docs/architecture/modules.md',

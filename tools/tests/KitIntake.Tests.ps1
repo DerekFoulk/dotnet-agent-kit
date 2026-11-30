@@ -325,7 +325,7 @@ Describe 'Resolve-KitIntakeAnswer' {
         @(($script:resolved.TestKinds | Where-Object { $_.Kind['id'] -eq 'unit' }).Tools | ForEach-Object { $_['id'] }) | Should -Contain 'xunit'
     }
 
-    # A tool that isn't on the list needs an ADR (TST-005), so it can't come in through the intake.
+    # A tool that isn't on the list needs an ADR (proposal TST-017), so it can't come in through the intake.
     It 'refuses test tools for <Case>' -ForEach @(
         @{ Case = 'an unknown kind of test'; Tools = @{ soak = @('locust') }; Message = "*'soak', which isn't a kind of test*unit, integration*" }
         @{ Case = 'an unknown tool'; Tools = @{ load = @('k6') }; Message = "*'k6' isn't on the kit's list for load tests*locust, jmeter, azure-load-testing, nbomber*ADR*" }

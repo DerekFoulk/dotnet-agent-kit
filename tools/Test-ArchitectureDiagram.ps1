@@ -1,7 +1,7 @@
 #Requires -Version 7.6
 <#
 .SYNOPSIS
-    Fails when a repo has no architecture diagram (ARC-013).
+    Fails when a repo has no architecture diagram (ARC-021).
 
 .DESCRIPTION
     Checks one page, docs/architecture/modules.md by default, for a Mermaid diagram: a ```mermaid code block with
@@ -84,7 +84,7 @@ function Invoke-ArchitectureDiagramCheck {
     }
 
     if ($problems) {
-        Write-Host "`nThe architecture diagram at $Path is missing or empty (ARC-013)." -ForegroundColor Red
+        Write-Host "`nThe architecture diagram at $Path is missing or empty (ARC-021)." -ForegroundColor Red
         return 1
     }
 

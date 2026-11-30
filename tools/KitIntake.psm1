@@ -69,7 +69,7 @@ function Resolve-KitIntakeAnswer {
         }
     }
     # Each kind of test uses its default tools, unless testTools names that kind's tools instead. A tool that isn't
-    # on the list needs an ADR (TST-005), so the intake takes only listed ones.
+    # on the list needs an ADR (proposal TST-017), so the intake takes only listed ones.
     $chosen = if ($Answers.Contains('testTools')) { $Answers['testTools'] } else { @{} }
     if ($chosen -isnot [Collections.IDictionary]) { throw "The answers' testTools isn't a map from a kind of test to its tool ids." }
     $kindIds = @($Intake['testKinds'] | ForEach-Object { $_['id'] })
@@ -89,7 +89,7 @@ function Resolve-KitIntakeAnswer {
         $tools = foreach ($name in $names) {
             $tool = @($kind['tools'] | Where-Object { $_['id'] -ceq $name })
             if (-not $tool) {
-                throw "'$name' isn't on the kit's list for $id tests: $(($kind['tools'] | ForEach-Object { $_['id'] }) -join ', '). A tool that isn't listed needs an ADR (TST-005) before it's added to templates/app-intake.json."
+                throw "'$name' isn't on the kit's list for $id tests: $(($kind['tools'] | ForEach-Object { $_['id'] }) -join ', '). A tool that isn't listed needs an ADR (proposal TST-017) before it's added to templates/app-intake.json."
             }
             $tool[0]
         }
@@ -254,7 +254,7 @@ function ConvertTo-KitAppProfile {
         ''
         '## Test tools'
         ''
-        "The tools each kind of test uses (kit TST-003, TST-005). A tool that isn't listed here needs an ADR."
+        "The tools each kind of test uses (kit TST-003, TST-005). A tool that isn't listed here needs an ADR (kit proposal TST-017)."
         ''
         '| Kind | What it checks | Runs | Tools |'
         '|---|---|---|---|'

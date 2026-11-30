@@ -34,7 +34,7 @@ If you find nothing, say so.
   - a dependency added with no source the kit's standards or ADRs name for it;
   - anything in `AGENTS.md`'s "Always ask" done without the owner's yes.
 - Craft (`docs/standards/craft.md`): any craft rule broken, a suppression or raised limit that doesn't meet its "Exceptions", and everything its "What the checks miss" lists, such as a copy with renamed variables, which the duplicate-code check can't see.
-- The Framework Design Guidelines that no analyzer checks (STY-010; STY-009 gates the rest), in a type's API, public or internal (the guidelines are written for public APIs; the kit applies them to internal ones too, as STY-009 does). Rank each **Consider**, or higher where it causes a defect:
+- The Framework Design Guidelines that no analyzer checks (STY-010; the analyzers `.editorconfig` turns on for internal APIs, as proposal STY-009 describes, gate the rest), in a type's API, public or internal (the guidelines are written for public APIs; the kit applies them to internal ones too, as proposal STY-009 does). Rank each **Consider**, or higher where it causes a defect:
   - names that say what a thing is, with no abbreviations;
   - exceptions, not error codes, for a member that can't do what its name says; a failure callers expect often goes through a Try method;
   - a Try method returns only `bool`, with its result in an `out` parameter (`bool TryParse(string, out T)`), still throws for any other failure, and sits beside a member that throws;
@@ -46,7 +46,7 @@ If you find nothing, say so.
 - The kit's checklist of .NET best-practices and C# guidance that no analyzer checks (STY-012, a preference; the quoted rules it draws on, such as the CS- and NET- rules, say what Microsoft's pages say, and the analyzers, bans and rules STY-012 names gate the rest). Rank each **Consider**, or higher where it causes a defect, and **Blocking** where it's a security or privacy problem (a secret or personal data in a message, untrusted input in a pattern, or matched with neither a timeout nor `NonBacktracking`):
   - **Exceptions.**
     - State is restored when an operation fails partway, and a check comes first, such as a state test, where a failure callers expect often would otherwise throw (STY-010 covers the Try pattern).
-    - Messages are full sentences that end in a period, with no secret or personal data (SEC-012).
+    - Messages are full sentences that end in a period, with no secret or personal data (proposal SEC-012).
     - Catch `OperationCanceledException`, not `TaskCanceledException`.
     - An argument check in a task-returning method throws synchronously, so the check sits in a method that isn't `async` and the work in a local async function: in an `async` method, even a throw before the first `await` lands in the returned task.
     - A hand-written guard with its own message where a `ThrowIf` helper would do: CA1510 to CA1513 see only guards with no message.
@@ -58,16 +58,16 @@ If you find nothing, say so.
   - **Time.**
     - `DateTimeOffset` for a point in time, `DateOnly` and `TimeOnly` for a date or a time of day.
     - Arithmetic is done in UTC.
-    - A wait a test should control takes the injected `TimeProvider` (ARC-008).
+    - A wait a test should control takes the injected `TimeProvider` (ARC-018; proposal ARC-008).
   - **Async.**
     - A cancelable operation takes a `CancellationToken` and passes it on.
     - `Task` unless measurements call for `ValueTask`.
     - I/O-bound work is awaited directly, not wrapped in `Task.Run`; CPU-bound work is offloaded with `await Task.Run` where a UI thread must stay free.
-    - An Async suffix on a method that returns an awaitable, except an event handler, a controller action, middleware's `Invoke` and a test method (STY-014).
+    - An Async suffix on a method that returns an awaitable, except an event handler, a controller action, middleware's `Invoke` and a test method (STY-007; the last two are proposal STY-014).
     - Tasks a LINQ query creates are started with `ToArray()` or `ToList()` before `Task.WhenAll` or `Task.WhenAny`.
     - Every `TaskCompletionSource` is completed.
-    - Each `GetAwaiter().GetResult()` is where `await` can't reach, with its reason (STY-011).
-    - Each VSTHRD100 or VSTHRD101 suppression is on an event handler (STY-011, ADR-0076).
+    - Each `GetAwaiter().GetResult()` is where `await` can't reach (STY-017), with its reason (proposal STY-011).
+    - Each VSTHRD100 or VSTHRD101 suppression is on an event handler (STY-017; proposal STY-011, ADR-0076).
   - **Equality.**
     - A record compares a collection member by reference, so two records holding equal lists aren't equal: implement `IEquatable<T>` with `SequenceEqual`, or design around it.
     - `is null` and `ReferenceEquals` test identity.
@@ -82,7 +82,7 @@ If you find nothing, say so.
     - Each `IMemoryOwner<T>` is disposed or handed on, never both.
   - **Options.**
     - Related settings are read through an options class, not `IConfiguration` lookups.
-    - Nested options are validated too, with `[ValidateObjectMembers]` and `[ValidateEnumeratedItems]`, which the options validation source generator honors too (OPS-006).
+    - Nested options are validated too, with `[ValidateObjectMembers]` and `[ValidateEnumeratedItems]`, which the options validation source generator honors too (proposal OPS-006; ASP-002 holds the Options pattern).
   - **Regex.**
     - No pattern is built from untrusted input.
     - Matching untrusted input sets a timeout or uses `RegexOptions.NonBacktracking`.
@@ -97,7 +97,7 @@ If you find nothing, say so.
   - its `basis` matches its sources. An authority's rule cites the authority by URL. Microsoft, standards bodies and tool vendors are authorities. Practitioners such as Kent Beck, Martin Fowler, Robert C. Martin and William Durand are not, so a rule resting on them is a preference;
   - an authority's rule is a gate wherever a tool can check it;
   - each enforcement part's `kind` and `in` are true: a gate fails the change, and it runs where `in` says (kit, app or both);
-  - **A should rule's gate warns, and only through the rule's own list** (ADR-0089, ADR-0090 decision 13). A build diagnostic stays a warning only when the rule that decides it is a `should` rule that lists it in `diagnostics` (a kit rule decides a diagnostic over an authority's: ADR-0090 decision 16), which the generated block in `Directory.Build.props` keeps out of `TreatWarningsAsErrors`; a ban or build property it would turn on fails the build, so a new or changed `should` rule's `build:` gate lists each diagnostic it turns on in `diagnostics`, or names the `must` rule that already puts it in force, such as STY-003's AnalysisLevel latest-all and root `.globalconfig`, SEC-014's security analyzers, CRF-010's `BannedSymbols.txt` or STY-009's Design rules. A `should` rule's change that turns on anything that fails the build is **Blocking** (owner, 2026-11-18). A test warns only when its `Rule` trait or Pester tag names the rule, so a test that enforces a `should` rule names it, and names every `must` rule it enforces too; a test of a `must` rule tagged with `should` rules alone is **Blocking**. The exception: a check the owner ruled fails in every app, whatever a profile's scope or `when` says, names no rule at all, such as the shared token, document and fallback policy checks (SEC-008, SEC-017) and the sample's `WithoutDockerACiRunFails` (ADR-0090 decisions 13 and 15). A trait on one of those is **Blocking**. A `consider` rule has no gate at all (Test-RuleSources fails one);
+  - **A should rule's gate warns, and only through the rule's own list** (ADR-0089, ADR-0090 decision 13). A build diagnostic stays a warning only when the rule that decides it is a `should` rule that lists it in `diagnostics` (a kit rule decides a diagnostic over an authority's: ADR-0090 decision 16), which the generated block in `Directory.Build.props` keeps out of `TreatWarningsAsErrors`; a ban or build property it would turn on fails the build, so a new or changed `should` rule's `build:` gate lists each diagnostic it turns on in `diagnostics`, or names the `must` rule that already puts it in force, such as STY-004, whose warnings-as-errors fails the build on what AnalysisLevel latest-all and the root `.globalconfig` (proposal STY-003), the security analyzers (proposal SEC-014) and the Design rules (proposal STY-009) turn on, or CRF-010's `BannedSymbols.txt`. A `should` rule's change that turns on anything that fails the build is **Blocking** (owner, 2026-11-18). A test warns only when its `Rule` trait or Pester tag names the rule, so a test that enforces a `should` rule names it, and names every `must` rule it enforces too; a test of a `must` rule tagged with `should` rules alone is **Blocking**. The exception: a check the owner ruled fails in every app, whatever a profile's scope or `when` says, names no rule at all, such as the shared token, document and fallback policy checks (SEC-008, SEC-017) and the sample's `WithoutDockerACiRunFails` (ADR-0090 decisions 13 and 15). A trait on one of those is **Blocking**. A `consider` rule has no gate at all (Test-RuleSources fails one);
   - a security, legal, safety, privacy or license problem is never less than **Blocking**.
 - A change to `.globalconfig`, `.editorconfig`, a `BannedSymbols*.txt`, any `Directory.Build.props` or project file, or `Directory.Packages.props` with a new analyzer package, that turns on a failing diagnostic, ban or build property, even when it touches no rule: the PR names the `must` rule that puts each one in force. One that fails the build for a rule that isn't a must (a `should` or `consider` rule, or no rule at all) is **Blocking** (ADR-0089, ADR-0090; owner, 2026-11-18).
 - A changed pin of the kit (`uses: DerekFoulk/dotnet-agent-kit/...@<ref>`) that isn't a full commit SHA, or that no kit release tag points to. In a public repo a fork's commit resolves by SHA too, so a full SHA alone isn't enough (ADR-0031). Check it with `gh api repos/DerekFoulk/dotnet-agent-kit/commits/<tag> --jq .sha` where you can run commands, and give the output. Unless that output, or the PR, shows a kit release tag resolving to that SHA, flag it as **Blocking**; the agent answering the finding runs the same command and posts the output.

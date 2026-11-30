@@ -37,7 +37,7 @@ $script:Parts = @(
     # Endpoints, a module's own or the API's, are tested through the host.
     [pscustomobject]@{ Ending = '.Api'; Needs = @('Functional') }
     [pscustomobject]@{ Ending = '.Presentation'; Needs = @('Functional') }
-    # The contract: the OpenAPI snapshot and ContractTypeTests are shared checks in FunctionalTests (API-003, SEC-013).
+    # The contract: the OpenAPI snapshot and ContractTypeTests are shared checks in FunctionalTests (proposals API-003 and SEC-013).
     [pscustomobject]@{ Ending = '.Contracts'; Needs = @('Functional') }
     # Aspire's service defaults: the host wiring (telemetry, health, resilience) the shared host checks test.
     [pscustomobject]@{ Ending = '.ServiceDefaults'; Needs = @('Functional') }

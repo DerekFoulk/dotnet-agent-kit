@@ -1,5 +1,5 @@
 {
-  "about": "This repo's own additions to the kit's license policy (tools/package-licenses.json), read by Test-PackageLicenses.ps1 (SEC-005, ADR-0079).",
+  "about": "This repo's own additions to the kit's license policy (tools/package-licenses.json), read by Test-PackageLicenses.ps1 (proposal SEC-005, ADR-0079).",
   "packages": [
     {
       "id": "Microsoft.Identity.Client.NativeInterop",

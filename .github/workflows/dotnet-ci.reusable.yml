@@ -144,7 +144,7 @@ jobs:
 
       # The lock files are made on Windows, where a MAUI project also targets Windows. macOS builds a subset of those
       # frameworks, and NuGet refuses a locked restore whose frameworks differ (NU1004). So macOS restores unlocked
-      # and the next step holds it to the committed lock files instead (SUP-001, ADR-0059).
+      # and the next step holds it to the committed lock files instead (proposal SUP-001, ADR-0059).
       - name: Restore (macOS)
         if: runner.os == 'macOS'
         run: dotnet restore $env:FILTER -p:RestoreLockedMode=false
@@ -180,7 +180,7 @@ jobs:
           KIT: ${{ steps.kit.outputs.path }}
         run: '& "$env:KIT/tools/Test-CodeShape.ps1" -Solution $env:SOLUTION'
 
-      # SEC-005 (GAP-040), over the whole solution, which this leg restored: every locked package's license, from its
+      # Proposal SEC-005 (GAP-040), over the whole solution, which this leg restored: every locked package's license, from its
       # .nuspec, against the kit's policy and the repo's .config/package-licenses.json.
       - name: Package licenses
         if: runner.os == 'Windows'
@@ -426,7 +426,7 @@ jobs:
           KIT: ${{ steps.kit.outputs.path }}
         run: '& "$env:KIT/tools/Test-CodeShape.ps1" -Solution $env:SOLUTION'
 
-      # SEC-005 (GAP-040, ADR-0079): every package the lock files resolve, transitive ones too, has a license the kit's
+      # Proposal SEC-005 (GAP-040, ADR-0079): every package the lock files resolve, transitive ones too, has a license the kit's
       # policy (tools/package-licenses.json) or the repo's .config/package-licenses.json allows, read from its .nuspec
       # in the global packages folder. With UI projects, which this job doesn't restore, the ui job runs it on Windows.
       - name: Package licenses

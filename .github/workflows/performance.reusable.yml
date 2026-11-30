@@ -239,7 +239,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { "::error::dotnet ef couldn't apply the migrations; its output above says why."; exit 1 }
 
       # Microsoft: load test a Release build in Production, never Debug or Development, which log more (ASP.NET Core
-      # load/stress testing). /health is ServiceDefaults' readiness endpoint (OPS-002): up once the app can serve.
+      # load/stress testing). /health is ServiceDefaults' readiness endpoint (OPS-010; proposal OPS-002): up once the app can serve.
       - name: Start the app (Release, Production)
         run: |
           mkdir -p "$RUNNER_TEMP/load-test-results"

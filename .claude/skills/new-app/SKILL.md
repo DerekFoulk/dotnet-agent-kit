@@ -41,11 +41,11 @@ With AskUserQuestion (Claude Code), at most four cards per call:
    Ask the `budget` card in the same call too. "Other" takes an exact monthly amount.
 3. **Only if they chose per kind:** one card per role that has more than one tool, up to four per call, with the default first, then each alternative with its license, label and price.
 
-"Other" is always on offer. Record an Other answer as `Other: <their words>`. The profile marks it as needing an ADR, except on a card with `otherIsAmount`, such as the budget, where it records the amount as given. For test tools there's no Other: a tool that isn't listed needs an ADR (TST-005), so say that, and add it to the kit's list first if they want it.
+"Other" is always on offer. Record an Other answer as `Other: <their words>`. The profile marks it as needing an ADR, except on a card with `otherIsAmount`, such as the budget, where it records the amount as given. For test tools there's no Other: a tool that isn't listed needs an ADR (proposal TST-017), so say that, and add it to the kit's list first if they want it.
 
 Without AskUserQuestion (VS Code, Visual Studio), ask the same cards as numbered questions in the chat. Give each option its label and cost, and the default first, labeled as above.
 
-Then restate every question with the answer as a table (COM-003).
+Then restate every question with the answer as a table (proposal COM-003).
 
 When the developer states a preference ("always PostgreSQL"), offer to save it in their preferences file, in their words, with today's date and "said in chat" as its source (`docs/preferences.md`). Save it only on their yes, and never save one they didn't state.
 

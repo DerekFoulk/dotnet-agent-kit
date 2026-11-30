@@ -1,4 +1,4 @@
-# GAP-038 (SUP-012, ADR-0066): nuget.config trusts the repository certificates nuget.org's service index announced
+# GAP-038 (proposal SUP-012, ADR-0066): nuget.config trusts the repository certificates nuget.org's service index announced
 # when it was written. When nuget.org rotates its certificate, packages signed with the new one fail NU3004 in the
 # kit and in every app, which gets nuget.config from the kit. This compares the two every day and opens an issue
 # when they differ, so the kit can sync before a restore fails. Kit only: an app's nuget.config comes from the kit.
@@ -61,12 +61,12 @@ jobs:
             title="nuget.org's repository certificates changed"
             body="nuget.config's trusted certificates for nuget.org differ from the ones nuget.org's service index announces: $RUN_URL
 
-          Until they match, a package signed with a certificate nuget.config doesn't trust fails its restore (NU3004), in the kit and in every app. Run \`dotnet nuget trust sync nuget.org --configfile nuget.config\`, check the new certificate against nuget.org's announcement, and commit it in a pull request (SUP-012, ADR-0066). Apps get it with the next kit release."
+          Until they match, a package signed with a certificate nuget.config doesn't trust fails its restore (NU3004), in the kit and in every app. Run \`dotnet nuget trust sync nuget.org --configfile nuget.config\`, check the new certificate against nuget.org's announcement, and commit it in a pull request (proposal SUP-012, ADR-0066). Apps get it with the next kit release."
           else
             title="The nuget.org certificate check failed"
             body="The check that compares nuget.config's trusted certificates with nuget.org's service index couldn't finish: $RUN_URL
 
-          Read the run's log. If nuget.org was unreachable, run the workflow again by hand; close this issue once a run passes (SUP-012, ADR-0066)."
+          Read the run's log. If nuget.org was unreachable, run the workflow again by hand; close this issue once a run passes (proposal SUP-012, ADR-0066)."
           fi
           open="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq 'length')"
           if [ "$open" -gt 0 ]; then
