@@ -202,7 +202,8 @@ function Get-PowerShellCommand {
     if ($errors.Count) { throw "PowerShell can't parse it: $($errors[0].Message)" }
 
     $fixed = Get-PowerShellFixedVariable -Ast $ast
-    $filled = Get-PowerShellFilledVariable -Ast $ast
+    $filled = Get-PowerShellFilledVariable -Ast $ast -Fixed $fixed
+    $listed = Get-PowerShellListedVariable -Ast $ast
     $legacy = $Command -match '(?i)PSNativeCommandArgumentPassing'
     $isCommand ={ param($node) $node -is [Management.Automation.Language.CommandAst] }
     # A variable that names a provider path, such as ${C:\repo\.env}, reads that item as the input runs, as Get-Content
@@ -289,10 +290,12 @@ function Get-PowerShellCommand {
         # folder, (Get-Location) or (Get-Location).Path, is read as "." and isn't code.
         $noFile = Test-PowerShellNoFileCommand -CommandAst $commandAst
         $runs = $commandAst.Find({ param($node) $node.GetType() -in $script:ComputedArgumentAst -and -not (Test-PowerShellLocation -Node $node) -and -not ($noFile -and (Test-PowerShellComputeOnly -Node $node)) }, $true)
+        # A provider read or a method the guard can't read comes first, so the reason names it, not a variable it fills.
+        if (-not $runs) { $runs = $readsItem }
         if (-not $runs -and -not $noFile) {
             $runs = $commandAst.Find({ param($node) $node -is [Management.Automation.Language.VariableExpressionAst] -and $filled.Contains((Get-PowerShellVariableName -Variable $node)) }, $true)
         }
-        if (-not $runs) { $runs = $readsItem }
+        if (-not $runs) { $runs = Get-PowerShellPipedItem -CommandAst $commandAst -Listed $listed }
         [pscustomobject]@{
             Words      = $words.ToArray()
             PlainWords = $plainWords.ToArray()
@@ -437,9 +440,23 @@ function Test-PowerShellLiteral {
 # variable a command fills; and a pipeline's Tee-Object -Variable, or Set-Variable or New-Variable after a "|", where
 # each name it's given counts (its value comes from the pipe); and an assignment from a method call or code.
 function Get-PowerShellFilledVariable {
-    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Ast)
+    param(
+        [Parameter(Mandatory)] [Management.Automation.Language.Ast] $Ast,
+        [AllowEmptyCollection()] [Collections.Generic.Dictionary[string, string]] $Fixed = [Collections.Generic.Dictionary[string, string]]::new()
+    )
 
     $filled = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    # An assignment of a value code builds from other variables or an operator ("$HOME/.ssh/id_rsa", '.e' + 'nv') fills
+    # its variable too (review round 2): its value is known only as the input runs, and can be a denied file's path. A
+    # string built only from variables the input set to constants is fixed text, which Resolve-PowerShellFixedWord reads.
+    foreach ($assignment in $Ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] }, $true)) {
+        $expression = if ($assignment.Right -is [Management.Automation.Language.CommandExpressionAst]) { $assignment.Right.Expression }
+        if (-not $expression -or $null -ne (Resolve-PowerShellFixedWord -Element $expression -Fixed $Fixed)) { continue }
+        if (-not $expression.Find({ param($n) ($n -is [Management.Automation.Language.ExpandableStringExpressionAst] -and @($n.NestedExpressions).Count) -or $n -is [Management.Automation.Language.BinaryExpressionAst] }, $true)) { continue }
+        foreach ($variable in $assignment.Left.FindAll({ param($v) $v -is [Management.Automation.Language.VariableExpressionAst] }, $true)) {
+            [void] $filled.Add((Get-PowerShellVariableName -Variable $variable))
+        }
+    }
     $isCommand = { param($node) $node -is [Management.Automation.Language.CommandAst] }
     foreach ($commandAst in $Ast.FindAll($isCommand, $true)) {
         $elements = $commandAst.CommandElements
@@ -629,6 +646,90 @@ function Test-PowerShellLocation {
     $elements = @($Node.Pipeline.PipelineElements)
     $elements.Count -eq 1 -and $elements[0] -is [Management.Automation.Language.CommandAst] -and
     @($elements[0].CommandElements).Count -eq 1 -and $elements[0].GetCommandName() -in 'Get-Location', 'gl', 'pwd'
+}
+
+# PowerShell's built-in aliases on Windows that name cmdlets outside NoFileCommand (Get-Alias in PowerShell 7), so a
+# command by one of these names is a cmdlet, not a program, wherever the guard runs: where an alias such as cat isn't
+# defined, the guard only asks more.
+$script:CmdletAlias = @(
+    'ac', 'cat', 'cd', 'chdir', 'clc', 'cli', 'clp', 'clv', 'copy', 'cp', 'cpi', 'cpp', 'cvpa', 'del', 'diff', 'dir',
+    'epcsv', 'erase', 'fc', 'fhx', 'gal', 'gc', 'gci', 'gcm', 'gi', 'gp', 'gpv', 'gv', 'icm', 'iex', 'ii', 'ipcsv', 'ipmo',
+    'irm', 'iwr', 'ls', 'md', 'mi', 'move', 'mv', 'nal', 'ni', 'nv', 'popd', 'pushd', 'rd', 'ren', 'ri', 'rm', 'rmdir',
+    'rni', 'rnp', 'rp', 'rv', 'rvpa', 'sal', 'saps', 'sc', 'si', 'sl', 'sls', 'sp', 'start', 'sv', 'tee', 'type', 'write'
+)
+
+# Whether a PowerShell command runs a program rather than a cmdlet, a function or an alias: a name that isn't
+# Verb-Noun, a script, a NoFileCommand or a CmdletAlias, invoked by that name.
+function Test-PowerShellProgram {
+    param([Parameter(Mandatory)] [Management.Automation.Language.CommandAst] $CommandAst)
+
+    $name = $CommandAst.GetCommandName()
+    if (-not $name -or $CommandAst.InvocationOperator -eq 'Dot') { return $false }
+    $name = $name -replace '\A.*\\(?=[^\\]+\z)', '' -replace '(?i)\.exe\z', ''
+    if (Test-PowerShellCommandName -Name $name) { return $false }
+    $name.ToLowerInvariant() -notin @($script:NoFileCommand) + @($script:CmdletAlias)
+}
+
+# The pipeline element that gives a cmdlet the file it reads (review round 2), which no word of the cmdlet's own names:
+# a cmdlet after a "|" binds what comes down the pipe to its own parameters (about_Pipelines). By how each reader
+# binds it (each one's parameter metadata in PowerShell 7):
+# - Copy-Item, Move-Item, Import-Csv and Import-Clixml take -Path from a plain string (ValueFromPipeline), so any
+#   element before one can name its file, a program's line of text too;
+# - Get-Content takes -Path or -LiteralPath only from an object's Path or PSPath property (ValueFromPipelineByPropertyName),
+#   which a program's text doesn't have, so the first element before it that isn't a program (a cmdlet's objects, or
+#   a value code computes: [pscustomobject]@{ Path = '.env' });
+# - Select-String and Format-Hex read the file a FileInfo object stands for, and match or show any other input as
+#   text, so the first element before one that lists items (Get-ChildItem or Get-Item, in it or in a variable such a
+#   command filled; ListedVariable).
+# $null for any other cmdlet, a program, or a command no "|" feeds. The lists are fixed: looking a command up as the
+# guard runs could import a module, which runs its code.
+function Get-PowerShellPipedItem {
+    param(
+        [Parameter(Mandatory)] [Management.Automation.Language.CommandAst] $CommandAst,
+        [AllowEmptyCollection()] [Collections.Generic.HashSet[string]] $Listed = [Collections.Generic.HashSet[string]]::new()
+    )
+
+    $pipeline = $CommandAst.Parent
+    if ($pipeline -isnot [Management.Automation.Language.PipelineAst]) { return $null }
+    $at = $pipeline.PipelineElements.IndexOf($CommandAst)
+    $name = $CommandAst.GetCommandName()
+    if ($at -lt 1 -or -not $name -or $CommandAst.InvocationOperator -eq 'Dot') { return $null }
+    $name = ($name -replace '\A.*\\', '').ToLowerInvariant()
+    $before = @($pipeline.PipelineElements | Select-Object -First $at)
+    if ($name -in $script:PipedPathReader) { return $before[0] }
+    if ($name -in 'get-content', 'gc', 'cat', 'type') {
+        return @($before | Where-Object { $_ -isnot [Management.Automation.Language.CommandAst] -or -not (Test-PowerShellProgram -CommandAst $_) }) | Select-Object -First 1
+    }
+    if ($name -in 'select-string', 'sls', 'format-hex', 'fhx') {
+        $lists = { param($n) ($n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -and ($n.GetCommandName() -replace '\A.*\\', '').ToLowerInvariant() -in $script:ItemLister) -or
+            ($n -is [Management.Automation.Language.VariableExpressionAst] -and $Listed.Contains((Get-PowerShellVariableName -Variable $n))) }
+        return @($before | Where-Object { $_.Find($lists, $true) }) | Select-Object -First 1
+    }
+    $null
+}
+
+# The cmdlets that take -Path from a plain string in the pipeline (ValueFromPipeline) and read, copy or move the file it
+# names, with their built-in aliases.
+$script:PipedPathReader = @('copy-item', 'copy', 'cp', 'cpi', 'move-item', 'move', 'mv', 'mi', 'import-csv', 'ipcsv', 'import-clixml')
+
+# The cmdlets that list items as FileInfo objects, with their built-in aliases.
+$script:ItemLister = @('get-childitem', 'gci', 'ls', 'dir', 'get-item', 'gi')
+
+# The variables a PowerShell input fills from a command that lists items (ItemLister), by an assignment or a foreach
+# over its output, so a later "$v | Select-String" reads the files they stand for.
+function Get-PowerShellListedVariable {
+    param([Parameter(Mandatory)] [Management.Automation.Language.Ast] $Ast)
+
+    $listed = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $lists = { param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -and ($n.GetCommandName() -replace '\A.*\\', '').ToLowerInvariant() -in $script:ItemLister }
+    foreach ($node in $Ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -or $n -is [Management.Automation.Language.ForEachStatementAst] }, $true)) {
+        $source = if ($node -is [Management.Automation.Language.AssignmentStatementAst]) { $node.Right } else { $node.Condition }
+        if (-not $source.Find($lists, $true)) { continue }
+        $target = if ($node -is [Management.Automation.Language.AssignmentStatementAst]) { $node.Left } else { $node.Variable }
+        foreach ($variable in $target.FindAll({ param($v) $v -is [Management.Automation.Language.VariableExpressionAst] }, $true)) { [void] $listed.Add((Get-PowerShellVariableName -Variable $variable)) }
+    }
+    # The comma keeps an empty set a set: PowerShell would otherwise unroll it to nothing.
+    , $listed
 }
 
 # The [IO.File] and [IO.Directory] members that only read or list: any other one writes, moves or deletes.
