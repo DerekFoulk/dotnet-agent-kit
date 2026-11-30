@@ -930,8 +930,32 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         @{ Command = "Set-Item A``lias:Write-Output Get-Content; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
         @{ Command = "`$d = 'Ali'; Set-Item ""`${d}as:Write-Output"" Get-Content; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
         @{ Command = "New-PSDrive -Name a -PSProvider Alias -Root '' | Out-Null; Set-Item a:Write-Output Get-Content; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        # The scoped review of round 3's fix: a provider-qualified drive, and every cmdlet that writes an item, its
+        # content or the location, with a path built as it runs or given by the pipeline.
+        @{ Command = "Set-Item Microsoft.PowerShell.Core\Alias::Write-Output Get-Content; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "Set-Item Microsoft.PowerShell.Core\Function::Write-Output 'Get-Content @args'; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "New-Item -Path Microsoft.PowerShell.Core\Alias:: -Name Write-Output -Value Get-Content | Out-Null; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = 'Set-Item Microsoft.PowerShell.Core\Alias::Get-Location Get-Content; git commit -m (Get-Location)' }
+        @{ Command = "Set-Location Microsoft.PowerShell.Core\Alias::; Set-Item Write-Output Get-Content; Set-Location C:\src; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "`$d = 'func'; Set-Content ""`${d}tion:Write-Output"" 'Get-Content @args'; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "`$d = 'ali'; Push-Location ""`${d}as:""; Set-Item Write-Output Get-Content; Pop-Location; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "`$d = 'Ali'; [pscustomobject]@{ Path = ""`${d}as:Write-Output"" } | Set-Item -Value Get-Content; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "`$d = 'Ali'; ""`${d}as:gc"" | Rename-Item -NewName Write-Output; Write-Output (Join-Path `$HOME '.ssh/id_rsa')" }
+        @{ Command = "Set-Alias Out-Null Get-Content; '.env' | Out-Null" }
     ) {
         Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # The scoped review of round 3's fix: a rename counts only by what it renames, so a drive of another provider, a
+    # folder made by a built path, a helper function or a message that mentions function: leaves a pipe alone.
+    It 'leaves <Command> to the rules: nothing it renames is piped' -ForEach @(
+        @{ Command = 'New-PSDrive -Name K -PSProvider FileSystem -Root C:\src | Out-Null' }
+        @{ Command = "`$d = 'C:\src\x'; New-Item -ItemType Directory -Force ""`$d\y"" | Out-Null" }
+        @{ Command = 'function Get-X { 1 }; Get-X | Out-Null' }
+        @{ Command = 'Get-ChildItem function: | Select-Object Name' }
+        @{ Command = 'git commit -m "function: describe it"; git log --oneline | Select-Object -First 3' }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -BeNullOrEmpty
     }
 
     # Review round 2, S3: a variable that code builds, not a constant, can hold a denied file's path.
