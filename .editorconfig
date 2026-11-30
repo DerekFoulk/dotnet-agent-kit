@@ -57,10 +57,13 @@ dotnet_style_qualification_for_method = false:warning
 dotnet_style_qualification_for_event = false:warning
 
 # Types: use keywords instead of BCL types.
-# (kit) STY-002: var only where the type is named on the right side (a new, a cast), as in dotnet/runtime's own
-# .editorconfig, which leaves that case to the author (false:none); everywhere else the type is written, and the kit
-# enforces that at warning where the runtime only suggests it (owner, 2026-11-12; earlier, 2026-10-27: never var).
-csharp_style_var_for_built_in_types = false:warning
+# STY-002, Microsoft's C# coding conventions (the owner's choice, 2026-11-29): "Don't use var when the type isn't
+# apparent from the right side of the assignment", and a type is clear after a new operator, an explicit cast or a
+# literal. Where it's clear, var or the type is the author's choice (when_type_is_apparent false:none); elsewhere the
+# type is written (elsewhere false:warning). For built-in types the one option can't tell a literal, where Learn allows
+# var, from a method call, where it doesn't, so it's left to the author (false:none) and code review checks it.
+#   https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions#implicitly-typed-local-variables  retrieved 2026-11-29
+csharp_style_var_for_built_in_types = false:none
 csharp_style_var_when_type_is_apparent = false:none
 csharp_style_var_elsewhere = false:warning
 dotnet_style_predefined_type_for_locals_parameters_members = true:warning

@@ -17,20 +17,30 @@ rules:
     scope: core
     paths: ["**/*.cs", ".editorconfig"]
   - id: STY-002
-    statement: "Use var only where the type is named on the right side of the assignment (a new or a cast), as dotnet/runtime does, and never for a built-in type such as int or string; everywhere else, write the type."
-    why: "The owner first ruled var out entirely as a Microsoft-convention violation (owner, 2026-10-27). The rules audit found that stricter than Microsoft's own repos: dotnet/runtime leaves var to the author when the type is apparent (csharp_style_var_when_type_is_apparent is none), and only suggests the type elsewhere; the owner chose to follow it and to make the type a warning (owner, 2026-11-12)."
-    layer: owner
-    basis: preference
+    statement: "Don't use var when the type isn't apparent from the right side of the assignment, and don't assume the type is clear from a method name: a variable type is considered clear if it's a new operator, an explicit cast, or assignment to a literal value. Don't use implicit typing to determine the type of the loop variable in foreach loops."
+    why: "Microsoft's C# coding conventions, quoted. A reader of the code may have no tooltip to show the type. The owner first ruled var out entirely (2026-10-27), then followed dotnet/runtime's narrower settings, which an agent proposed in the 2026-11-12 rules audit (var only for a new or a cast, never for a built-in type); on 2026-11-29 he chose Learn's convention itself instead (\"Yeah, I think that's good\"), so var with a literal, a built-in type included, is the author's choice. STY-019 holds the page's other half, when to use var."
+    layer: outside
+    basis: authority
     status: accepted
     strength: must
-    ratified: ADR-0090
-    sources: ["owner, 2026-10-27", "owner, 2026-11-12", "ADR-0009", "https://github.com/dotnet/runtime/blob/860eddba936f4a7e8a04cb12ee3bc54385216cab/.editorconfig, retrieved 2026-11-17"]
+    ratified: "owner, 2026-11-29"
+    sources: ["https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions, retrieved 2026-11-29"]
+    quotes:
+      - source: "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions"
+        retrieved: "2026-11-29"
+        text: "Don't use var when the type isn't apparent from the right side of the assignment. Don't assume the type is clear from a method name. A variable type is considered clear if it's a new operator, an explicit cast, or assignment to a literal value."
+      - source: "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions"
+        retrieved: "2026-11-29"
+        text: "Don't use implicit typing to determine the type of the loop variable in foreach loops."
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "build: IDE0008 at warning wherever the type isn't apparent (csharp_style_var_for_built_in_types and csharp_style_var_elsewhere false:warning, csharp_style_var_when_type_is_apparent false:none); tools/tests/BuildConfig.Tests.ps1 (the UsesVar and VarForBuiltInType fixtures fail, the VarWhenApparent fixture builds)"
+        how: "build: IDE0008 at warning wherever the type isn't apparent and isn't built in (csharp_style_var_elsewhere false:warning; csharp_style_var_when_type_is_apparent false:none, so var or the type is the author's choice where a new or a cast makes it clear); tools/tests/BuildConfig.Tests.ps1 (the UsesVar and HandWrittenInMigrations fixtures fail, the VarWhenApparent fixture, with a cast to string and a literal, builds)"
+      - kind: advisory
+        in: [kit, app]
+        how: "code review checks built-in types: csharp_style_var_for_built_in_types is false:none, since its one option can't tell a literal, where the page allows var, from a method call, where it doesn't"
     scope: core
-    paths: ["**/*.cs"]
+    paths: ["**/*.cs", ".editorconfig"]
   - id: STY-003
     statement: "Turn on every analyzer rule (AnalysisLevel latest-all, plus the root .globalconfig for the rules it leaves off); an opt-out needs an ADR."
     why: "Analyzer rules catch real defects. By default the SDK enables only some of its code-quality rules as build warnings in each .NET release; turning on all of them is the owner's choice of full rigor (brief §2), not Microsoft's default."
@@ -479,6 +489,28 @@ rules:
       - kind: advisory
         in: [kit, app]
         how: "code review checks that a comment describing a method, class, field or public member is an XML comment, not a // or /* */ one; STY-008's CS1591 gate requires one on every publicly visible type and member outside test projects"
+    scope: core
+    paths: ["**/*.cs"]
+  - id: STY-019
+    statement: "Use implicit typing for local variables when the type of the variable is obvious from the right side of the assignment, and for the loop variable in for loops."
+    why: "Microsoft's C# coding conventions, quoted: the other half of STY-002. Where the type is obvious, the page prefers var; the build leaves that case to the author (csharp_style_var_when_type_is_apparent false:none), since the same page also accepts a target-typed new (STY-007)."
+    layer: outside
+    basis: authority
+    status: accepted
+    strength: should
+    ratified: "owner, 2026-11-29"
+    sources: ["https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions, retrieved 2026-11-29"]
+    quotes:
+      - source: "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions"
+        retrieved: "2026-11-29"
+        text: "Use implicit typing for local variables when the type of the variable is obvious from the right side of the assignment."
+      - source: "https://learn.microsoft.com/dotnet/csharp/fundamentals/coding-style/coding-conventions"
+        retrieved: "2026-11-29"
+        text: "Use implicit typing for the loop variable in for loops."
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "code review: no analyzer setting asks for var only where the type is obvious without also failing a target-typed new, which STY-007 asks for"
     scope: core
     paths: ["**/*.cs"]
 ---

@@ -73,7 +73,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2016, retrieved 2026-11-07"
       - "ADR-0009"
-    rules: [STY-001, STY-002, STY-003, STY-004, STY-005, STY-013, STY-006, STY-007, STY-014, STY-008, STY-018, STY-015, STY-009, STY-010, STY-016, STY-011, STY-017, STY-012, CRF-008, CRF-010, CRF-019, ASP-001, ASP-016, BLZ-002, BLZ-003, BLZ-006, CS-002, CS-003, CS-004, CS-005, CS-006, CS-007, CS-008, CS-009, CS-010, CS-011, CS-014, CS-015, CS-016, CS-017, CS-018, CS-019, CS-020, CS-021, CS-025]
+    rules: [STY-001, STY-002, STY-019, STY-003, STY-004, STY-005, STY-013, STY-006, STY-007, STY-014, STY-008, STY-018, STY-015, STY-009, STY-010, STY-016, STY-011, STY-017, STY-012, CRF-008, CRF-010, CRF-019, ASP-001, ASP-016, BLZ-002, BLZ-003, BLZ-006, CS-002, CS-003, CS-004, CS-005, CS-006, CS-007, CS-008, CS-009, CS-010, CS-011, CS-014, CS-015, CS-016, CS-017, CS-018, CS-019, CS-020, CS-021, CS-025]
     gaps:
       - id: GAP-021
         gap: "CA1014 (mark assemblies CLS-compliant), a rule latest-all leaves off, is still off, though STY-003 says every rule is on. Declaring CLS compliance makes the compiler check it, and the sample then breaks it in 48 places; whether apps should declare it is a decision of its own. Microsoft's code analysis overview (https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview) says the eleven rules it lists as left off by latest-all, CA1014 among them, might be deprecated in a future version. Closed by ADR-0049, which found the 48 counted each diagnostic twice (24 places then, 32 by the time it was decided): CA1014 is on, and Directory.Build.props declares every assembly not CLS-compliant, as Microsoft's CA1014 page advises for an assembly that isn't meant to be; a library published for other .NET languages declares CLSCompliant(true) instead."
@@ -335,7 +335,7 @@ Each area in the front matter above has:
 | Architecture | 29 | 15 | 14 | 0 | 10 | 19 | 4 |
 | Craft | 21 | 15 | 6 | 0 | 12 | 9 | 0 |
 | Proportion | 3 | 3 | 0 | 0 | 1 | 2 | 0 |
-| Code | 45 | 21 | 24 | 0 | 15 | 30 | 0 |
+| Code | 46 | 21 | 25 | 0 | 15 | 31 | 0 |
 | Tests | 14 | 9 | 5 | 0 | 6 | 8 | 2 |
 | Security | 55 | 43 | 12 | 0 | 14 | 41 | 2 |
 | Reliability | 40 | 25 | 14 | 1 | 8 | 32 | 1 |
@@ -348,14 +348,14 @@ Each area in the front matter above has:
 | UI and accessibility | 9 | 4 | 5 | 0 | 3 | 6 | 1 |
 | Process | 17 | 17 | 0 | 0 | 6 | 11 | 0 |
 
-**Overall:** 292 rules in force (183 must, 108 should, 1 consider), 92 checked by a tool and 200 advisory; 16 open gaps.
+**Overall:** 293 rules in force (183 must, 109 should, 1 consider), 92 checked by a tool and 201 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
-| Core (every app type) | 168 | 113 | 54 | 1 |
-| ASP.NET Core Web API | 240 | 158 | 81 | 1 |
-| Blazor Web App | 259 | 165 | 93 | 1 |
-| .NET MAUI | 192 | 122 | 69 | 1 |
+| Core (every app type) | 169 | 113 | 55 | 1 |
+| ASP.NET Core Web API | 241 | 158 | 82 | 1 |
+| Blazor Web App | 260 | 165 | 94 | 1 |
+| .NET MAUI | 193 | 122 | 70 | 1 |
 
 Open gaps:
 
