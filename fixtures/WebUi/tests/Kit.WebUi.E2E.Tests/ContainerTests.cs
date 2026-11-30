@@ -9,8 +9,8 @@ namespace Kit.WebUi.E2E.Tests;
 /// A test that starts a container of its own, from a project that uses Playwright (GAP-047). The shared CI runs every
 /// test project of such a solution inside the Playwright image (ADR-0061), so an app's Testcontainers tests for its
 /// database run there too. This proves they can: Testcontainers reaches the runner's Docker through its socket, starts
-/// its resource reaper (Ryuk) and the container, and finds the container's port on localhost, which the image runner
-/// sets as TESTCONTAINERS_HOST_OVERRIDE.
+/// its resource reaper (Ryuk) and the container, and finds the container's port itself, from the image's own network.
+/// The image keeps that network apart from the runner's, which each container a test starts changes.
 /// </summary>
 public sealed class ContainerTests
 {
