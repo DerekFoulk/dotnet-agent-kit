@@ -879,8 +879,8 @@ Describe 'Agent configuration' {
 
         # Owner, 2026-11-28: his yes only for a change to the hard limits (he called them "the floor"); every other
         # guardrail change merges in auto mode with its undo on the PR. His yes holds while the PR's own change to the hard
-        # limits stays as he saw it. "Floor" already names what's never overridden in "Whose rules win", so the kit says
-        # "hard limits" (review round 1 of ADR-0100's PR).
+        # limits stays as he saw it. The kit says "hard limits", not "the floor", which once named a layer of "Whose rules
+        # win" (review round 1 of ADR-0100's PR; that layer was dropped on 2026-11-29, ADR-0090 decision 16).
         It 'AGENTS.md "Working modes" asks the owner''s yes only for a change to the hard limits, and names them' {
             $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
             $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
