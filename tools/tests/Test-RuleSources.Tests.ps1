@@ -910,6 +910,9 @@ conditions:
             @{ Case = 'with no origin'; Override = @{}; Remove = @('origin'); Expected = "*proposal*missing 'origin'*" }
             @{ Case = 'whose origin part has no proposed date'; Override = @{ origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = 'PR 89' }) }; Remove = @(); Expected = "*proposed 'PR 89'*YYYY-MM-DD, where*" }
             @{ Case = 'whose id a rule uses'; Override = @{ id = 'GIT-001' }; Remove = @(); Expected = "*GIT-001*already used*git.md*" }
+            @{ Case = 'whose origin isn''t a list'; Override = @{ origin = 'an agent' }; Remove = @(); Expected = "*proposal's origin must be a list*" }
+            @{ Case = 'whose origin part isn''t an agent''s'; Override = @{ origin = @([ordered]@{ part = 'p'; by = 'owner'; proposed = '2026-11-15, PR 89' }) }; Remove = @(); Expected = "*proposal's origin part*by 'owner'*agent*" }
+            @{ Case = 'whose origin part has no part'; Override = @{ origin = @([ordered]@{ by = 'agent'; proposed = '2026-11-15, PR 89' }) }; Remove = @(); Expected = "*proposal's origin part has no 'part'*" }
         ) {
             New-ProposalsFile -Proposals @(New-Proposal -Override $Override -Remove $Remove)
 
