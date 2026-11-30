@@ -1573,6 +1573,37 @@ Describe 'Get-CommandGuardDecision after review round 6 of the GAP-051 follow-up
     }
 }
 
+Describe 'Get-CommandGuardDecision after review round 9 of the GAP-051 follow-up' {
+    # B1 and B7: a built word after git's or gh's valued option can split into the subcommand, and pwsh takes its
+    # script after any of its options.
+    It 'asks in <Tool> for <Command>, whose subcommand or script a built word can make' -ForEach @(
+        @{ Tool = 'Bash'; Command = "x='. reset --hard'; git -C `$x" }
+        @{ Tool = 'Bash'; Command = 'gh -R $x' }
+        @{ Tool = 'PowerShell'; Command = "`$x = '.','reset','--hard'; git -C `$x" }
+        @{ Tool = 'PowerShell'; Command = 'gh -R $x' }
+        @{ Tool = 'Bash'; Command = 'pwsh -ExecutionPolicy Bypass -NoProfile "./tools$r"' }
+        @{ Tool = 'Bash'; Command = 'pwsh -WindowStyle Hidden -NoLogo "./tools$r/x.ps1"' }
+    ) {
+        Get-KitDecision -Tool $Tool -Command $Command | Should -Match $script:AskedForAReason
+    }
+
+    # B2 to B7b: a Bash value an input can change past the guard's reading: a built program, arithmetic or an integer
+    # variable that assigns IFS, an extglob, an alias, a cd that fails, or a loop field that splits.
+    It 'asks for <Command>, whose Bash value isn''t the text it reads' -ForEach @(
+        @{ Command = 'c=eval; d=R=-XDELETE; R=o; $c $d; gh api repos/o/r $R' }
+        @{ Command = 'c=declare; d=r=--force; r=x; $c $d; git push origin $r' }
+        @{ Command = 'x=I; y=FS; r=reset3--hard; RANDOM=$x$y=3; git $r' }
+        @{ Command = 'r=reset3--hard; read z < val.txt; [[ -v a[z] ]]; git $r' }
+        @{ Command = "r='!(zz)'; shopt -s extglob; git push origin `$r" }
+        @{ Command = "r=x`nshopt -s expand_aliases; alias s='r=--hard'`ns`ngit reset `$r" }
+        @{ Command = 'r=--force; cd /nonexist && r=x; git push origin $r' }
+        @{ Command = "touch 'a --force'; for b in `$(echo '*'); do git push origin x`$b; done" }
+        @{ Command = "HOME='/a --force'; for b in ~; do git push origin x`$b; done" }
+    ) {
+        Get-KitDecision -Tool 'Bash' -Command $Command | Should -Match $script:AskedForAReason
+    }
+}
+
 Describe 'Get-CommandGuardDecision after review round 7 of the GAP-051 follow-up' {
     # B1, B2 and B5: a command between a lister and its reader that makes new objects, a filter or path the guard
     # can't read as written, and a script the input runs, which can set its caller's variables.
