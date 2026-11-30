@@ -912,6 +912,20 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
     }
 
+    # Review round 2, B4: an input that defines an alias or a function can give a name the guard trusts (Write-Output,
+    # Join-Path, pwd) to a command that reads files, so none of those exceptions holds in it.
+    It 'asks for <Command>, which gives a trusted name to another command' -ForEach @(
+        @{ Command = "Set-Alias Write-Output Get-Content; Write-Output ('./.e' + 'nv')" }
+        @{ Command = "sal echo Get-Content; echo ('.e' + 'nv')" }
+        @{ Command = "function Join-Path { Get-Content @args }; Join-Path ('.e' + 'nv')" }
+        @{ Command = 'New-Alias pwd Get-Content -Force; git commit -m (pwd)' }
+        @{ Command = "nal gl Get-Content; git commit -m (gl)" }
+        @{ Command = "`${function:Join-Path} = { Get-Content @args }; Join-Path ('.e' + 'nv')" }
+        @{ Command = "Set-Item alias:Write-Output Get-Content; Write-Output ('.e' + 'nv')" }
+    ) {
+        Get-KitReadDecision -Tool 'PowerShell' -Command $Command | Should -Match $script:AskedForAReason
+    }
+
     # Review round 2, S3: a variable that code builds, not a constant, can hold a denied file's path.
     It 'asks for <Command>, whose path is a variable code built' -ForEach @(
         @{ Command = "`$path = ""`$HOME/.ssh/id_rsa""; Get-Content `$path" }
