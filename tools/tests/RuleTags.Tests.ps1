@@ -153,6 +153,7 @@ Describe 'Rule traits and tags' {
     # The lists themselves, as the tests above get them, so a parse break that empties one fails here.
     It 'reads the rules a test names from the gates, so the tests above can''t pass by finding none' -ForEach @(@{ Warn = $warnThroughTests; Delegated = $delegations }) {
         $Warn.Count | Should -BeGreaterOrEqual 5
-        $Delegated.Count | Should -BeGreaterOrEqual 4
+        # Three since the owner's policy of 2026-11-29 moved a delegating must rule to a proposal.
+        $Delegated.Count | Should -BeGreaterOrEqual 3
     }
 }

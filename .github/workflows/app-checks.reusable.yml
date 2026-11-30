@@ -98,7 +98,7 @@ jobs:
             'No docs/adr in this repo; nothing to check.'
           }
 
-      # Every app gets docs/architecture/modules.md from the kit's template, so a missing or empty diagram fails (ARC-013).
+      # Every app gets docs/architecture/modules.md from the kit's template, so a missing or empty diagram fails (ARC-021).
       - name: Architecture diagram
         env:
           KIT: ${{ steps.kit.outputs.path }}

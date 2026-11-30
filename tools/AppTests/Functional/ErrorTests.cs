@@ -19,6 +19,7 @@ public sealed class ErrorTests
 
     [Theory]
     [EachHost]
+    [Trait("Rule", "API-002")]
     public async Task ARouteThatDoesNotExistIsANotFoundProblem(string host)
     {
         Assert.SkipUnless(AppHost.Named(host).ServesHttpApi, AppHost.NoHttpApi);
@@ -33,6 +34,8 @@ public sealed class ErrorTests
 
     [Theory]
     [EachHost]
+    [Trait("Rule", "API-010")]
+    [Trait("Rule", "API-002")]
     public async Task AnUnhandledErrorIsAProblemWithoutItsDetailsInProduction(string host)
     {
         Assert.SkipUnless(AppHost.Named(host).ServesHttpApi, AppHost.NoHttpApi);

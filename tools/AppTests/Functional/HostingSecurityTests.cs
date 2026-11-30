@@ -9,7 +9,9 @@ namespace Kit.AppTests.Functional;
 /// <summary>
 /// Microsoft's Kestrel production security checklist, the parts every app applies the same way (SEC-011): host
 /// filtering, HSTS, no CORS unless an origin is named, a request body cap well under the 30 MB default, and no Server
-/// header. The rate limit's settings are the app's own, so its own tests check it.
+/// header. The rate limit's settings are the app's own, so its own tests check it. Each test names the rules it checks
+/// (ADR-0090 decision 13): host filtering and the Server header are SEC-021's, a must, so they fail; HSTS is SEC-027's,
+/// a should, so it warns; and the CORS preflight and the 1 MB body cap are only proposal SEC-011's, so they're skipped.
 /// </summary>
 public sealed class HostingSecurityTests
 {
@@ -18,6 +20,8 @@ public sealed class HostingSecurityTests
 
     [Theory]
     [EachHost]
+    [Trait("Rule", "SEC-021")]
+    [Trait("Rule", "SEC-011")]
     public async Task ARequestForAnotherHostIsRejectedInProduction(string host)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production);
@@ -33,6 +37,8 @@ public sealed class HostingSecurityTests
     // UseHsts leaves localhost out, so the request names a host a deployment would allow.
     [Theory]
     [EachHost]
+    [Trait("Rule", "SEC-027")]
+    [Trait("Rule", "SEC-011")]
     public async Task AnHttpsResponseCarriesHstsInProduction(string host)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production, new Dictionary<string, string> { ["AllowedHosts"] = AllowedHost });
@@ -46,6 +52,7 @@ public sealed class HostingSecurityTests
 
     [Theory]
     [EachHost]
+    [Trait("Rule", "SEC-011")]
     public async Task ACrossOriginPreflightGetsNoPermission(string host)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production);
@@ -61,13 +68,26 @@ public sealed class HostingSecurityTests
 
     [Theory]
     [EachHost]
-    public void KestrelSendsNoServerHeaderAndCapsTheRequestBody(string host)
+    [Trait("Rule", "SEC-021")]
+    [Trait("Rule", "SEC-011")]
+    public void KestrelSendsNoServerHeader(string host)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production);
 
         KestrelServerOptions kestrel = app.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
 
         kestrel.AddServerHeader.Should().BeFalse("SEC-011: set AddServerHeader to false in ConfigureKestrel, so responses don't name the server");
+    }
+
+    [Theory]
+    [EachHost]
+    [Trait("Rule", "SEC-011")]
+    public void KestrelCapsTheRequestBody(string host)
+    {
+        using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production);
+
+        KestrelServerOptions kestrel = app.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value;
+
         kestrel.Limits.MaxRequestBodySize.Should().BeLessThanOrEqualTo(1024 * 1024, "SEC-011: set Limits.MaxRequestBodySize to 1 MB or less in ConfigureKestrel, well under the 30 MB default");
     }
 }

@@ -43,7 +43,7 @@ Accepted by the owner, 2026-11-28, item by item. Item 7, the yes: "Yes only for 
 
 ## Consequences
 
-- The kit calls the owner's "floor" **the hard limits**. "Whose rules win" already names its top layer Floor: legal, safety, security, privacy and license compliance, "never overridden". The owner's floor is what an agent may change only with his yes, so one word for both would contradict itself.
+- The kit calls the owner's "floor" **the hard limits**. "Whose rules win" already names its top layer Floor: legal, safety, security, privacy and license compliance, "never overridden". The owner's floor is what an agent may change only with his yes, so one word for both would contradict itself. (Update, 2026-11-29: "Whose rules win" has no floor layer any more, ADR-0090 decision 16; the hard limits keep their name.)
 - `AGENTS.md` "Working modes" names the hard limits and the other guardrails. "Always ask" asks before merging a change to the hard limits, and before removing or weakening a required CI check or a secret scan. A check that isn't required and scans no secrets is another guardrail. GIT-003 and SEC-003 say the same.
 - `finish-work` step 2 runs at most three rounds, then asks the owner to decide what's still open. Step 4 doesn't wait for mutation testing. Step 5 accepts `UNSTABLE` when only mutation runs are failing or pending. It holds a change to the hard limits for his yes, with the comparison above, and puts every other guardrail change's undo on the PR.
 - DOD-003 ends the reviews at a clean round or after the third.

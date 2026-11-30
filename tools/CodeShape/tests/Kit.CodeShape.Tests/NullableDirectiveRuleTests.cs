@@ -1,6 +1,6 @@
 namespace Kit.CodeShape.Tests;
 
-// The nullable migration page's end state: nullable is on in the project and no file changes it (STY-005).
+// The nullable migration page's end state: nullable is on in the project and no file changes it (STY-013).
 public sealed class NullableDirectiveRuleTests
 {
     [Theory]
@@ -14,7 +14,7 @@ public sealed class NullableDirectiveRuleTests
                 Path = "Legacy.cs",
                 Line = 2,
                 Column = 1,
-                Message = "#nullable changes the nullable context the project sets; nullable stays on in every file (STY-005).",
+                Message = "#nullable changes the nullable context the project sets; nullable stays on in every file (STY-013).",
             });
 
     // Review 1: EF Core writes #nullable disable into every migration it generates, marking only the designer

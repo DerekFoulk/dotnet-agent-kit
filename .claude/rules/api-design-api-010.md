@@ -8,3 +8,4 @@ paths:
 # API design
 
 - API-010 (must): In non-development environments, use the exception handler middleware to produce an error payload. Don't enable the Developer Exception Page unless the app is running in the Development environment, and don't share detailed exception information publicly when the app runs in production.
+- API-014 (should): Custom exception handlers or IExceptionHandler implementations (ASP.NET Core 8 and later) that override the response should still ensure BadHttpRequestException.StatusCode is preserved, so client errors aren't reported as server failures.

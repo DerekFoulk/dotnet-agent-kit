@@ -9,12 +9,14 @@
     in docs/adr) or "<URL>, retrieved YYYY-MM-DD". Basis 'authority' needs a URL source and 'preference' an
     owner or ADR source. Enforcement is a list of parts, each with kind (gate or advisory), in (kit, app or
     both) and how (ADR-0063). Ids are unique.
-    ADR-0082: an authority rule cites pages only (URLs), has layer outside or floor, and stores quotes: for each
+    ADR-0082: an authority rule cites pages only (URLs), has layer outside, and stores quotes: for each
     cited page, the page's own words with that source's URL and retrieval date, one contiguous passage each. A
-    preference has layer owner or floor. Every rule in force names its scope: core, or app types from app-types.yml in
+    preference, a kit default, has layer owner. There is no floor layer (ADR-0090 decision 16). Every rule in force names its scope: core, or app types from app-types.yml in
     the same folder (never every one; ADR-0084).
     ADR-0090: every rule in force has a strength, must, should or consider. An authority must needs a must-word in a
-    quote, and a kit (preference) must needs ratified, the owner's move to must.
+    quote, and a kit (preference) must needs ratified, the owner's move to must, or an origin (decision 17): each part
+    the owner's own words, or an agent's part with when and where he approved it. Agents' proposals in docs/proposals
+    are checked too: a strength from their wording, an origin, no enforcement, and an id no rule uses.
     Exit code: 0 when every rule is traceable, otherwise 1.
 
 .EXAMPLE
@@ -23,7 +25,8 @@
 [CmdletBinding()]
 param(
     [string] $StandardsPath,
-    [string] $AdrPath
+    [string] $AdrPath,
+    [string] $ProposalsPath
 )
 
 Set-StrictMode -Version Latest
@@ -36,7 +39,8 @@ Import-Module -Name (Join-Path $PSScriptRoot 'KitFrontMatter.psm1') -Force
 
 $script:RequiredFields = 'id', 'statement', 'layer', 'basis', 'status', 'sources', 'enforcement'
 $script:AllowedValues = [ordered]@{
-    layer  = 'floor', 'owner', 'outside'
+    # ADR-0090 decision 16 (the owner, 2026-11-29): owner is the kit's defaults, outside the quoted authorities; no floor.
+    layer  = 'owner', 'outside'
     basis  = 'authority', 'preference'
     # ADR-0090: strength replaces 'proposed'; a rule is in force (accepted) or retired.
     status = 'accepted', 'retired'
@@ -140,22 +144,69 @@ function Get-StrengthProblem {
     }
 }
 
-# ADR-0082: layer says whose rule it is. An authority's rule is the outside layer and a preference is the owner's;
-# a floor rule (law, safety, security, privacy, licenses) can be either.
-$script:LayersForBasis = @{ authority = @('outside', 'floor'); preference = @('owner', 'floor') }
+# ADR-0082: layer says whose rule it is. An authority's rule is the outside layer and a preference is the kit's default,
+# the owner layer (ADR-0090 decision 16).
+$script:LayersForBasis = @{ authority = @('outside'); preference = @('owner') }
+
+# ADR-0090 decision 17: a kit default says where each of its parts came from. An owner part quotes his words and says
+# when and where ("YYYY-MM-DD, where"), on a day one of the rule's 'owner, YYYY-MM-DD' sources names (CRF-003); an agent
+# part says when and where he adopted it, and quotes his adopting words. The owner, 2026-11-29: approving or merging a
+# pull request, or a blanket answer, isn't adopting a rule, so an agent part without his words is a proposal instead.
+function Get-OriginProblem {
+    param([Parameter(Mandatory)] [System.Collections.IDictionary] $Rule)
+
+    if (-not $Rule.Contains('origin')) { return }
+    $origin = $Rule['origin']
+    if ($origin -is [string] -or $origin -is [System.Collections.IDictionary] -or $origin -isnot [System.Collections.IEnumerable]) {
+        return "origin must be a list of parts, each with part, by (owner or agent), and words and said, or approved (ADR-0090 decision 17)"
+    }
+    $ownerDays = @(@($(if ($Rule.Contains('sources')) { $Rule['sources'] })) | ForEach-Object { "$_" } | Where-Object { $_ -match '^owner, (\S+)$' } | ForEach-Object { $_ -replace '^owner, ', '' })
+    foreach ($part in @($origin)) {
+        if ($part -isnot [System.Collections.IDictionary]) {
+            "origin part '$part' must have part, by, and words and said, or approved"
+            continue
+        }
+        if ("$($part['part'])" -notmatch '\S') { "an origin part has no 'part': what this part of the rule says" }
+        $by = "$($part['by'])"
+        $words = "$($part['words'])" -match '\S'
+        if ($by -ceq 'owner') {
+            if (-not $words) { "an owner part has no 'words': the owner's own words, verbatim" }
+            $said = "$($part['said'])"
+            if ($said -notmatch '\S') { "an owner part has no 'said': when and where he said it, as 'YYYY-MM-DD, where'" }
+            elseif ($said -notmatch '^(\S+), \S' -or -not (Test-IsoDate $Matches[1])) { "an owner part's said '$said' must read 'YYYY-MM-DD, where'" }
+            elseif ($Matches[1] -notin $ownerDays) { "an owner part is said $($Matches[1]), but no 'owner, $($Matches[1])' is among the rule's sources" }
+        }
+        elseif ($by -ceq 'agent') {
+            $approved = "$($part['approved'])"
+            if ($approved -notmatch '\S') { "an agent part has no 'approved': when and where the owner approved it, as 'YYYY-MM-DD, where'" }
+            elseif ($approved -notmatch '^(\S+), \S' -or -not (Test-IsoDate $Matches[1])) { "an agent part's approved '$approved' must read 'YYYY-MM-DD, where'" }
+            elseif (-not $words) {
+                "an agent part has no 'words': the owner's own words adopting this part; approving or merging a pull request, or a blanket answer, isn't adopting it, so without them the part is a proposal (docs/proposals/, ADR-0090 decision 17)"
+            }
+        }
+        else { "an origin part is by '$by', which must be owner or agent" }
+    }
+}
 
 function Get-RatifiedProblem {
     param([Parameter(Mandatory)] [System.Collections.IDictionary] $Rule, [Parameter(Mandatory)] [string] $AdrPath)
 
     $hasRatified = $Rule.Contains('ratified') -and "$($Rule['ratified'])" -match '\S'
+    # ADR-0090 decision 17: a traced origin records the owner's approval, so it stands in for ratified.
+    $hasOrigin = $Rule.Contains('origin') -and (Test-Present $Rule['origin'])
+    if (-not $hasRatified -and $hasOrigin) { return }
     if (-not $hasRatified) {
         # ADR-0090: an agent can add a kit rule at should, and only the owner moves one to must.
         if ("$($Rule['basis'])" -eq 'preference' -and "$($Rule['strength'])" -ceq 'must' -and "$($Rule['status'])" -ne 'retired') {
-            "a kit rule at strength must needs ratified: 'owner, YYYY-MM-DD' or 'ADR-NNNN', the owner's move to must, or ADR-0090 for a rule carried over with its origin not yet traced (ADR-0090)"
+            "a kit rule at strength must needs ratified: 'owner, YYYY-MM-DD' or 'ADR-NNNN', the owner's move to must, or an origin with his words or approval (ADR-0090 decision 17)"
         }
         return
     }
     $ratified = "$($Rule['ratified'])"
+    # ADR-0090 decision 17: every carried-over rule's origin is traced, so its marker no longer stands in for one.
+    if ($ratified -ceq 'ADR-0090' -and "$($Rule['status'])" -ne 'retired') {
+        return "ratified: ADR-0090 marked a rule whose origin wasn't traced yet; give its origin instead (ADR-0090 decision 17)"
+    }
     if ($ratified -notmatch '^(owner\b|ADR-\d{4}$)') {
         return "ratified '$ratified' must read 'owner, YYYY-MM-DD' or 'ADR-NNNN'"
     }
@@ -389,6 +440,63 @@ function Get-DiagnosticsProblem {
     if (-not $builds) { "diagnostics are listed, but the rule has no build gate to report them: add a 'build:' gate part, or leave diagnostics out (ADR-0090)" }
 }
 
+# ADR-0090 decision 17: an agent's proposal isn't a rule. It has an id, a statement, a strength from its own wording and
+# an origin saying who proposed it, when and where; it has no enforcement, so no check enforces it until the owner adopts
+# it into a standard. Its id is never a rule's, so adopting it keeps the id.
+function Get-ProposalFileProblem {
+    param([Parameter(Mandatory)] [string] $ProposalsPath, [Parameter(Mandatory)] [hashtable] $Seen)
+
+    if (-not $ProposalsPath -or -not (Test-Path -LiteralPath $ProposalsPath -PathType Container)) { return }
+    foreach ($file in Get-ChildItem -Path $ProposalsPath -Filter '*.md' -File | Sort-Object Name) {
+        $where = "proposals/$($file.Name)"
+        $frontMatter = Read-FrontMatter -Path $file.FullName
+        if ($null -eq $frontMatter -or -not $frontMatter.Contains('proposals') -or -not (Test-Present $frontMatter['proposals'])) {
+            New-Problem -File $where -Message 'front matter has no proposals'
+            continue
+        }
+        foreach ($proposal in @($frontMatter['proposals'])) {
+            $id = if ($proposal -is [System.Collections.IDictionary] -and $proposal.Contains('id')) { "$($proposal['id'])" } else { $null }
+            foreach ($field in 'id', 'statement', 'strength', 'origin') {
+                if ($proposal -isnot [System.Collections.IDictionary] -or -not $proposal.Contains($field) -or -not (Test-Present $proposal[$field])) {
+                    New-Problem -File $where -RuleId $id -Message "proposal is missing '$field'"
+                }
+            }
+            if ($proposal -isnot [System.Collections.IDictionary]) { continue }
+            if ($id) {
+                if ($Seen.ContainsKey($id)) { New-Problem -File $where -RuleId $id -Message "id '$id' is already used in $($Seen[$id])" }
+                else { $Seen[$id] = $where }
+            }
+            if ($proposal.Contains('strength') -and (Test-Present $proposal['strength']) -and "$($proposal['strength'])" -cnotin $script:Strengths) {
+                New-Problem -File $where -RuleId $id -Message "strength '$($proposal['strength'])' must be one of: $($script:Strengths -join ', ') (ADR-0090)"
+            }
+            if ($proposal.Contains('enforcement')) {
+                New-Problem -File $where -RuleId $id -Message 'a proposal has no enforcement: no check enforces it until the owner adopts it into a standard (ADR-0090 decision 17)'
+            }
+            # Not "$origin = if (...)": an if statement's output is enumerated, so a one-part list would become the part.
+            $origin = $null
+            if ($proposal.Contains('origin')) { $origin = $proposal['origin'] }
+            if ($null -ne $origin -and ($origin -is [string] -or $origin -is [System.Collections.IDictionary] -or $origin -isnot [System.Collections.IEnumerable])) {
+                New-Problem -File $where -RuleId $id -Message "a proposal's origin must be a list of parts, each with part, by: agent and proposed"
+                continue
+            }
+            foreach ($part in @($origin | Where-Object { $null -ne $_ })) {
+                if ($part -isnot [System.Collections.IDictionary]) {
+                    New-Problem -File $where -RuleId $id -Message "a proposal's origin part '$part' must have part, by: agent and proposed"
+                    continue
+                }
+                if ("$($part['part'])" -notmatch '\S') { New-Problem -File $where -RuleId $id -Message "a proposal's origin part has no 'part': what it proposes" }
+                if ("$($part['by'])" -cne 'agent') {
+                    New-Problem -File $where -RuleId $id -Message "a proposal's origin part is by '$($part['by'])', but a proposal is an agent's: a part in the owner's words is a kit default in a standard"
+                }
+                $proposed = "$($part['proposed'])"
+                if ($proposed -notmatch '^(\S+), \S' -or -not (Test-IsoDate $Matches[1])) {
+                    New-Problem -File $where -RuleId $id -Message "a proposal's origin part proposed '$proposed' must read 'YYYY-MM-DD, where'"
+                }
+            }
+        }
+    }
+}
+
 function New-Problem {
     param([string] $File, [string] $RuleId, [string] $Message)
     [pscustomobject]@{ File = $File; RuleId = $RuleId; Message = $Message }
@@ -397,7 +505,8 @@ function New-Problem {
 function Get-RuleSourceProblem {
     param(
         [Parameter(Mandatory)] [string] $StandardsPath,
-        [Parameter(Mandatory)] [string] $AdrPath
+        [Parameter(Mandatory)] [string] $AdrPath,
+        [string] $ProposalsPath
     )
 
     $appTypes = Read-AppType -StandardsPath $StandardsPath
@@ -433,7 +542,9 @@ function Get-RuleSourceProblem {
             }
             foreach ($field in $script:AllowedValues.Keys) {
                 if ($rule.Contains($field) -and (Test-Present $rule[$field]) -and "$($rule[$field])" -notin $script:AllowedValues[$field]) {
-                    $replaced = if ($field -eq 'status' -and "$($rule[$field])" -eq 'proposed') { ": strength replaced it, so a rule in force is accepted, at the strength its source's words give (ADR-0090)" } else { '' }
+                    $replaced = if ($field -eq 'status' -and "$($rule[$field])" -eq 'proposed') { ": strength replaced it, so a rule in force is accepted, at the strength its source's words give (ADR-0090)" }
+                    elseif ($field -eq 'layer' -and "$($rule[$field])" -eq 'floor') { ": there is no floor layer; a developer's preferences rank above the kit's defaults, which rank above the authorities (ADR-0090 decision 16)" }
+                    else { '' }
                     New-Problem -File $file.Name -RuleId $ruleId -Message "$field '$($rule[$field])' must be one of: $($script:AllowedValues[$field] -join ', ')$replaced"
                 }
             }
@@ -468,6 +579,9 @@ function Get-RuleSourceProblem {
             foreach ($message in @(Get-StrengthProblem -Rule $rule)) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message
             }
+            foreach ($message in @(Get-OriginProblem -Rule $rule)) {
+                New-Problem -File $file.Name -RuleId $ruleId -Message $message
+            }
             foreach ($message in @(Get-RatifiedProblem -Rule $rule -AdrPath $AdrPath)) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message
             }
@@ -484,16 +598,18 @@ function Get-RuleSourceProblem {
             }
         }
     }
+    if ($ProposalsPath) { Get-ProposalFileProblem -ProposalsPath $ProposalsPath -Seen $seen }
 }
 
 # Prints every problem and returns 0 when every rule is traceable, otherwise 1.
 function Invoke-RuleSourceCheck {
     param(
         [Parameter(Mandatory)] [string] $StandardsPath,
-        [Parameter(Mandatory)] [string] $AdrPath
+        [Parameter(Mandatory)] [string] $AdrPath,
+        [string] $ProposalsPath
     )
 
-    $problems = @(Get-RuleSourceProblem -StandardsPath $StandardsPath -AdrPath $AdrPath)
+    $problems = @(Get-RuleSourceProblem -StandardsPath $StandardsPath -AdrPath $AdrPath -ProposalsPath $ProposalsPath)
     foreach ($problem in $problems) {
         $where = if ($problem.RuleId) { "$($problem.File) $($problem.RuleId)" } else { $problem.File }
         Write-Host "  $where`: $($problem.Message)" -ForegroundColor Red
@@ -518,5 +634,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     $repoRoot = Split-Path -Path $PSScriptRoot -Parent
     if (-not $StandardsPath) { $StandardsPath = Join-Path $repoRoot 'docs' 'standards' }
     if (-not $AdrPath) { $AdrPath = Join-Path $repoRoot 'docs' 'adr' }
-    exit (Invoke-RuleSourceCheck -StandardsPath $StandardsPath -AdrPath $AdrPath)
+    # ADR-0090 decision 17: agents' proposals, beside the standards; an app has none, so a missing folder is skipped.
+    if (-not $ProposalsPath) { $ProposalsPath = Join-Path $repoRoot 'docs' 'proposals' }
+    exit (Invoke-RuleSourceCheck -StandardsPath $StandardsPath -AdrPath $AdrPath -ProposalsPath $ProposalsPath)
 }

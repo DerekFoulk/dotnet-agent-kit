@@ -2,8 +2,8 @@ using System.Reflection;
 
 namespace Kit.AppTests.Architecture;
 
-/// <summary>Clean Architecture: each layer depends only inward, toward the domain (ARC-001, CRF-006).</summary>
-[Trait("Rule", "ARC-001")]
+/// <summary>Clean Architecture: each layer depends only inward, toward the domain (ARC-016; proposals ARC-001 and CRF-006).</summary>
+[Trait("Rule", "ARC-016")]
 [Trait("Rule", "CRF-006")]
 [Trait("Rule", "CRF-017")]
 public sealed class LayerTests

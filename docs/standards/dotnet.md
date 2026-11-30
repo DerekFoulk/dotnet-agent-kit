@@ -17,7 +17,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks how a client that needs more than one resilience handler adds them (OPS-008 and OPS-003 cover the single standard handler)"
+        how: "code review checks how a client that needs more than one resilience handler adds them (OPS-008 and proposal OPS-018 cover the single standard handler)"
     paths: ["**/*.cs"]
 ---
 

@@ -54,7 +54,7 @@ Describe 'Test-CodeShape.ps1' {
             $result = Invoke-CodeShapeCheck -Solution (Join-Path $script:fixtures 'Tidy.slnx') -KitRoot $script:kitRoot
 
             $result.ExitCode | Should -Be 0
-            $result.Output | Should -Be 'Code shape (CRF-011, STY-005): 1 project, 1 file, no findings.'
+            $result.Output | Should -Be 'Code shape (CRF-011, STY-013, STY-005): 1 project, 1 file, no findings.'
         }
 
         # Review 1 of GAP-019: a tool that doesn't build is a broken check, not a finding in the code.
@@ -70,11 +70,11 @@ Describe 'Test-CodeShape.ps1' {
         BeforeAll {
             function New-StrengthFile([string] $Crf011) {
                 $path = Join-Path $TestDrive "rule-strength-$(New-Guid).json"
-                Set-Content -LiteralPath $path -Value "{ ""CRF-011"": { ""strength"": ""$Crf011"", ""scope"": [""core""], ""when"": [] }, ""STY-005"": { ""strength"": ""must"", ""scope"": [""core""], ""when"": [] } }"
+                Set-Content -LiteralPath $path -Value "{ ""CRF-011"": { ""strength"": ""$Crf011"", ""scope"": [""core""], ""when"": [] }, ""STY-013"": { ""strength"": ""must"", ""scope"": [""core""], ""when"": [] } }"
                 $path
             }
             $script:shapeLine = 'C:\app\Deep.cs(7,74): error CRF011: Run nests 5 levels deep; the limit is 3 (CRF-011). [C:\app\Deep.csproj]'
-            $script:nullableLine = 'C:\app\Deep.cs(1,1): error STY005: The #nullable directive is not allowed (STY-005). [C:\app\Deep.csproj]'
+            $script:nullableLine = 'C:\app\Deep.cs(1,1): error STY013: #nullable changes the nullable context the project sets; nullable stays on in every file (STY-013). [C:\app\Deep.csproj]'
         }
 
         BeforeEach {
@@ -96,7 +96,7 @@ Describe 'Test-CodeShape.ps1' {
             New-Item -ItemType Directory -Path (Join-Path $workspace 'docs') | Out-Null
             Set-Content -LiteralPath (Join-Path $workspace 'docs' 'app-profile.md') -Value 'App types: maui'
             $strengths = Join-Path $TestDrive "rule-strength-$(New-Guid).json"
-            Set-Content -LiteralPath $strengths -Value '{ "CRF-011": { "strength": "must", "scope": ["web-api"], "when": [] }, "STY-005": { "strength": "must", "scope": ["core"], "when": [] } }'
+            Set-Content -LiteralPath $strengths -Value '{ "CRF-011": { "strength": "must", "scope": ["web-api"], "when": [] }, "STY-013": { "strength": "must", "scope": ["core"], "when": [] } }'
             $saved = $env:GITHUB_WORKSPACE
             try { $env:GITHUB_WORKSPACE = $workspace; $result = Write-CodeShapeResult -ExitCode 1 -Output $script:shapeLine -RuleStrengthPath $strengths }
             finally { $env:GITHUB_WORKSPACE = $saved }
@@ -105,14 +105,14 @@ Describe 'Test-CodeShape.ps1' {
             Should -Invoke Write-Host -Times 0 -ParameterFilter { "$Object" -match 'should rule' }
         }
         It 'names the not-judged findings beside <Case>' -ForEach @(
-            @{ Case = 'a failing one'; Sty005 = 'must'; Exit = 1; Expected = "1 code shape finding\(s\) fail the check; 1 more not judged, because their rule doesn't apply to this app" }
-            @{ Case = 'a warning'; Sty005 = 'should'; Exit = 0; Expected = "1 code shape finding\(s\), shown as warnings.*; 1 more not judged, because their rule doesn't apply to this app" }
+            @{ Case = 'a failing one'; Sty013 = 'must'; Exit = 1; Expected = "1 code shape finding\(s\) fail the check; 1 more not judged, because their rule doesn't apply to this app" }
+            @{ Case = 'a warning'; Sty013 = 'should'; Exit = 0; Expected = "1 code shape finding\(s\), shown as warnings.*; 1 more not judged, because their rule doesn't apply to this app" }
         ) {
             $workspace = Join-Path $TestDrive "workspace-$(New-Guid)"
             New-Item -ItemType Directory -Path (Join-Path $workspace 'docs') | Out-Null
             Set-Content -LiteralPath (Join-Path $workspace 'docs' 'app-profile.md') -Value 'App types: maui'
             $strengths = Join-Path $TestDrive "rule-strength-$(New-Guid).json"
-            Set-Content -LiteralPath $strengths -Value "{ ""CRF-011"": { ""strength"": ""must"", ""scope"": [""web-api""], ""when"": [] }, ""STY-005"": { ""strength"": ""$Sty005"", ""scope"": [""core""], ""when"": [] } }"
+            Set-Content -LiteralPath $strengths -Value "{ ""CRF-011"": { ""strength"": ""must"", ""scope"": [""web-api""], ""when"": [] }, ""STY-013"": { ""strength"": ""$Sty013"", ""scope"": [""core""], ""when"": [] } }"
             $saved = $env:GITHUB_WORKSPACE
             try { $env:GITHUB_WORKSPACE = $workspace; $result = Write-CodeShapeResult -ExitCode 1 -Output "$script:shapeLine`n$script:nullableLine" -RuleStrengthPath $strengths }
             finally { $env:GITHUB_WORKSPACE = $saved }
@@ -126,7 +126,7 @@ Describe 'Test-CodeShape.ps1' {
             Should -Invoke Write-Host -ModuleName KitRuleStrength -Times 1 -Exactly -ParameterFilter { "$Object" -ceq $script:shapeLine -and $ForegroundColor -eq 'Red' }
         }
 
-        It 'still fails on a STY-005 breach, whose rule is a must, beside a CRF-011 warning' {
+        It 'still fails on a breach of a must rule, here STY-013 in the fixture''s strengths, beside a CRF-011 warning' {
             Write-CodeShapeResult -ExitCode 1 -Output "$script:shapeLine`n$script:nullableLine" -RuleStrengthPath (New-StrengthFile 'should') | Should -Be 1
 
             Should -Invoke Write-Host -ModuleName KitRuleStrength -Times 1 -Exactly -ParameterFilter { "$Object" -ceq $script:nullableLine -and $ForegroundColor -eq 'Red' }
@@ -155,8 +155,8 @@ Describe 'Test-CodeShape.ps1' {
         }
 
         It 'passes through a clean run, and keeps any other exit code the tool gives' {
-            Write-CodeShapeResult -ExitCode 0 -Output 'Code shape (CRF-011, STY-005): 1 project, 1 file, no findings.' -RuleStrengthPath (New-StrengthFile 'should') | Should -Be 0
-            Should -Invoke Write-Host -ParameterFilter { "$Object" -ceq 'Code shape (CRF-011, STY-005): 1 project, 1 file, no findings.' }
+            Write-CodeShapeResult -ExitCode 0 -Output 'Code shape (CRF-011, STY-013, STY-005): 1 project, 1 file, no findings.' -RuleStrengthPath (New-StrengthFile 'should') | Should -Be 0
+            Should -Invoke Write-Host -ParameterFilter { "$Object" -ceq 'Code shape (CRF-011, STY-013, STY-005): 1 project, 1 file, no findings.' }
 
             Write-CodeShapeResult -ExitCode 2 -Output 'Usage: Kit.CodeShape [--files] <manifest.json>' -RuleStrengthPath (New-StrengthFile 'should') | Should -Be 2
         }
@@ -168,7 +168,7 @@ Describe 'Test-CodeShape.ps1' {
 
         It 'reads a finding''s rule from its error code: <Code> is <Rule>' -ForEach @(
             @{ Code = 'CRF011'; Rule = 'CRF-011' }
-            @{ Code = 'STY005'; Rule = 'STY-005' }
+            @{ Code = 'STY013'; Rule = 'STY-013' }
             @{ Code = 'ABC123'; Rule = 'ABC-123' }
         ) {
             ConvertTo-CodeShapeRuleId -Code $Code | Should -BeExactly $Rule
@@ -212,6 +212,26 @@ Describe 'Test-CodeShape.ps1' {
             $exit | Should -Be 0 -Because $output
             $output | Should -Match '(?m)^::warning file=tools/tests/fixtures/CodeShape/Deep/Deep\.cs,line=7,col=74::CRF-011: .*Deep\.cs\(7,74\): error CRF011: Run nests 5 levels deep'
         }
+
+        # A #nullable directive is STY-013's, a should, so it warns (ADR-0090 decision 17). An unlabelled ! and a hand-made
+        # generated marker are STY-005's, agent rules the owner adopted on 2026-11-30 ("Make it and the exemption 'agent
+        # rules'"), a must, so they fail. The kit's own rule-strength.json decides.
+        It 'warns on a #nullable directive (STY-013) and fails an unlabelled ! and a generated marker (STY-005), by the kit''s strengths' {
+            $script = Join-Path $PSScriptRoot '..' 'Test-CodeShape.ps1'
+
+            Push-Location -LiteralPath (Resolve-Path -LiteralPath $script:kitRoot).ProviderPath
+            try {
+                $output = pwsh -NoProfile -File $script -Solution (Join-Path $script:fixtures 'Nullable.slnx') 2>&1 | Out-String
+                $exit = $LASTEXITCODE
+            }
+            finally { Pop-Location }
+
+            $exit | Should -Not -Be 0 -Because $output
+            $output | Should -Match '(?m)^::warning file=tools/tests/fixtures/CodeShape/Nullable/Legacy\.cs,line=3,col=1::STY-013: .*Legacy\.cs\(3,1\): error STY013: #nullable changes'
+            $output | Should -Match 'Legacy\.cs\(8,\d+\): error STY005: The null-forgiving operator needs'
+            $output | Should -Match 'Marked\.g\.cs\(1,1\): error STY005: The file is marked as generated code'
+            $output | Should -Not -Match 'STY021|STY-021'
+        }
     }
 
     Context "CRF-011's numbers" {
@@ -235,7 +255,8 @@ Describe 'Test-CodeShape.ps1' {
         # CRF-008 stated these numbers as aims until the rules audit (D-items, 2026-11-13) left them to CRF-011 alone
         # (CRF-003: one source); a copy in CRF-008 would drift again.
         It "aren't restated in CRF-008" {
-            $craft = Get-Content -Raw (Join-Path $script:kitRoot 'docs/standards/craft.md')
+            # CRF-008 is a proposal since the owner's policy of 2026-11-29.
+            $craft = Get-Content -Raw (Join-Path $script:kitRoot 'docs/proposals/craft.md')
             $statement = [regex]::Match($craft, '(?m)^  - id: CRF-008\r?\n    statement: "(?<s>[^"]+)"').Groups['s'].Value
             $statement | Should -Not -BeNullOrEmpty -Because 'the test must find CRF-008 to check it'
 

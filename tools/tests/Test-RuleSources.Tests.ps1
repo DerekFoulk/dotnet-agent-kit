@@ -152,7 +152,6 @@ conditions:
 
     Context 'values' {
         It 'accepts layer <Layer> and status <Status>' -ForEach @(
-            @{ Layer = 'floor'; Status = 'accepted'; Basis = 'preference' }
             @{ Layer = 'owner'; Status = 'accepted'; Basis = 'preference' }
             @{ Layer = 'outside'; Status = 'retired'; Basis = 'authority' }
         ) {
@@ -325,7 +324,8 @@ conditions:
             $problems[0].Message | Should -BeLike "*basis '$Basis'*layer '$Layer'*"
         }
 
-        It 'accepts layer floor with basis <Basis>' -ForEach @(
+        # ADR-0090 decision 16 (the owner, 2026-11-29): no floor layer; a developer's preferences rank above everything.
+        It 'reports layer floor with basis <Basis>' -ForEach @(
             @{ Basis = 'authority' }
             @{ Basis = 'preference' }
         ) {
@@ -334,7 +334,10 @@ conditions:
                     basis = $Basis; layer = 'floor'; status = 'accepted'; sources = $sources; quotes = New-QuotesFor $sources
                 })
 
-            Get-Problem | Should -BeNullOrEmpty
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike "*layer 'floor'*owner, outside*no floor layer*ADR-0090*"
         }
 
         # The owner's acceptance of an authority rule is recorded, not mixed into its sources.
@@ -390,7 +393,17 @@ conditions:
             $problems = @(Get-Problem)
 
             $problems.Count | Should -Be 1
-            $problems[0].Message | Should -BeLike "*kit rule*must*ratified*owner*ADR-0090*"
+            $problems[0].Message | Should -BeLike "*kit rule*must*ratified*owner*origin*"
+        }
+
+        # ADR-0090 decision 17: the 93 carried-over rules' origins are traced, so the marker for an untraced one is gone.
+        It 'reports a rule in force still ratified by ADR-0090, the marker for an untraced origin' {
+            New-StandardsFile -Rules @(New-Rule -Override @{ strength = 'must'; ratified = 'ADR-0090' })
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike "*ratified: ADR-0090*origin*decision 17*"
         }
 
         It 'reports a kit must ratified by <Ratified>' -ForEach @(
@@ -403,6 +416,39 @@ conditions:
 
             $problems.Count | Should -Be 1
             $problems[0].Message | Should -BeLike "*ratified*$Ratified*"
+        }
+
+        # ADR-0090 decision 17 (the owner, 2026-11-29): a kit default says where each part came from, the owner's own words
+        # or an agent's text he explicitly adopted in his own words, so origin stands in for ratified.
+        It 'accepts a kit must whose origin is <Case>, with no ratified' -ForEach @(
+            @{ Case = 'the owner''s words'; Part = [ordered]@{ part = 'Merge commits'; by = 'owner'; words = 'I have always used GitFlow with no fast-forward merges.'; said = '2026-10-26, StarCitizenCcuTool session 7d44c7a2' } }
+            @{ Case = 'an agent part he adopted in his words'; Part = [ordered]@{ part = 'Merge commits'; by = 'agent'; approved = '2026-11-10, kit session 1234'; words = 'Sounds good. Do so.' } }
+        ) {
+            New-StandardsFile -Rules @(New-Rule -Override @{ strength = 'must'; origin = @($Part) })
+
+            Get-Problem | Should -BeNullOrEmpty
+        }
+
+        It 'reports an origin <Case>' -ForEach @(
+            @{ Case = 'that isn''t a list'; Origin = 'the owner'; Expected = '*origin must be a list of parts*' }
+            @{ Case = 'part with no part'; Origin = @([ordered]@{ by = 'owner'; words = 'Merge.'; said = '2026-10-26, here' }); Expected = "*origin part*no 'part'*" }
+            @{ Case = 'part by someone else'; Origin = @([ordered]@{ part = 'p'; by = 'team'; words = 'Merge.'; said = '2026-10-26, here' }); Expected = "*origin part*by 'team'*owner or agent*" }
+            @{ Case = 'owner part with no words'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; said = '2026-10-26, here' }); Expected = "*owner part*words*" }
+            @{ Case = 'owner part with no said'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; words = 'Merge.' }); Expected = "*owner part*said*YYYY-MM-DD, where*" }
+            @{ Case = 'owner part said with no date'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; words = 'Merge.'; said = 'in a chat' }); Expected = "*said 'in a chat'*YYYY-MM-DD, where*" }
+            @{ Case = 'owner part said on a day its sources don''t name'; Origin = @([ordered]@{ part = 'p'; by = 'owner'; words = 'Merge.'; said = '2026-11-02, here' }); Expected = "*said 2026-11-02*owner, 2026-11-02*sources*" }
+            @{ Case = 'agent part with no approved'; Origin = @([ordered]@{ part = 'p'; by = 'agent' }); Expected = "*agent part*approved*" }
+            @{ Case = 'agent part approved with no date'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = 'PR 88' }); Expected = "*approved 'PR 88'*YYYY-MM-DD, where*" }
+            # The owner, 2026-11-29: approving or merging a pull request, or a blanket answer, isn't adopting a rule.
+            @{ Case = 'agent part approved only by a pull request'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = '2026-11-15, PR 88' }); Expected = "*agent part*no 'words'*adopting*pull request*" }
+            @{ Case = 'agent part approved after the policy with no words'; Origin = @([ordered]@{ part = 'p'; by = 'agent'; approved = '2026-12-02, PR 200' }); Expected = "*agent part*no 'words'*adopting*pull request*" }
+        ) {
+            New-StandardsFile -Rules @(New-Rule -Override @{ origin = $Origin })
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike $Expected
         }
 
         It 'reports an authority rule that cites no URL' {
@@ -811,6 +857,70 @@ conditions:
             $problems.Count | Should -Be 1
             $problems[0].File | Should -Be 'testing.md'
             $problems[0].Message | Should -BeLike '*GIT-001*git.md*'
+        }
+    }
+
+    # ADR-0090 decision 17 (the owner, 2026-11-29): an agent's proposal isn't a rule. It lives in docs/proposals, keeps
+    # a strength from its own wording, and has no enforcement, until the owner adopts or drops it.
+    Context 'proposals' {
+        BeforeAll {
+            function New-Proposal {
+                param([hashtable] $Override = @{}, [string[]] $Remove = @())
+
+                $proposal = [ordered]@{
+                    id        = 'STY-015'
+                    statement = 'Test projects are left out of the XML documentation requirement.'
+                    strength  = 'should'
+                    sources   = @('ADR-0007')
+                    origin    = @([ordered]@{ part = 'Test projects are left out'; by = 'agent'; proposed = '2026-11-15, PR 89' })
+                }
+                foreach ($key in $Override.Keys) { $proposal[$key] = $Override[$key] }
+                foreach ($key in $Remove) { $proposal.Remove($key) }
+                $proposal
+            }
+
+            function New-ProposalsFile {
+                param([string] $Name = 'code-style', [object[]] $Proposals = @(New-Proposal))
+
+                $frontMatter = ConvertTo-Yaml ([ordered]@{ topic = $Name; proposals = $Proposals })
+                Set-Content -Path (Join-Path $script:proposals "$Name.md") -Value "---`n$frontMatter---`n`n# $Name proposals`n"
+            }
+
+            function Get-ProposalProblem {
+                @(Get-RuleSourceProblem -StandardsPath $script:standards -AdrPath $script:adr -ProposalsPath $script:proposals)
+            }
+        }
+
+        BeforeEach {
+            $script:proposals = Join-Path $TestDrive "proposals-$(New-Guid)"
+            New-Item -ItemType Directory -Path $script:proposals | Out-Null
+            New-StandardsFile
+        }
+
+        It 'accepts a proposal with a strength from its wording and no enforcement' {
+            New-ProposalsFile
+
+            Get-ProposalProblem | Should -BeNullOrEmpty
+        }
+
+        It 'reports a proposal <Case>' -ForEach @(
+            @{ Case = 'with enforcement'; Override = @{ enforcement = @([ordered]@{ kind = 'gate'; in = @('kit'); how = 'ci: a check' }) }; Remove = @(); Expected = '*proposal*no enforcement*' }
+            @{ Case = 'with no strength'; Override = @{}; Remove = @('strength'); Expected = "*proposal*missing 'strength'*" }
+            @{ Case = 'with strength maybe'; Override = @{ strength = 'maybe' }; Remove = @(); Expected = "*strength 'maybe'*must, should, consider*" }
+            @{ Case = 'with no statement'; Override = @{}; Remove = @('statement'); Expected = "*proposal*missing 'statement'*" }
+            @{ Case = 'with no origin'; Override = @{}; Remove = @('origin'); Expected = "*proposal*missing 'origin'*" }
+            @{ Case = 'whose origin part has no proposed date'; Override = @{ origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = 'PR 89' }) }; Remove = @(); Expected = "*proposed 'PR 89'*YYYY-MM-DD, where*" }
+            @{ Case = 'whose id a rule uses'; Override = @{ id = 'GIT-001' }; Remove = @(); Expected = "*GIT-001*already used*git.md*" }
+            @{ Case = 'whose origin isn''t a list'; Override = @{ origin = 'an agent' }; Remove = @(); Expected = "*proposal's origin must be a list*" }
+            @{ Case = 'whose origin part isn''t an agent''s'; Override = @{ origin = @([ordered]@{ part = 'p'; by = 'owner'; proposed = '2026-11-15, PR 89' }) }; Remove = @(); Expected = "*proposal's origin part*by 'owner'*agent*" }
+            @{ Case = 'whose origin part has no part'; Override = @{ origin = @([ordered]@{ by = 'agent'; proposed = '2026-11-15, PR 89' }) }; Remove = @(); Expected = "*proposal's origin part has no 'part'*" }
+        ) {
+            New-ProposalsFile -Proposals @(New-Proposal -Override $Override -Remove $Remove)
+
+            $problems = @(Get-ProposalProblem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike $Expected
         }
     }
 

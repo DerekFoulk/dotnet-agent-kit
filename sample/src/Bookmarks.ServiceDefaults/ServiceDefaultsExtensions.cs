@@ -12,7 +12,7 @@ using OpenTelemetry.Trace;
 namespace Microsoft.Extensions.Hosting;
 
 /// <summary>
-/// The service defaults every ASP.NET Core app gets (the kit's OPS-001 to OPS-003 and ADR-0037): OpenTelemetry logs,
+/// The service defaults every ASP.NET Core app gets (the kit's OPS-007 and OPS-010, proposals OPS-001, OPS-002 and OPS-018, and ADR-0037): OpenTelemetry logs,
 /// metrics and traces, health checks with the endpoints that report them, and resilience on every HttpClient.
 /// </summary>
 /// <remarks>
@@ -40,7 +40,7 @@ public static class ServiceDefaultsExtensions
         builder.ConfigureOpenTelemetry();
         // Liveness: the process answers. It checks nothing else, so a slow dependency never restarts the app.
         builder.Services.AddHealthChecks().AddCheck("self", () => HealthCheckResult.Healthy(), [LiveTag]);
-        // Every HttpClient gets timeouts, retries with backoff and a circuit breaker (OPS-003). Retries are only for
+        // Every HttpClient gets timeouts, retries with backoff and a circuit breaker (proposal OPS-018). Retries are only for
         // safe methods: a POST, PUT, PATCH or DELETE isn't repeated, so a payment can't be sent twice (the kit's
         // review 1 of PR 21). A client that needs other settings calls RemoveAllResilienceHandlers() before adding its
         // own; adding a second handler on top would keep this one's retries. That method is experimental

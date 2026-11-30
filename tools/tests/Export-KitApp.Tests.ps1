@@ -474,6 +474,16 @@ Describe 'Export-KitApp' {
         Test-Path -LiteralPath (Join-Path $app 'tools/rule-strength.json') | Should -BeFalse
     }
 
+    # ADR-0090 decision 17: the shared tests an app compiles name some proposals (DAT-007, CRF-006), so its own
+    # rule-strength.json, which its Build-AgentRules writes, lists them as proposals, and a finding skips with a notice
+    # rather than throwing on an unknown id.
+    It 'gets the kit''s proposals, so its rule-strength.json lists each one as a proposal' {
+        Join-Path $app 'docs' 'proposals' 'code-style.md' | Should -Exist
+        $strengths = Get-Content -Raw -LiteralPath (Join-Path $app '.kit' 'tools' 'rule-strength.json') | ConvertFrom-Json -AsHashtable
+
+        $strengths['STY-015']['strength'] | Should -BeExactly 'proposal'
+    }
+
     It 'gets the database guide that DAT-001 and the plan checklist point to' {
         Test-Path -LiteralPath (Join-Path $app 'docs/database-guide.md') | Should -BeTrue
         Get-Content -Raw -LiteralPath (Join-Path $app 'docs/standards/data.md') | Should -Match 'docs/database-guide\.md'

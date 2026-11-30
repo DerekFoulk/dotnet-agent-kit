@@ -18,7 +18,8 @@ Describe 'KitRuleStrength.psm1' {
   "NET-002": { "strength": "consider", "scope": ["core"], "when": [] },
   "OPS-004": { "strength": "must", "scope": ["web-api", "blazor"], "when": [] },
   "DAT-003": { "strength": "should", "scope": ["web-api", "blazor"], "when": ["has-server-database"] },
-  "OLD-001": { "strength": "retired", "scope": ["core"], "when": [] }
+  "OLD-001": { "strength": "retired", "scope": ["core"], "when": [] },
+  "SEC-001": { "strength": "proposal", "scope": ["core"], "when": [] }
 }
 '@
         # No profile: the kit itself, or an app made before app profiles, where every rule applies.
@@ -38,6 +39,7 @@ Describe 'KitRuleStrength.psm1' {
             @{ Id = 'STY-005'; Strength = 'must' }
             @{ Id = 'NET-002'; Strength = 'consider' }
             @{ Id = 'OLD-001'; Strength = 'retired' }
+            @{ Id = 'SEC-001'; Strength = 'proposal' }
         ) {
             Get-RuleStrength -Id $Id -Path $script:strengthFile | Should -BeExactly $Strength
         }
@@ -78,6 +80,13 @@ Describe 'KitRuleStrength.psm1' {
         It 'gives the reason a rule doesn''t apply to the app' {
             Get-RuleSkip -Id 'OPS-004' -Path $script:strengthFile -ProfilePath (New-Profile 'App types: maui') |
                 Should -BeExactly 'its scope is web-api, blazor, and the app profile names the app types maui'
+        }
+
+        # ADR-0090 decision 17 (the owner, 2026-11-29): a proposal has no gate, so a check skips its findings.
+        It 'gives the reason for a proposal, in any app' {
+            { Get-RuleSkip -Id 'SEC-001' -Path $script:strengthFile -ProfilePath $script:noProfile } | Should -Not -Throw
+            Get-RuleSkip -Id 'SEC-001' -Path $script:strengthFile -ProfilePath $script:noProfile |
+                Should -BeExactly "it's a proposal (docs/proposals/), which has no gate until the owner adopts it"
         }
 
         It 'gives nothing for a rule that applies, <Case>' -ForEach @(
@@ -146,6 +155,15 @@ Describe 'KitRuleStrength.psm1' {
             @{ Id = 'NET-002'; Strength = 'consider' }
         ) {
             { Write-RuleFinding -Id $Id -Message 'anything' -Path $script:strengthFile -ProfilePath $script:noProfile } | Should -Throw "*$Id*$Strength*"
+        }
+
+        It 'skips a proposal''s findings, once, with a notice, and counts none' {
+            { $script:first = Write-RuleFinding -Id 'SEC-001' -Message 'first' -Path $script:strengthFile -ProfilePath $script:noProfile } | Should -Not -Throw
+            $script:first | Should -BeFalse
+            Write-RuleFinding -Id 'SEC-001' -Message 'second' -Path $script:strengthFile -ProfilePath $script:noProfile | Should -BeFalse
+
+            Should -Invoke Write-Host -ModuleName KitRuleStrength -Times 1 -Exactly
+            Should -Invoke Write-Host -ModuleName KitRuleStrength -Times 1 -Exactly -ParameterFilter { "$Object" -ceq "::notice::SEC-001 skipped: it's a proposal (docs/proposals/), which has no gate until the owner adopts it" }
         }
 
         It 'throws for an id the file doesn''t list' {
@@ -220,6 +238,23 @@ Describe 'KitRuleStrength.psm1' {
             finally { $env:GITHUB_WORKSPACE = $saved }
 
             Should -Invoke Write-Host -ModuleName KitRuleStrength -Times 1 -Exactly -ParameterFilter { "$Object" -like '::notice::OPS-004 skipped:*maui*' }
+        }
+    }
+    # ADR-0090 decisions 13 and 16 (the owner, 2026-11-29): a kit default ranks above an authority, so a diagnostic a kit
+    # rule lists takes the strongest kit rule's strength, and only a diagnostic no kit rule lists takes an authority's.
+    # A retired or consider rule takes no part: neither has a gate.
+    Context 'Select-WarningDiagnostic' {
+        It 'keeps <Id> a <Expected> when <Case>' -ForEach @(
+            @{ Case = 'a kit should and an authority must list it'; Id = 'IDE1'; Expected = 'warning'; Entries = @{ K = @{ strength = 'should'; layer = 'owner'; diagnostics = @('IDE1') }; A = @{ strength = 'must'; layer = 'outside'; diagnostics = @('IDE1') } } }
+            @{ Case = 'a kit must and an authority should list it'; Id = 'IDE1'; Expected = 'error'; Entries = @{ K = @{ strength = 'must'; layer = 'owner'; diagnostics = @('IDE1') }; A = @{ strength = 'should'; layer = 'outside'; diagnostics = @('IDE1') } } }
+            @{ Case = 'a kit should and a kit must list it'; Id = 'IDE1'; Expected = 'error'; Entries = @{ K1 = @{ strength = 'should'; layer = 'owner'; diagnostics = @('IDE1') }; K2 = @{ strength = 'must'; layer = 'owner'; diagnostics = @('IDE1') } } }
+            @{ Case = 'only an authority should lists it'; Id = 'IDE1'; Expected = 'warning'; Entries = @{ A = @{ strength = 'should'; layer = 'outside'; diagnostics = @('IDE1') } } }
+            @{ Case = 'a retired kit must and an authority should list it'; Id = 'IDE1'; Expected = 'warning'; Entries = @{ K = @{ strength = 'retired'; layer = 'owner'; diagnostics = @('IDE1') }; A = @{ strength = 'should'; layer = 'outside'; diagnostics = @('IDE1') } } }
+            @{ Case = 'a kit consider and an authority must list it'; Id = 'IDE1'; Expected = 'error'; Entries = @{ K = @{ strength = 'consider'; layer = 'owner'; diagnostics = @('IDE1') }; A = @{ strength = 'must'; layer = 'outside'; diagnostics = @('IDE1') } } }
+        ) {
+            $warnings = Select-WarningDiagnostic -Entries $Entries
+
+            if ($Expected -eq 'warning') { $warnings | Should -Contain $Id } else { $warnings | Should -Not -Contain $Id }
         }
     }
 }

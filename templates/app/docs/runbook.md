@@ -38,7 +38,7 @@ Roll back to the last known good release: the last one that was healthy in produ
 
 ## How to check its health
 
-Every kit web app answers on two endpoints (OPS-002) with an HTTP status and the status word alone: `200 Healthy` or `200 Degraded`, `503 Unhealthy`, or `504`, without the word, when a check was too slow and was cut off. A `Healthy` answer is cached for 10 seconds, so wait that long before checking again after a fix.
+Every kit web app answers on two endpoints (the readiness and liveness pair of kit OPS-010, mapped as kit proposal OPS-002 describes) with an HTTP status and the status word alone: `200 Healthy` or `200 Degraded`, `503 Unhealthy`, or `504`, without the word, when a check was too slow and was cut off. A `Healthy` answer is cached for 10 seconds, so wait that long before checking again after a fix.
 
 1. Check that the app is alive, which runs only the checks tagged `live` and never touches the database:
 
@@ -53,11 +53,11 @@ Every kit web app answers on two endpoints (OPS-002) with an HTTP status and the
    ```
 
 3. If `/alive` fails, the process is stuck or down: [fill in: how to see the hosting's restarts and logs]. If only `/health` fails, a dependency is down or slow: find which check failed in the logs (see "How to read its telemetry").
-4. Check that the hosting's probes and alerts use these endpoints, and that the Host header the probes send is in the app's `AllowedHosts` (SEC-011), or they get a 400: [fill in: where they're set up].
+4. Check that the hosting's probes and alerts use these endpoints, and that the Host header the probes send is in the app's `AllowedHosts` (kit SEC-021's Kestrel checklist; kit proposal SEC-011), or they get a 400: [fill in: where they're set up].
 
 ## How to read its telemetry
 
-{{Name}} sends logs, metrics and traces through OpenTelemetry (OPS-001) to the endpoint in `OTEL_EXPORTER_OTLP_ENDPOINT`.
+{{Name}} sends logs, metrics and traces through OpenTelemetry (kit proposal OPS-001) to the endpoint in `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 1. Open the telemetry backend: [fill in: its URL, and who can sign in].
 2. To follow one failed request, find its trace, then open the logs that carry the same trace ID.

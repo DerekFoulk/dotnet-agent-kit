@@ -13,7 +13,7 @@ Set-StrictMode -Version Latest
 # Generated beside the module: tools/ in the kit, .kit/tools/ in an app.
 $script:DefaultPath = Join-Path $PSScriptRoot 'rule-strength.json'
 
-$script:Strengths = 'must', 'should', 'consider', 'retired'
+$script:Strengths = 'must', 'should', 'consider', 'retired', 'proposal'
 $script:Answers = 'yes', 'no', 'unknown'
 
 # The rules this run has already said it skips, so a check with many findings says it once.
@@ -44,7 +44,7 @@ function Get-RuleEntry {
     [pscustomobject]@{ Strength = $strength; Scope = @($entry.Value.scope | ForEach-Object { "$_" }); When = @($entry.Value.when | ForEach-Object { "$_" }) }
 }
 
-# A rule's strength: must, should, consider or retired.
+# A rule's strength: must, should, consider or retired, or proposal for an agent's proposal in docs/proposals/.
 function Get-RuleStrength {
     [OutputType([string])]
     param([Parameter(Mandatory)] [string] $Id, [string] $Path)
@@ -77,10 +77,15 @@ function Read-AppProfile {
     [pscustomobject]@{ AppTypes = $types; Conditions = $conditions }
 }
 
-# Why a rule doesn't apply to the app the profile describes, or nothing when it does.
+# ADR-0090 decision 17 (the owner, 2026-11-29): a proposal has no gate. A check that still reports its ID skips the
+# finding, so the gate comes back by itself when the owner adopts the proposal and it moves into docs/standards/.
+$script:ProposalReason = "it's a proposal (docs/proposals/), which has no gate until the owner adopts it"
+
+# Why a rule doesn't apply to the app the profile describes, or nothing when it does. A proposal applies to no app.
 function Get-RuleSkipReason {
     param([Parameter(Mandatory)] [object] $Entry, [AllowNull()] [object] $AppProfile)
 
+    if ($Entry.Strength -ceq 'proposal') { return $script:ProposalReason }
     if (-not $AppProfile) { return }
     if ($AppProfile.AppTypes -and 'core' -cnotin $Entry.Scope -and -not @($Entry.Scope | Where-Object { $_ -cin $AppProfile.AppTypes }).Count) {
         return "its scope is $($Entry.Scope -join ', '), and the app profile names the app types $($AppProfile.AppTypes -join ', ')"
@@ -111,7 +116,8 @@ function Get-RuleSkip {
 
 # Writes one finding of rule Id and returns whether it counts toward the check's failure; the rule's strength alone
 # decides. A rule that doesn't apply to the app (its scope doesn't name the app's types, or the profile answers one of
-# its when conditions no) is skipped: a GitHub notice says why, once per rule, and nothing counts. A should rule's
+# its when conditions no), or that is a proposal, is skipped: a GitHub notice says why, once per rule, and nothing
+# counts. A should rule's
 # finding is a GitHub warning annotation ("::warning::<id>: <message>", or "::warning file=<file>,line=<line>,col=
 # <column>::<id>: <message>" when its place is given), which the pull request shows without failing, and doesn't
 # count. A must rule's finding is written as it is, in red, as the checks wrote their errors before, and counts: an
@@ -155,23 +161,30 @@ function Write-RuleFinding {
     $true
 }
 
-# ADR-0090 decision 13: the analyzer and compiler IDs that stay warnings, sorted: those a should rule lists in its
-# diagnostics and no must rule does, since the owner's rules rank above outside authorities. -Entries maps each rule's
-# id to its entry in rule-strength.json (strength, and diagnostics when it lists any); Build-AgentRules passes the
-# entries it is writing, and the shared CI's format check reads the file through Get-WarningDiagnostic.
+# ADR-0090 decisions 13 and 16: the analyzer and compiler IDs that stay warnings, sorted. A kit default (layer owner)
+# ranks above an authority (layer outside), so an ID a kit rule lists takes the strongest kit rule's strength, and an ID
+# no kit rule lists takes the strongest authority rule's; it stays a warning when that strength is should. A retired or
+# consider rule takes no part, since neither has a gate. -Entries maps each rule's id to its entry in
+# rule-strength.json (strength, and diagnostics and layer when it lists any); Build-AgentRules passes the entries it is
+# writing, and the shared CI's format check reads the file through Get-WarningDiagnostic.
 function Select-WarningDiagnostic {
     [OutputType([string[]])]
     param([Parameter(Mandatory)] [System.Collections.IDictionary] $Entries)
 
-    $should = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    $must = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    # For each layer, each ID's strongest strength: must beats should.
+    $strongest = @{ owner = @{}; outside = @{} }
     foreach ($entry in $Entries.Values) {
-        # Assigned directly, not output from a switch, which would enumerate the set.
-        if ("$($entry['strength'])" -ceq 'should') { $set = $should } elseif ("$($entry['strength'])" -ceq 'must') { $set = $must } else { continue }
-        if (-not $entry.Contains('diagnostics')) { continue }
-        foreach ($id in @($entry['diagnostics'])) { [void] $set.Add("$id") }
+        $strength = "$($entry['strength'])"
+        if ($strength -cnotin 'must', 'should' -or -not $entry.Contains('diagnostics')) { continue }
+        $layer = if ("$($entry['layer'])" -ceq 'outside') { 'outside' } else { 'owner' }
+        foreach ($id in @($entry['diagnostics'])) {
+            if ($strongest[$layer]["$id"] -cne 'must') { $strongest[$layer]["$id"] = $strength }
+        }
     }
-    [string[]] $ids = @($should | Where-Object { -not $must.Contains($_) })
+    [string[]] $ids = @(@($strongest.owner.Keys) + @($strongest.outside.Keys) | Select-Object -Unique | Where-Object {
+            $decided = if ($strongest.owner.ContainsKey($_)) { $strongest.owner[$_] } else { $strongest.outside[$_] }
+            $decided -ceq 'should'
+        })
     [Array]::Sort($ids, [StringComparer]::Ordinal)
     , $ids
 }

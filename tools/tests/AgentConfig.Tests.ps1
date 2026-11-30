@@ -879,8 +879,8 @@ Describe 'Agent configuration' {
 
         # Owner, 2026-11-28: his yes only for a change to the hard limits (he called them "the floor"); every other
         # guardrail change merges in auto mode with its undo on the PR. His yes holds while the PR's own change to the hard
-        # limits stays as he saw it. "Floor" already names what's never overridden in "Whose rules win", so the kit says
-        # "hard limits" (review round 1 of ADR-0100's PR).
+        # limits stays as he saw it. The kit says "hard limits", not "the floor", which once named a layer of "Whose rules
+        # win" (review round 1 of ADR-0100's PR; that layer was dropped on 2026-11-29, ADR-0090 decision 16).
         It 'AGENTS.md "Working modes" asks the owner''s yes only for a change to the hard limits, and names them' {
             $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
             $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
@@ -914,7 +914,7 @@ Describe 'Agent configuration' {
             $merge | Should -Match 'a conflict resolved in a hard limit''s text needs a new yes'
             $merge | Should -Match 'Before you merge, run it again and compare: where a hard limit''s part differs, ask again\.'
             $files = [regex]::Match($merge, 'for the files that hold them \((.*?)\)\. Before you merge').Groups[1].Value
-            foreach ($file in '`AGENTS.md`', '`.claude/settings.json`', 'command guard', '`AgentConfig.Tests.ps1`', '`KitCommandGuard.Tests.ps1`', '`.gitleaksignore`', '`docs/standards/security.md`', 'secret scans') {
+            foreach ($file in '`AGENTS.md`', '`.claude/settings.json`', 'command guard', '`AgentConfig.Tests.ps1`', '`KitCommandGuard.Tests.ps1`', '`.gitleaksignore`', '`docs/standards/security.md`', '`docs/proposals/security.md`', '`docs/proposals/git.md`', 'secret scans') {
                 $files | Should -Match ([regex]::Escape($file)) -Because "his yes is compared over $file"
             }
             $merge | Should -Match 'Guardrail change, merged in auto mode'
@@ -924,8 +924,10 @@ Describe 'Agent configuration' {
         }
 
         It '<Id> holds only a change to the hard limits for the owner''s yes' -ForEach @(
-            @{ Id = 'GIT-003'; File = 'git.md'; Holds = 'holds while the PR''s own change to them stays as he saw it' }
-            @{ Id = 'SEC-003'; File = 'security.md'; Holds = 'removing or weakening a required CI check or a secret scan' }
+            # The owner's policy of 2026-11-29: the parts he didn't adopt in his words (his yes holding while the change
+            # stays as he saw it, and the ask before weakening a required CI check) are proposals GIT-008 and SEC-026.
+            @{ Id = 'GIT-003'; File = 'git.md'; Holds = 'merges only on the owner''s yes for that PR' }
+            @{ Id = 'SEC-003'; File = 'security.md'; Holds = 'removing or weakening a secret scan' }
         ) {
             $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)
             $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq $Id })[0])['statement'])"
@@ -1000,9 +1002,8 @@ Describe 'Agent configuration' {
 
         # A plan is posted in chat, before any code: no code review sees it, so the rules credit start-work's plan
         # review, which the reviewer agent runs (ADR-0067), never code review.
+        # ARC-006 and TST-002 are proposals since the owner's policy of 2026-11-29, which have no enforcement.
         It 'aren''t said to check the plan in <Id>' -ForEach @(
-            @{ Id = 'ARC-006'; File = 'architecture.md' }
-            @{ Id = 'TST-002'; File = 'testing.md' }
             @{ Id = 'DAT-001'; File = 'data.md' }
         ) {
             $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)

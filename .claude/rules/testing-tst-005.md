@@ -7,4 +7,4 @@ paths:
 
 # Testing
 
-- TST-005 (must for now, origin not yet traced): Use the kit's test toolset: in the kit, the tools templates/app-intake.json lists for each test type (TST-007 keeps that list); in an app, the ones its docs/app-profile.md chose from it. A different tool needs an ADR.
+- TST-005 (must): Browser tests use Playwright rather than Selenium; Locust is the default for load tests; and a new app's intake asks one card: use the kit's test toolset, or a different tool for a test type.
