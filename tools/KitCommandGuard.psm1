@@ -465,7 +465,10 @@ function Get-PowerShellFilledVariable {
     foreach ($assignment in $Ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] }, $true)) {
         $expression = if ($assignment.Right -is [Management.Automation.Language.CommandExpressionAst]) { $assignment.Right.Expression }
         if (-not $expression -or $null -ne (Resolve-PowerShellFixedWord -Element $expression -Fixed $Fixed)) { continue }
-        if (-not $expression.Find({ param($n) ($n -is [Management.Automation.Language.ExpandableStringExpressionAst] -and @($n.NestedExpressions).Count) -or $n -is [Management.Automation.Language.BinaryExpressionAst] }, $true)) { continue }
+        # An operator, unary too (-join), a cast, a parenthesis or an index builds a value too (review round 5).
+        if (-not $expression.Find({ param($n) ($n -is [Management.Automation.Language.ExpandableStringExpressionAst] -and @($n.NestedExpressions).Count) -or $n -is [Management.Automation.Language.BinaryExpressionAst] -or
+                    $n -is [Management.Automation.Language.UnaryExpressionAst] -or $n -is [Management.Automation.Language.ConvertExpressionAst] -or
+                    $n -is [Management.Automation.Language.ParenExpressionAst] -or $n -is [Management.Automation.Language.IndexExpressionAst] }, $true)) { continue }
         foreach ($variable in $assignment.Left.FindAll({ param($v) $v -is [Management.Automation.Language.VariableExpressionAst] }, $true)) {
             [void] $filled.Add((Get-PowerShellVariableName -Variable $variable))
         }
