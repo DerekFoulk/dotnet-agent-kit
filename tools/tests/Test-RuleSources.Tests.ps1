@@ -849,6 +849,67 @@ conditions:
         }
     }
 
+    # ADR-0090 decision 17 (the owner, 2026-11-29): an agent's proposal isn't a rule. It lives in docs/proposals, keeps
+    # a strength from its own wording, and has no enforcement, until the owner adopts or drops it.
+    Context 'proposals' {
+        BeforeAll {
+            function New-Proposal {
+                param([hashtable] $Override = @{}, [string[]] $Remove = @())
+
+                $proposal = [ordered]@{
+                    id        = 'STY-015'
+                    statement = 'Test projects are left out of the XML documentation requirement.'
+                    strength  = 'should'
+                    sources   = @('ADR-0007')
+                    origin    = @([ordered]@{ part = 'Test projects are left out'; by = 'agent'; proposed = '2026-11-15, PR 89' })
+                }
+                foreach ($key in $Override.Keys) { $proposal[$key] = $Override[$key] }
+                foreach ($key in $Remove) { $proposal.Remove($key) }
+                $proposal
+            }
+
+            function New-ProposalsFile {
+                param([string] $Name = 'code-style', [object[]] $Proposals = @(New-Proposal))
+
+                $frontMatter = ConvertTo-Yaml ([ordered]@{ topic = $Name; proposals = $Proposals })
+                Set-Content -Path (Join-Path $script:proposals "$Name.md") -Value "---`n$frontMatter---`n`n# $Name proposals`n"
+            }
+
+            function Get-ProposalProblem {
+                @(Get-RuleSourceProblem -StandardsPath $script:standards -AdrPath $script:adr -ProposalsPath $script:proposals)
+            }
+        }
+
+        BeforeEach {
+            $script:proposals = Join-Path $TestDrive "proposals-$(New-Guid)"
+            New-Item -ItemType Directory -Path $script:proposals | Out-Null
+            New-StandardsFile
+        }
+
+        It 'accepts a proposal with a strength from its wording and no enforcement' {
+            New-ProposalsFile
+
+            Get-ProposalProblem | Should -BeNullOrEmpty
+        }
+
+        It 'reports a proposal <Case>' -ForEach @(
+            @{ Case = 'with enforcement'; Override = @{ enforcement = @([ordered]@{ kind = 'gate'; in = @('kit'); how = 'ci: a check' }) }; Remove = @(); Expected = '*proposal*no enforcement*' }
+            @{ Case = 'with no strength'; Override = @{}; Remove = @('strength'); Expected = "*proposal*missing 'strength'*" }
+            @{ Case = 'with strength maybe'; Override = @{ strength = 'maybe' }; Remove = @(); Expected = "*strength 'maybe'*must, should, consider*" }
+            @{ Case = 'with no statement'; Override = @{}; Remove = @('statement'); Expected = "*proposal*missing 'statement'*" }
+            @{ Case = 'with no origin'; Override = @{}; Remove = @('origin'); Expected = "*proposal*missing 'origin'*" }
+            @{ Case = 'whose origin part has no proposed date'; Override = @{ origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = 'PR 89' }) }; Remove = @(); Expected = "*proposed 'PR 89'*YYYY-MM-DD, where*" }
+            @{ Case = 'whose id a rule uses'; Override = @{ id = 'GIT-001' }; Remove = @(); Expected = "*GIT-001*already used*git.md*" }
+        ) {
+            New-ProposalsFile -Proposals @(New-Proposal -Override $Override -Remove $Remove)
+
+            $problems = @(Get-ProposalProblem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike $Expected
+        }
+    }
+
     Context 'runner' {
         BeforeEach {
             Mock Write-Host {}

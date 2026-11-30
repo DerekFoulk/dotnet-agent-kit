@@ -444,7 +444,8 @@ function New-Problem {
 function Get-RuleSourceProblem {
     param(
         [Parameter(Mandatory)] [string] $StandardsPath,
-        [Parameter(Mandatory)] [string] $AdrPath
+        [Parameter(Mandatory)] [string] $AdrPath,
+        [string] $ProposalsPath
     )
 
     $appTypes = Read-AppType -StandardsPath $StandardsPath
