@@ -201,11 +201,15 @@ function Get-RatifiedProblem {
     if (-not $hasRatified) {
         # ADR-0090: an agent can add a kit rule at should, and only the owner moves one to must.
         if ("$($Rule['basis'])" -eq 'preference' -and "$($Rule['strength'])" -ceq 'must' -and "$($Rule['status'])" -ne 'retired') {
-            "a kit rule at strength must needs ratified: 'owner, YYYY-MM-DD' or 'ADR-NNNN', the owner's move to must, or ADR-0090 for a rule carried over with its origin not yet traced (ADR-0090)"
+            "a kit rule at strength must needs ratified: 'owner, YYYY-MM-DD' or 'ADR-NNNN', the owner's move to must, or an origin with his words or approval (ADR-0090 decision 17)"
         }
         return
     }
     $ratified = "$($Rule['ratified'])"
+    # ADR-0090 decision 17: every carried-over rule's origin is traced, so its marker no longer stands in for one.
+    if ($ratified -ceq 'ADR-0090' -and "$($Rule['status'])" -ne 'retired') {
+        return "ratified: ADR-0090 marked a rule whose origin wasn't traced yet; give its origin instead (ADR-0090 decision 17)"
+    }
     if ($ratified -notmatch '^(owner\b|ADR-\d{4}$)') {
         return "ratified '$ratified' must read 'owner, YYYY-MM-DD' or 'ADR-NNNN'"
     }
