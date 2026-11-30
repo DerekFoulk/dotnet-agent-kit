@@ -859,6 +859,7 @@ Describe 'Get-CommandGuardDecision for PowerShell' {
         @{ Command = "[math]::Round(205/293*100,1)" }
         @{ Command = "[TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Pacific Standard Time')" }
         @{ Command = "`$l = [System.Collections.Generic.List[string]]::new(); `$l.Add('x')" }
+        @{ Command = "`$p = 'docs/x.md'; `$t = [IO.File]::ReadAllText(`$p).Replace('a', 'b'); [IO.File]::WriteAllText(`$p, `$t, [Text.UTF8Encoding]::new(`$false))" }
         @{ Command = 'Join-Path (Get-Location) docs' }
         @{ Command = 'Wait-PullRequest -Number @(gh pr list --json number --jq ''.[0].number'')' }
         @{ Command = "Select-String -Path docs/adr/*.md -Pattern 'ADR-0077' -Context 0,2 | ForEach-Object { `$_.Line; `$_.Context.PostContext }" }
