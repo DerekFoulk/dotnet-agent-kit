@@ -475,8 +475,22 @@ function Get-ProposalFileProblem {
             if ($proposal.Contains('enforcement')) {
                 New-Problem -File $where -RuleId $id -Message 'a proposal has no enforcement: no check enforces it until the owner adopts it into a standard (ADR-0090 decision 17)'
             }
-            foreach ($part in @($(if ($proposal.Contains('origin')) { $proposal['origin'] }))) {
-                if ($part -isnot [System.Collections.IDictionary]) { continue }
+            # Not "$origin = if (...)": an if statement's output is enumerated, so a one-part list would become the part.
+            $origin = $null
+            if ($proposal.Contains('origin')) { $origin = $proposal['origin'] }
+            if ($null -ne $origin -and ($origin -is [string] -or $origin -is [System.Collections.IDictionary] -or $origin -isnot [System.Collections.IEnumerable])) {
+                New-Problem -File $where -RuleId $id -Message "a proposal's origin must be a list of parts, each with part, by: agent and proposed"
+                continue
+            }
+            foreach ($part in @($origin | Where-Object { $null -ne $_ })) {
+                if ($part -isnot [System.Collections.IDictionary]) {
+                    New-Problem -File $where -RuleId $id -Message "a proposal's origin part '$part' must have part, by: agent and proposed"
+                    continue
+                }
+                if ("$($part['part'])" -notmatch '\S') { New-Problem -File $where -RuleId $id -Message "a proposal's origin part has no 'part': what it proposes" }
+                if ("$($part['by'])" -cne 'agent') {
+                    New-Problem -File $where -RuleId $id -Message "a proposal's origin part is by '$($part['by'])', but a proposal is an agent's: a part in the owner's words is a kit default in a standard"
+                }
                 $proposed = "$($part['proposed'])"
                 if ($proposed -notmatch '^(\S+), \S' -or -not (Test-IsoDate $Matches[1])) {
                     New-Problem -File $where -RuleId $id -Message "a proposal's origin part proposed '$proposed' must read 'YYYY-MM-DD, where'"
