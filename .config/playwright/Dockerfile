@@ -3,4 +3,4 @@
 # updater moves both. Its tag's version must be the Microsoft.Playwright version in Directory.Packages.props: Playwright
 # finds only its own version's browsers. Move the two in one PR (docs/standards/testing.md, "Browser and accessibility
 # tests"). Nothing builds this file: CI runs the image its FROM line names.
-FROM mcr.microsoft.com/playwright/dotnet:v1.64.1-noble@sha256:6955861f6e17b2580c00f0970198e446f006cdae6c34fb8f9ad5318aaab50da0
+FROM mcr.microsoft.com/playwright/dotnet:v1.65.2-noble@sha256:11fd17569c432c119b9987c7996dbe2e9f65023149e3b449eb047099ff5c888d
