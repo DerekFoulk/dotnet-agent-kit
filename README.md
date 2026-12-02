@@ -278,7 +278,7 @@ After changing a rule or a scorecard area, run `./tools/Test-Scorecard.ps1 -Upda
 | `.claude/skills/*/SKILL.md` | Claude Code, Visual Studio, VS Code | Hand; the curated .NET skills are copied unchanged from dotnet/skills by `Update-DotnetSkills.ps1` (`docs/dotnet-skills.md`) |
 | `.claude/agents/reviewer.md` | Claude Code: the independent reviewer (DOD-003, ADR-0067) | Hand |
 | `docs/code-review.md` | The reviewer agent; Copilot code review too, when the owner asks for one, through the generated `.github/instructions/code-review.instructions.md` | Hand |
-| `.claude/settings.json` | Claude Code: permissions, and the command guard hook that applies their asks to each command as its shell resolves it (ADR-0077) | Hand, owner-approved |
+| `.claude/settings.json` | Claude Code: only its `$schema`, since the owner removed every permission rule and the command guard (ADR-0102); allows come back as needed, after testing | Hand, owner-approved |
 | `.agent-mode`, `.claude/settings.local.json` (gitignored) | Every agent; Claude Code | `Set-AgentMode.ps1` ("Working modes") |
 | `.mcp.json`, `.vscode/mcp.json` | Claude Code and Visual Studio; VS Code | Hand |
 
@@ -314,7 +314,7 @@ In both modes, the agent asks before:
 - switching the mode;
 - anything else that can't be undone.
 
-It never merges a release PR or publishes a release: releases are yours. Secrets and sign-in stay yours. Claude Code prompts for the common forms of these, and the rest rests on the agent's instructions (`AGENTS.md`, "Always ask").
+It never merges a release PR or publishes a release: releases are yours. Secrets and sign-in stay yours. No Claude Code permission rule prompts for these (ADR-0102): GitHub's rulesets block force-pushing or deleting `main` and moving or deleting a release tag, and the rest rests on the agent's instructions (`AGENTS.md`, "Always ask").
 
 This is the kit's own "auto mode", not Claude Code's permission mode of the same name, which you set in Claude Code itself.
 
@@ -427,7 +427,7 @@ The gates assume the app has the kit's build files: `global.json` (SDK pin and t
 ```
 
 - The files come from a clean checkout of `-KitRef` (a temporary git worktree), never from your working tree, so an uncommitted edit can't reach an app.
-- The app gets the kit's build files, agent files, skills (except the kit-only `new-app` skill), code-review instructions, standards and commit hook unchanged, except that its `.claude/settings.json` leaves out the rules for kit scripts it doesn't get (such as `New-KitApp`) and runs the command guard hook from `.kit/tools/` (ADR-0077); the checking scripts in `.kit/tools/`; the database guide, `docs/database-guide.md`; and its own `AGENTS.md`, `THIRD-PARTY-NOTICES.md`, `README.md`, `<Name>.slnx` (no projects yet), CI and release callers pinned to the kit commit, the kit's `release-please-config.json` and a `.release-please-manifest.json` of its own at `0.0.0` (ADR-0096), a Draft runbook (`docs/runbook.md`) to fill in before its first deployment, and a `.github/dependabot.yml` for its NuGet packages and the kit pin, rendered from `templates/app/`. Its agent rule files are generated during the export.
+- The app gets the kit's build files, agent files, skills (except the kit-only `new-app` skill), code-review instructions, standards and commit hook unchanged, except that its `.claude/settings.json` leaves out any rules for kit scripts it doesn't get (such as `New-KitApp`), and since ADR-0102 the kit's has none, so the app's holds only its `$schema`; the checking scripts in `.kit/tools/`; the database guide, `docs/database-guide.md`; and its own `AGENTS.md`, `THIRD-PARTY-NOTICES.md`, `README.md`, `<Name>.slnx` (no projects yet), CI and release callers pinned to the kit commit, the kit's `release-please-config.json` and a `.release-please-manifest.json` of its own at `0.0.0` (ADR-0096), a Draft runbook (`docs/runbook.md`) to fill in before its first deployment, and a `.github/dependabot.yml` for its NuGet packages and the kit pin, rendered from `templates/app/`. Its agent rule files are generated during the export.
 - `Directory.Packages.props` keeps the kit's build and test packages and the `Service defaults` group, and drops the ones in the `ItemGroup` labelled `Sample app`.
 - `.kit/templates/ServiceDefaults` holds the sample's ServiceDefaults project, which an app with a web project makes its own `src/<Name>.ServiceDefaults` from (ADR-0037). The sync keeps the template current; the app's copy is its own.
 - `.kit/manifest.json` records the kit version (the release tag on the commit, or `unreleased`) and commit, and the SHA-256 of every file the kit manages, taken over the text with LF line endings so it's the same on every checkout. The kit sync uses it to know what it may replace, and `appName` to export the app again. In `AGENTS.md` and `THIRD-PARTY-NOTICES.md`, only the block between `kit:begin` and `kit:end` is the kit's.
