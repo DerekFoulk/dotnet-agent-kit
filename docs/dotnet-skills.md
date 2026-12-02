@@ -58,7 +58,7 @@ The kit copies instructions only. A third-party script would run on the owner's 
 | Skill | Upstream plugin |
 |---|---|
 | `coverage-analysis`, `find-untested-sources` | `dotnet-test` |
-| `migrate-nullable-references` | `dotnet-upgrade` (fits STY-005 otherwise) |
+| `migrate-nullable-references` | `dotnet-upgrade` (fits STY-024 and STY-005 otherwise) |
 | `android-tombstone-symbolication`, `apple-crash-symbolication` | `dotnet-diag` |
 
 ### Duplicated by a curated skill

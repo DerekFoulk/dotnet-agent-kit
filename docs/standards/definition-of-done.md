@@ -3,7 +3,7 @@ topic: definition-of-done
 rules:
   - id: DOD-001
     statement: "Before a pull request is done, every build warning, including a should rule's finding that CI shows as a warning, is fixed or labelled where it lives as a reasoned exception, and nothing reaches main with a failing required check."
-    why: "A shared, checkable meaning of done stops premature done reports. The owner chose that the main protection ruleset require CI's checks once they ran green (2026-11-02), that warnings from outside any project fail CI too (2026-11-04), and that before a PR is done an agent fixes or labels each warning (2026-11-29); on 2026-11-30 he made it a kit default, a must. The rest moved: every CI gate beyond the required checks, docs and ADRs in the same PR, and a failed should-rule test fixed, never skipped, are DOD-007 (a proposal until the owner adopted it on 2026-11-30, ADR-0103), retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
+    why: "A shared, checkable meaning of done stops premature done reports. The owner chose that the main protection ruleset require CI's checks once they ran green (2026-11-02), that warnings from outside any project fail CI too (2026-11-04), and that before a PR is done an agent fixes or labels each warning (2026-11-29); on 2026-11-30 he made it a kit default, a must. The rest moved: every CI gate beyond the required checks, and docs and ADRs in the same PR are DOD-007, and a failed should-rule test fixed, never skipped, is agent rule DOD-012 (both proposals until the owner adopted them on 2026-11-30, ADR-0103), retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -149,7 +149,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "the reviewer agent (.claude/agents/reviewer.md) reviews against docs/code-review.md and the rule files, and ranks each finding; finish-work step 2 runs it, also on a bot's PR"
+        how: "the reviewer agent (.claude/agents/reviewer.md) reviews against docs/code-review.md and the rule files, and ranks each finding; finish-work step 2 runs it, and step 5 merges a PR, a bot's included, only once the latest reviewer round is on its head commit"
     scope: core
     paths: ["**"]
   - id: DOD-009
