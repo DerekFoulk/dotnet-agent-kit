@@ -183,8 +183,12 @@ Option 1 with WebApplicationFactory on Kestrel, decided in auto mode (ADR-0035) 
   2. **Keep the runner's network, and stop tests starting containers while browser tests run.** This would serialize test projects, slowing every app's CI, and an app's own container tests would still race its browser tests.
   3. **A longer wait, or a retry, in the browser tests.** A longer wait can't help, since the script never comes. A reload would hide the failure, not end it (CRF-001), and every app's browser tests would need one.
 - **Verified:**
-  - **The fix:** PR 171 ran the same 224 test runs on Docker's own network. None lost a request, and every test passed, the SQL Server and `ContainerTests` ones included.
-  - **The guard:** `ContainerTests.StartingAContainerLeavesTheBrowsersNetworkInterfacesAsTheyWere` compares the network interfaces the test process (and so Chromium) sees before and after it starts a container. It fails on the runner's network and passes on Docker's own.
+  - **The fix:** draft PR 179, closed unmerged, ran CI's tests 224 times at this change's code (16 runners, 14 runs each, run 46788785167), printing each run's exit code and counts.
+    - The browser tests passed in all 224. 216 runs passed every test.
+    - The other 8 failed only in the sample's SQL Server tests: SQL Server 2025's container crashed at startup ("fatal error", core dump). It never happened in a runner's first two runs, and appeared in the same loop on the runner's network too.
+    - CI runs the tests once per fresh runner, and no CI run since the SQL Server tests came in (2026-11-26) has failed that way: 0 of 40 failed or rerun attempts. So it comes from running the suite many times on one runner, not from this change.
+    - PR 179's own CI, at the same code, passed every required check, with the guard below run and passed.
+  - **The guard:** `ContainerTests.StartingAContainerLeavesTheBrowsersNetworkInterfacesAsTheyWere` compares the network interfaces the test process (and so Chromium) sees before and after it starts a container. On the runner's network it failed on its assertion on both runners: the container added a `veth` interface (run 46529262395). On Docker's own network it passes. It runs only in CI, where the tests always run in the image: on a Linux machine with Docker Engine the tests share the host's network, and with Docker Desktop a container adds no interface there.
   - **The arguments:** Pester tests check the container gets no `--network` and no `localhost` override.
 
 ## Pillars affected
