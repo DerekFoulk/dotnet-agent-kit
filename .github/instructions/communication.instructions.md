@@ -5,4 +5,8 @@ applyTo: '**'
 
 # Communication
 
-- COM-001 (must): Give the developer your recommendation on the decisions you bring them, throughout the work.
+- COM-001 (must): Give the developer your recommendation on the decisions you bring them, throughout the work: lead every question or proposal with one recommendation and a one-line reason, and list options only when the answer depends on the developer's personal preference.
+- COM-004 (must): Say in one line what a command or script does before running it, and run it yourself whenever you can instead of handing it to the developer.
+- COM-006 (must): Make an improvement now when it is cheap, instead of deferring it.
+- COM-002 (should): On first use, explain any term, tool or document the owner hasn't used himself, in plain words with an example; refer to documents by path, never by a nickname.
+- COM-003 (should): When the owner answers a batch of questions, restate them with his answers as a table.

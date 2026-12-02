@@ -665,35 +665,35 @@
     "when": []
   },
   "COM-002": {
-    "strength": "proposal",
+    "strength": "should",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-003": {
-    "strength": "proposal",
+    "strength": "should",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-004": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-005": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-006": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
@@ -707,14 +707,14 @@
     "when": []
   },
   "COM-008": {
-    "strength": "proposal",
+    "strength": "retired",
     "scope": [
       "core"
     ],
     "when": []
   },
   "COM-009": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
@@ -874,14 +874,14 @@
     "when": []
   },
   "CRF-022": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
     "when": []
   },
   "CRF-023": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
@@ -1394,7 +1394,7 @@
     "when": []
   },
   "DOD-002": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
@@ -1431,35 +1431,42 @@
     "when": []
   },
   "DOD-007": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
     "when": []
   },
   "DOD-008": {
-    "strength": "proposal",
+    "strength": "should",
     "scope": [
       "core"
     ],
     "when": []
   },
   "DOD-009": {
-    "strength": "proposal",
+    "strength": "should",
     "scope": [
       "core"
     ],
     "when": []
   },
   "DOD-010": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
     "when": []
   },
   "DOD-011": {
-    "strength": "proposal",
+    "strength": "must",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "DOD-012": {
+    "strength": "must",
     "scope": [
       "core"
     ],
@@ -1515,7 +1522,7 @@
     "when": []
   },
   "GIT-008": {
-    "strength": "proposal",
+    "strength": "should",
     "scope": [
       "core"
     ],
@@ -2000,7 +2007,7 @@
     "when": []
   },
   "SEC-026": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],
@@ -2442,7 +2449,7 @@
     "when": []
   },
   "TST-002": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],

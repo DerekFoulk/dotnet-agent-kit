@@ -106,33 +106,6 @@ proposals:
       - part: "don't write your own cryptography; protect data with Data Protection, or AesGcm or ChaCha20Poly1305; compare every secret with FixedTimeEquals"
         by: agent
         proposed: "2026-11-15, kit session 90a76337, the Secure Coding Guidelines pass (decision 2), merged in PR 90"
-  - id: SEC-026
-    statement: "Beyond SEC-003's asks, agents ask the owner, in both modes, before creating an app repo, removing or weakening a required CI check, turning off Dependabot alerts or security updates, adding a connector (MCP server), switching the working mode, or doing anything else that can't be undone; and in review mode, also before adding a dependency, changing CI or other repo settings, or acting outside the repo."
-    why: "These asks were in SEC-003's old list, which agents wrote; the trace of 2026-11-29 found no words of the owner adopting them one by one (his 'Yes, set it up' of 2026-11-08 answered a whole table, and merging a PR approves the PR), so under his policy they're a proposal (ADR-0090 decision 17). What he did state, the destructive steps, money, cloud, visibility, main's protection, secret scans, installs and releases, stays in SEC-003. Their prompts in .claude/settings.json and the command guard went when the owner removed every permission rule and the guard on 2026-11-30 (ADR-0102)."
-    strength: must
-    sources: ["ADR-0032", "ADR-0035", "ADR-0100"]
-    origin:
-      - part: "ask before creating an app repo"
-        by: agent
-        proposed: "2026-11-08, kit session 90a76337, the agent's table of what it would still ask first"
-      - part: "ask before removing or weakening a required CI check"
-        by: agent
-        proposed: "2026-11-08, PR 19 (ADR-0035), narrowed to a required check in PR 160 (ADR-0100)"
-      - part: "ask before turning off Dependabot alerts or security updates"
-        by: agent
-        proposed: "2026-11-10, PR 33"
-      - part: "ask before adding a connector (MCP server)"
-        by: agent
-        proposed: "2026-11-01, the kit's brief (section 5, ADR-0017), which PR 2 brought in"
-      - part: "ask before switching the working mode"
-        by: agent
-        proposed: "2026-11-08, PR 19 (ADR-0035)"
-      - part: "ask before doing anything else that can't be undone, in both modes"
-        by: agent
-        proposed: "2026-11-01, the kit's brief (section 6.6), which PR 2 brought in"
-      - part: "in review mode, also ask before adding a dependency, changing CI or other repo settings, or acting outside the repo"
-        by: agent
-        proposed: "2026-11-01, the kit's brief (section 6.6), which PR 2 brought in"
 ---
 
 # Security proposals

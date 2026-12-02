@@ -40,7 +40,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-10"
       - "ADR-0043"
       - "ADR-0050"
-    rules: [CRF-001, CRF-002, CRF-003, CRF-015, CRF-004, CRF-005, CRF-016, CRF-018, CRF-017, CRF-010, CRF-019, CRF-011, CRF-012, CRF-020, CRF-014]
+    rules: [CRF-001, CRF-022, CRF-002, CRF-023, CRF-003, CRF-015, CRF-004, CRF-005, CRF-016, CRF-018, CRF-017, CRF-010, CRF-019, CRF-011, CRF-012, CRF-020, CRF-014]
     gaps:
       - id: GAP-019
         gap: "No tool checks nesting depth, statements per method, file length or class cohesion (LCOM4); CRF-008 leaves them to the reviewer agent. Closed by ADR-0050: tools/Test-CodeShape.ps1 runs the kit's Kit.CodeShape tool in dotnet-ci.reusable.yml, and CRF-011 (proposed) states them as limits; ADR-0071 adds members per type and public types per file."
@@ -90,7 +90,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-07"
       - "ADR-0003"
       - "ADR-0018"
-    rules: [TST-001, TST-003, TST-004, TST-005, TST-007, TST-010, TST-013, GIT-005, DAT-005, DAT-012, DAT-024, TST-012]
+    rules: [TST-001, TST-002, TST-003, TST-004, TST-005, TST-007, TST-010, TST-013, GIT-005, DAT-005, DAT-012, DAT-024, TST-012]
     gaps:
       - id: GAP-003
         gap: "Mutation testing (Stryker, TST-004's 85% score) isn't run yet; it's planned as a nightly job after v0.1. Closed by ADR-0039: a shared nightly Stryker.NET workflow for the kit and every app, failing below 85%."
@@ -305,7 +305,7 @@ areas:
       - "ADR-0010"
       - "ADR-0026"
       - "owner, 2026-10-26"
-    rules: [GIT-001, GIT-002, GIT-003, GIT-004, GIT-005, GIT-006, COM-001, COM-007, DOD-003, DOD-005]
+    rules: [GIT-001, GIT-002, GIT-003, GIT-004, GIT-005, GIT-006, GIT-008, SEC-026, COM-001, COM-002, COM-003, COM-004, COM-005, COM-006, COM-007, COM-009, DOD-002, DOD-003, DOD-005, DOD-007, DOD-008, DOD-009, DOD-010, DOD-011, DOD-012]
     gaps:
       - id: GAP-044
         gap: "The asks in .claude/settings.json matched a command's text, so a quoted or escaped spelling, joined short options such as git push -qf, or a command inside ( ), @( ) or $( ) got past them (ADR-0075, Known limits). ADR-0077 closed it with the command guard, a PreToolUse hook that resolved each command before the asks saw it. Closed for good by the owner's decision of 2026-11-30 (ADR-0102): he removed the guard and every allow, ask and deny rule, so there are no asks left to get past. The asks are AGENTS.md's \"Always ask\", which agents follow; GitHub's rulesets still block force-pushing or deleting main and moving a release tag."
@@ -333,10 +333,10 @@ Each area in the front matter above has:
 | Area | Rules in force | Must | Should | Consider | Checked by a tool | Advisory | Open gaps |
 |---|---|---|---|---|---|---|---|
 | Architecture | 24 | 8 | 16 | 0 | 7 | 17 | 4 |
-| Craft | 15 | 8 | 7 | 0 | 7 | 8 | 0 |
+| Craft | 17 | 10 | 7 | 0 | 7 | 10 | 0 |
 | Proportion | 4 | 3 | 1 | 0 | 1 | 3 | 0 |
 | Code | 39 | 13 | 26 | 0 | 10 | 29 | 0 |
-| Tests | 12 | 6 | 6 | 0 | 6 | 6 | 2 |
+| Tests | 13 | 7 | 6 | 0 | 6 | 7 | 2 |
 | Security | 49 | 35 | 14 | 0 | 11 | 38 | 2 |
 | Reliability | 33 | 18 | 14 | 1 | 3 | 30 | 1 |
 | Observability | 2 | 2 | 0 | 0 | 1 | 1 | 1 |
@@ -346,16 +346,16 @@ Each area in the front matter above has:
 | Delivery | 9 | 6 | 3 | 0 | 1 | 8 | 3 |
 | Docs and decisions | 4 | 3 | 1 | 0 | 3 | 1 | 0 |
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
-| Process | 10 | 10 | 0 | 0 | 6 | 4 | 0 |
+| Process | 25 | 20 | 5 | 0 | 8 | 17 | 0 |
 
-**Overall:** 247 rules in force (127 must, 119 should, 1 consider), 68 checked by a tool and 179 advisory; 16 open gaps.
+**Overall:** 265 rules in force (140 must, 124 should, 1 consider), 70 checked by a tool and 195 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
-| Core (every app type) | 134 | 72 | 61 | 1 |
-| ASP.NET Core Web API | 195 | 102 | 92 | 1 |
-| Blazor Web App | 215 | 110 | 104 | 1 |
-| .NET MAUI | 158 | 81 | 76 | 1 |
+| Core (every app type) | 152 | 85 | 66 | 1 |
+| ASP.NET Core Web API | 213 | 115 | 97 | 1 |
+| Blazor Web App | 233 | 123 | 109 | 1 |
+| .NET MAUI | 176 | 94 | 81 | 1 |
 
 Open gaps:
 

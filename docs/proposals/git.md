@@ -10,15 +10,6 @@ proposals:
       - part: "The trailer goes in the message's final paragraph"
         by: agent
         proposed: "2026-11-01, ADR-0006"
-  - id: GIT-008
-    statement: "The owner's yes for a pull request that changes the hard limits holds while that pull request's own change to them stays as he saw it."
-    why: "ADR-0100's mechanics, which `finish-work` step 5 applies. The owner chose to keep his yes for changes to the hard limits (GIT-003), but the option he picked didn't say when a yes lapses, and approving PR 160 isn't adopting a rule, so under his policy (2026-11-29) it's a proposal until he adopts or drops it."
-    strength: should
-    sources: ["ADR-0100"]
-    origin:
-      - part: "The owner's yes for a change to the hard limits holds while the pull request's own change to them stays as he saw it"
-        by: agent
-        proposed: "2026-11-28, ADR-0100 (PR 160)"
 ---
 
 # Git proposals

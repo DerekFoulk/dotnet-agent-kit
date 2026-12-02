@@ -97,6 +97,89 @@ rules:
         how: "none: retired; GIT-003 holds it"
     scope: core
     paths: ["**"]
+  - id: DOD-007
+    statement: "Before a pull request is done, every CI gate passes, beyond the checks the ruleset requires, and docs and ADRs are updated in the same PR."
+    why: "Agents' additions to the definition of done the owner chose (DOD-001): the brief's every CI gate and docs in the same PR, accepted only in a blanket answer (2026-11-09), and never skipping a failed should-rule test, which his answer that such tests warn didn't present; so under his policy (2026-11-29, ADR-0090 decision 17) they're a proposal until he adopts or drops them. The owner adopted it as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103). Never skipping a failed should-rule test to hide it is agent rule DOD-012."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: must
+    origin:
+      - part: "Every CI gate passes, beyond the checks the ruleset requires"
+        by: agent
+        proposed: "2026-11-01, the kit brief (section 6.3 step 5, commit 091c16e0)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "Docs and ADRs are updated in the same PR"
+        by: agent
+        proposed: "2026-11-01, the kit brief (commit 091c16e0)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+    sources: ["ADR-0090", "owner, 2026-11-30", "owner, 2026-12-02", "ADR-0103"]
+    enforcement:
+      - kind: gate
+        in: [kit, app]
+        how: "ruleset: main protection requires the required checks"
+      - kind: advisory
+        in: [kit, app]
+        how: "finish-work step 5 waits for every check and run, required or not, and code review checks that docs and ADRs change in the same PR"
+    scope: core
+    paths: ["**"]
+  - id: DOD-008
+    statement: "The reviewer agent (DOD-003) reviews against the kit's rule files too, reviews a PR a bot opens before it merges, and ranks each finding Blocking, Should fix or Consider."
+    why: "Agents' additions to the review the owner chose (DOD-003): his pick named review against docs/code-review.md before a PR opens, and the stopping rule he chose names blocking and should-fix findings, but the rule files, a bot's PR and the three ranks were approved only with pull requests, so under his policy (2026-11-29, ADR-0090 decision 17) they're a proposal until he adopts or drops them. The owner adopted it as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: should
+    origin:
+      - part: "Reviews against the kit's rule files too"
+        by: agent
+        proposed: "2026-11-12, kit session 90a76337"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "A PR a bot opens is reviewed before it merges"
+        by: agent
+        proposed: "2026-11-08, commit 9dc2caef (DOD-006)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "The reviewer ranks each finding Blocking, Should fix or Consider"
+        by: agent
+        proposed: "2026-11-14, commit 61eda5fb (PR 75)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+    sources: ["ADR-0067", "owner, 2026-11-30", "owner, 2026-12-02", "ADR-0103"]
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "the reviewer agent (.claude/agents/reviewer.md) reviews against docs/code-review.md and the rule files, and ranks each finding; finish-work step 2 runs it, also on a bot's PR"
+    scope: core
+    paths: ["**"]
+  - id: DOD-009
+    statement: "Every PR uses the PR template (.github/pull_request_template.md), including the red-to-green evidence table; a PR whose description a bot writes carries the evidence as DOD-011 says."
+    why: "An agent designed the template's evidence table so the owner can review TDD evidence without digging through commits; he approved it only with PR 2 and a blanket answer. His own words, that a release PR is his, are DOD-004's. The owner adopted it as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: should
+    origin:
+      - part: "Every PR uses the PR template, including the red-to-green evidence table"
+        by: agent
+        proposed: "2026-11-01, the kit brief (section 6.3 step 7, commit 091c16e0)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "A PR whose description a bot writes carries the evidence as DOD-011 says"
+        by: agent
+        proposed: "2026-11-08, commit 9dc2caef (DOD-006)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+    sources: ["owner, 2026-11-30", "owner, 2026-12-02", "ADR-0103"]
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "finish-work step 3 opens the PR from .github/pull_request_template.md; code review checks the evidence table"
+    scope: core
+    paths: ["**"]
 ---
 
 # Definition of done

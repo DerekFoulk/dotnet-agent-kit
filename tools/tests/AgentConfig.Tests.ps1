@@ -380,9 +380,11 @@ Describe 'Agent configuration' {
 
         # A plan is posted in chat, before any code: no code review sees it, so the rules credit start-work's plan
         # review, which the reviewer agent runs (ADR-0067), never code review.
-        # ARC-006 and TST-002 are proposals since the owner's policy of 2026-11-29, which have no enforcement.
+        # ARC-006 is a proposal since the owner's policy of 2026-11-29, with no enforcement; TST-002, adopted in ADR-0103's
+        # sort, credits start-work's plan review.
         It 'aren''t said to check the plan in <Id>' -ForEach @(
             @{ Id = 'DAT-001'; File = 'data.md' }
+            @{ Id = 'TST-002'; File = 'testing.md' }
         ) {
             $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)
             $rule = @($frontMatter['rules'] | Where-Object { $_['id'] -eq $Id })[0]

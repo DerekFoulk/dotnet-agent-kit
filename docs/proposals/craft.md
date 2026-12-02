@@ -100,22 +100,6 @@ proposals:
       - part: "Its types carry no persistence attributes and no constructor only the database needs"
         by: agent
         proposed: "2026-11-15, the review of the dependency injection and craft rules (commit 0c7a53e5)"
-  - id: CRF-022
-    statement: "A safety net that stays (a retry, a guard for a case that shouldn't happen, a suppressed warning) is labelled as one where it lives, with the reason it's needed."
-    why: "Split from CRF-001 on 2026-11-29 (ADR-0090 decision 17): the owner's words forbid any workaround, and this clause, an agent's, allows a labelled net; it had only the blanket yes of the 2026-11-13 rules audit. Kit.CodeShape's '// CRF-001 safety net:' label on each '!' is STY-005's requirement, and names this clause."
-    strength: must
-    origin:
-      - part: "A safety net that stays is labelled as one where it lives, with the reason it's needed"
-        by: agent
-        proposed: "2026-11-08, kit session 90a76337 (the agent's reply about the Stryker report check)"
-  - id: CRF-023
-    statement: "A design known to be worse is never shipped as good enough without saying so: the PR names the better design and why it waits, and plans it (a scorecard gap, or a follow-up PR or session)."
-    why: "Split from CRF-002 on 2026-11-29 (ADR-0090 decision 17): the owner's words say never settle, and this exception, an agent's, lets a design wait if it's disclosed and planned; it had only the blanket yes of the 2026-11-13 rules audit. The PR template's 'For the owner' and 'Not verified' sections carry it."
-    strength: must
-    origin:
-      - part: "Without saying so: name the better design and why it waits, and plan it in the same PR (a scorecard gap, or a follow-up PR or session)"
-        by: agent
-        proposed: "2026-11-10, PR 36 (the craft standard, commit b9cdf170, and its review 1, commit c36cd003)"
   - id: CRF-024
     statement: "Every piece of knowledge has one authoritative source (DRY is about knowledge, not text): any other place that states a rule, value or behavior is generated from that source, checked against it or points to it."
     why: "Split from CRF-003 on 2026-11-29 (ADR-0090 decision 17): the owner named DRY, and this reading of it, from The Pragmatic Programmer, and its generated-checked-or-points-to design are an agent's; Microsoft's narrower guidance on behavior is CRF-015. Many of the kit's scripts and tests cite CRF-003 for this design."

@@ -280,6 +280,31 @@ rules:
         in: [kit, app]
         how: "code review"
     paths: ["**/*Tests*/**"]
+  - id: TST-002
+    statement: "Every plan includes a test list; turn one item at a time into a failing test, never the whole list up front."
+    why: "Canon TDD: converting the whole list first locks in early design choices that later tests show were wrong. An agent took the test list from Kent Beck's Canon TDD, a practitioner's page, and made it a step of every plan (brief D18, ADR-0018); the owner approved the brief, which isn't adopting a rule, and no words of his name a test list. His own practice is TST-001. The owner adopted it as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: must
+    origin:
+      - part: "Every plan includes a test list"
+        by: agent
+        proposed: "2026-11-01, the kit brief (D18, commit 091c16e0)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "Turn one item of the test list at a time into a failing test, never the whole list up front (Kent Beck's Canon TDD)"
+        by: agent
+        proposed: "2026-11-01, the kit brief (D18, commit 091c16e0)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+    sources: ["ADR-0018", "owner, 2026-11-30", "owner, 2026-12-02", "ADR-0103"]
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "start-work's plan and its review by the reviewer agent check the test list; the tdd-cycle skill turns one item at a time into a failing test"
+    scope: core
+    paths: ["**"]
 ---
 
 # Testing
