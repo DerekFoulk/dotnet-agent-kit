@@ -17,6 +17,8 @@
     quote, and a kit (preference) must needs ratified, the owner's move to must, or an origin (decision 17): each part
     the owner's own words, or an agent's part with when and where he approved it. Agents' proposals in docs/proposals
     are checked too: a strength from their wording, an origin, no enforcement, and an id no rule uses.
+    ADR-0103: an agent rule (basis 'agent', how an AI agent behaves) is checked like a kit default, sits only in
+    agent-rules.md, which holds nothing else, and always has an origin.
     Exit code: 0 when every rule is traceable, otherwise 1.
 
 .EXAMPLE
