@@ -287,6 +287,13 @@
     ],
     "when": []
   },
+  "ARC-025": {
+    "strength": "must",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
   "ASP-001": {
     "strength": "should",
     "scope": [
@@ -1412,7 +1419,9 @@
     "scope": [
       "core"
     ],
-    "when": []
+    "when": [
+      "has-code-review"
+    ]
   },
   "DOD-006": {
     "strength": "retired",
@@ -2055,7 +2064,7 @@
     "when": []
   },
   "STY-005": {
-    "strength": "must",
+    "strength": "should",
     "scope": [
       "core"
     ],
@@ -2257,6 +2266,20 @@
   },
   "STY-023": {
     "strength": "proposal",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "STY-024": {
+    "strength": "must",
+    "scope": [
+      "core"
+    ],
+    "when": []
+  },
+  "STY-025": {
+    "strength": "must",
     "scope": [
       "core"
     ],

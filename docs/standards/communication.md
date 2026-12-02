@@ -2,7 +2,7 @@
 topic: communication
 rules:
   - id: COM-001
-    statement: "Give the owner your recommendation on the decisions you bring him, throughout the work."
+    statement: "Give the developer your recommendation on the decisions you bring them, throughout the work."
     why: "The owner asked for agents' recommendations throughout a project (\"I would love your recommendations on things like this throughout the project\"), after options without one left him to research and decide alone. The form an agent added, one recommendation with a one-line reason and options only for his personal preference, moved to proposal COM-008, retired 2026-11-29 by his policy (ADR-0090 decision 17). It stays a must while he checks it (2026-11-29)."
     layer: owner
     basis: preference
@@ -22,25 +22,6 @@ rules:
       - kind: advisory
         in: [kit, app]
         how: "conversation can't be checked by a tool; scored on every practice task (practice/)"
-    scope: core
-    paths: ["**"]
-  - id: COM-007
-    statement: "Ask the owner every question that needs his answer in the chat where he works, never only in a pull request or another document."
-    why: "Questions asked only in pull request descriptions went unseen, and one pull request merged before the owner could answer them; he asked for every question in the chat too, from now on (owner, 2026-11-09). The merge hold an agent added, never merging past an unanswered question the pull request depends on, moved to proposal COM-009, retired 2026-11-29 by his policy (ADR-0090 decision 17)."
-    layer: owner
-    basis: preference
-    status: accepted
-    strength: must
-    origin:
-      - part: "Ask every question that needs his answer in the chat, never only in a pull request or another document"
-        by: owner
-        words: "It would be helpful for me if you would ask me these questions in this Claude (Code) interface instead of asking the questions in the PR contents only... Can we make sure that you ask questions here too (from now on)?"
-        said: "2026-11-09, kit session 90a76337"
-    sources: ["owner, 2026-11-09"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "conversation can't be checked by a tool; finish-work steps 4 and 5 ask in the chat"
     scope: core
     paths: ["**"]
 ---

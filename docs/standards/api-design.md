@@ -2,7 +2,7 @@
 topic: api-design
 rules:
   - id: API-001
-    statement: "An app's API style is chosen in its plan: an HTTP API with Minimal APIs by default; gRPC, SignalR, controllers or GraphQL only where a Microsoft page recommends that style for the app's scenario (API-008) or the owner asks for it by name, and the plan says which."
+    statement: "An app's API style is chosen in its plan: an HTTP API with Minimal APIs by default; gRPC, SignalR, controllers or GraphQL only where a Microsoft page recommends that style for the app's scenario (API-008) or the developer asks for it by name, and the plan says which."
     why: "Each style fits different callers, and switching later rewrites every client (GAP-010). The owner, 2026-11-17: gRPC, SignalR, controllers or GraphQL only \"if recommended or asked for specifically\"."
     layer: owner
     basis: preference

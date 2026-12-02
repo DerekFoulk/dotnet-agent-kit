@@ -33,7 +33,7 @@ rules:
     scope: core
     paths: ["**"]
   - id: DOD-003
-    statement: "Before a branch's pull request opens, and again after each round of fixes, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews the branch against docs/code-review.md; the implementing agent answers each finding (DOD-005); reviews end at the first round with nothing blocking or should-fix, or after the third round, when the owner decides each finding still open."
+    statement: "Before a branch's pull request opens, and again after each round of fixes, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews the branch against docs/code-review.md; the implementing agent answers each finding (DOD-005); reviews end at the first round with nothing blocking or should-fix, or after the third round, when the developer decides each finding still open."
     why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops. When his Copilot credits ran out, the owner asked for a reviewer agent that has never seen the code to take over code review (2026-11-14, ADR-0067), chose the read-only reviewer agent working from docs/code-review.md before each PR opens and after each fix round (2026-11-15), the stopping rule (2026-11-10), and a cap of three rounds, after which he decides (2026-11-29, ADR-0100); answering each finding is his request (DOD-005). The rest moved: reviewing against the rule files too, reviewing a bot's PR before it merges, and ranking findings Blocking, Should fix or Consider are proposal DOD-008, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
@@ -82,32 +82,6 @@ rules:
       - kind: advisory
         in: [kit, app]
         how: "none: retired; GIT-003 holds it"
-    scope: core
-    paths: ["**"]
-  - id: DOD-005
-    statement: "Every review finding on a PR is analyzed and addressed, and its conversation resolved with the right status: Addressed, Won't Fix or Incorrect."
-    why: "The owner asked agents to analyze and address each of Copilot's findings and resolve each conversation with its status, on every PR (2026-11-03), and to react to reviews on their own, now and in the future (2026-11-04); the kit applies it to every review. The rest moved: answering each finding with evidence, and won't fix by mode, are proposal DOD-010, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
-    layer: owner
-    basis: preference
-    status: accepted
-    strength: must
-    origin:
-      - part: "Every review finding on a PR is analyzed and addressed, and its conversation resolved as Addressed, Won't Fix or Incorrect, on every PR"
-        by: owner
-        words: "PR 5 has comments made by Copilot (\"Changes recommended\"). Please review them, analyze each of each of Copilot's findings. Address each one and (once you've either fixed or otherwise completed) resolve each conversation with the appropriate resolution status (Addressed, Won't Fix or Incorrect). I'd like you to do this with every PR"
-        said: "2026-11-03, kit session 90a76337"
-      - part: "Agents do it on their own, now and in the future"
-        by: owner
-        words: "I expected you to react to those automatically (like you've done before). You didn't. Please do (now and in the future)"
-        said: "2026-11-04, kit session 90a76337"
-    sources: ["owner, 2026-11-03", "owner, 2026-11-04"]
-    enforcement:
-      - kind: gate
-        in: [kit]
-        how: "ruleset: main protection requires review conversations resolved before merging (since 2026-11-09)"
-      - kind: gate
-        in: [app]
-        how: "ruleset: every app New-KitApp creates gets the same rule (on GitHub Free, available on public apps; enforcement there not yet verified, ADR-0033)"
     scope: core
     paths: ["**"]
   - id: DOD-006

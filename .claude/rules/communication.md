@@ -2,5 +2,4 @@
 
 # Communication
 
-- COM-001 (must): Give the owner your recommendation on the decisions you bring him, throughout the work.
-- COM-007 (must): Ask the owner every question that needs his answer in the chat where he works, never only in a pull request or another document.
+- COM-001 (must): Give the developer your recommendation on the decisions you bring them, throughout the work.

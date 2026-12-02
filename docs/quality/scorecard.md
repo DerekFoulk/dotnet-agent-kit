@@ -9,7 +9,7 @@ areas:
     sources:
       - "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures, retrieved 2026-11-07"
       - "ADR-0008"
-    rules: [ARC-020, ARC-004, ARC-018, ARC-010, ARC-011, ARC-012, ARC-021, CRF-018, CRF-017, DAT-001, DAT-002, API-008, ARC-014, ARC-016, ARC-017, ASP-012, BLZ-001, BLZ-007, BLZ-024, BLZ-026, HST-005, MAU-015, MAU-001]
+    rules: [ARC-020, ARC-004, ARC-018, ARC-010, ARC-011, ARC-012, ARC-025, ARC-021, CRF-018, CRF-017, DAT-001, DAT-002, API-008, ARC-014, ARC-016, ARC-017, ASP-012, BLZ-001, BLZ-007, BLZ-024, BLZ-026, HST-005, MAU-015, MAU-001]
     gaps:
       - id: GAP-039
         gap: "ARC-008 says assemblies marked pure use no randomness, file or network access except through injected abstractions, but nothing says how an assembly is marked pure, and no ban list holds the APIs it may not call (Random, File, the network classes and the rest), so that part of the rule has no check. A BannedSymbols file that only pure assemblies add, proved by a fixture, would make it a gate (rules audit, 2026-11-12). The clock is done: BannedSymbols.txt bans reading it directly in every project (.NET best-practices pass, 2026-11-16). Closed by ADR-0080: a project sets PureAssembly in its .csproj, Directory.Build.props then adds BannedSymbols.Pure.txt (randomness, file, network, environment and process access), each family has a failing fixture in tools/tests/BuildConfig.Tests.ps1, and the sample's Bookmarks.Domain is marked pure."
@@ -73,7 +73,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2016, retrieved 2026-11-07"
       - "ADR-0009"
-    rules: [STY-002, STY-019, STY-004, STY-005, STY-013, STY-007, STY-018, STY-010, STY-017, STY-012, CRF-010, CRF-019, ASP-001, ASP-016, BLZ-002, BLZ-003, BLZ-006, CS-002, CS-003, CS-004, CS-005, CS-006, CS-007, CS-008, CS-009, CS-010, CS-011, CS-014, CS-015, CS-016, CS-017, CS-018, CS-019, CS-020, CS-021, CS-025, STY-022]
+    rules: [STY-002, STY-019, STY-004, STY-024, STY-005, STY-025, STY-013, STY-007, STY-018, STY-010, STY-017, STY-012, CRF-010, CRF-019, ASP-001, ASP-016, BLZ-002, BLZ-003, BLZ-006, CS-002, CS-003, CS-004, CS-005, CS-006, CS-007, CS-008, CS-009, CS-010, CS-011, CS-014, CS-015, CS-016, CS-017, CS-018, CS-019, CS-020, CS-021, CS-025, STY-022]
     gaps:
       - id: GAP-021
         gap: "CA1014 (mark assemblies CLS-compliant), a rule latest-all leaves off, is still off, though STY-003 says every rule is on. Declaring CLS compliance makes the compiler check it, and the sample then breaks it in 48 places; whether apps should declare it is a decision of its own. Microsoft's code analysis overview (https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview) says the eleven rules it lists as left off by latest-all, CA1014 among them, might be deprecated in a future version. Closed by ADR-0049, which found the 48 counted each diagnostic twice (24 places then, 32 by the time it was decided): CA1014 is on, and Directory.Build.props declares every assembly not CLS-compliant, as Microsoft's CA1014 page advises for an assembly that isn't meant to be; a library published for other .NET languages declares CLSCompliant(true) instead."
@@ -332,10 +332,10 @@ Each area in the front matter above has:
 <!-- scorecard-table:start -->
 | Area | Rules in force | Must | Should | Consider | Checked by a tool | Advisory | Open gaps |
 |---|---|---|---|---|---|---|---|
-| Architecture | 23 | 7 | 16 | 0 | 7 | 16 | 4 |
+| Architecture | 24 | 8 | 16 | 0 | 7 | 17 | 4 |
 | Craft | 15 | 8 | 7 | 0 | 7 | 8 | 0 |
 | Proportion | 4 | 3 | 1 | 0 | 1 | 3 | 0 |
-| Code | 37 | 12 | 25 | 0 | 9 | 28 | 0 |
+| Code | 39 | 13 | 26 | 0 | 10 | 29 | 0 |
 | Tests | 12 | 6 | 6 | 0 | 6 | 6 | 2 |
 | Security | 49 | 35 | 14 | 0 | 11 | 38 | 2 |
 | Reliability | 33 | 18 | 14 | 1 | 3 | 30 | 1 |
@@ -348,14 +348,14 @@ Each area in the front matter above has:
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
 | Process | 10 | 10 | 0 | 0 | 6 | 4 | 0 |
 
-**Overall:** 244 rules in force (125 must, 118 should, 1 consider), 67 checked by a tool and 177 advisory; 16 open gaps.
+**Overall:** 247 rules in force (127 must, 119 should, 1 consider), 68 checked by a tool and 179 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
-| Core (every app type) | 131 | 70 | 60 | 1 |
-| ASP.NET Core Web API | 192 | 100 | 91 | 1 |
-| Blazor Web App | 212 | 108 | 103 | 1 |
-| .NET MAUI | 155 | 79 | 75 | 1 |
+| Core (every app type) | 134 | 72 | 61 | 1 |
+| ASP.NET Core Web API | 195 | 102 | 92 | 1 |
+| Blazor Web App | 215 | 110 | 104 | 1 |
+| .NET MAUI | 158 | 81 | 76 | 1 |
 
 Open gaps:
 

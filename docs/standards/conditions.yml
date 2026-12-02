@@ -60,3 +60,6 @@ conditions:
   - id: has-long-running-operations
     meaning: The app runs operations that must finish gracefully when it shuts down.
     recordedBy: The app's code; not asked by the intake, so unknown.
+  - id: has-code-review
+    meaning: The app's pull requests get a code review, from a reviewer agent, GitHub Copilot's PR review or a person.
+    recordedBy: Not asked by the intake yet (ADR-0103 proposes the question), so it's unknown and counts as holding; every app gets the kit's reviewer agent (DOD-003).
