@@ -20,6 +20,11 @@ public sealed class ContainerTests
     private const ushort HttpPort = 8080;
     private const string UuidPath = "uuid";
 
+    // GitHub Actions sets CI to true on every runner, and the image runner passes it into the container.
+    private const string CiVariable = "CI";
+    private const string CiValue = "true";
+    private const string OnlyInCi = "It checks the network of the CI image the tests run in, so it runs only in CI.";
+
     [Fact]
     public async Task AContainerTheTestStartsAnswersOnItsMappedPort()
     {
@@ -41,9 +46,13 @@ public sealed class ContainerTests
     // interface for it, Chromium takes that for a network change and fails any request still connecting with
     // net::ERR_NETWORK_CHANGED: a page then loads without blazor.web.js, and the interactive page never becomes
     // interactive (CI runs 46246216616 and 46246404518). So the tests' containers must leave that network as it was.
+    // It holds inside the Playwright image the shared CI runs the tests in (tools/Invoke-WithPlaywrightImage.ps1), so it
+    // runs only in CI: run natively on a Linux machine with Docker Engine, the tests share the host's network, which a
+    // container changes; with Docker Desktop, a container adds no interface there, so the test would check nothing.
     [Fact]
     public async Task StartingAContainerLeavesTheBrowsersNetworkInterfacesAsTheyWere()
     {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable(CiVariable) == CiValue, OnlyInCi);
         string[] before = InterfaceNames();
         await using IContainer container = new ContainerBuilder(Image)
             .WithPortBinding(HttpPort, assignRandomHostPort: true)

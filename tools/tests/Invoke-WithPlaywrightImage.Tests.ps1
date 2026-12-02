@@ -230,7 +230,7 @@ Describe 'Invoke-WithPlaywrightImage.ps1' {
         # The container keeps Docker's own network, not the runner's: on the runner's, each container a test starts adds an
         # interface Chromium sees, and Chromium then fails a request still connecting with net::ERR_NETWORK_CHANGED. That
         # broke the web UI fixture's pages now and then (runs 46246216616 and 46246404518).
-        It 'starts the image with an init process and the host''s IPC, on a network of its own, as the runner''s user, then runs the command' {
+        It 'starts the image with an init process and the host''s IPC, on Docker''s own network rather than the runner''s, as the runner''s user, then runs the command' {
             Get-Command Get-PlaywrightContainerArgument -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
 
             $arguments = @(Get-PlaywrightContainerArgument @common)
