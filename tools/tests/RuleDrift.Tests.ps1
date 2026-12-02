@@ -92,7 +92,7 @@ Describe 'Rules stated in several places agree' {
     It '<Name> says agents never merge a release PR' -ForEach @(
         @{ Name = 'AGENTS.md "Always ask"'; Path = 'AGENTS.md'; Start = '## Always ask'; End = '\r?\n## ' }
         @{ Name = 'SEC-003'; Path = 'docs/standards/agent-rules.md'; Start = 'id: SEC-003\s+statement:'; End = '\r?\n' }
-        @{ Name = 'GIT-003'; Path = 'docs/standards/git.md'; Start = 'id: GIT-003\s+statement:'; End = '\r?\n' }
+        @{ Name = 'GIT-003'; Path = 'docs/standards/agent-rules.md'; Start = 'id: GIT-003\s+statement:'; End = '\r?\n' }
     ) {
         Get-Between (Read-Text $Path) $Start $End | Should -Match 'never (merge\w* )?a release PR' -Because "$Name should say never"
     }

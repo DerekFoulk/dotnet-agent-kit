@@ -902,6 +902,21 @@ conditions:
             $problems.Count | Should -Be 1
             $problems[0].Message | Should -BeLike "*agent rule*origin*approver's*words*"
         }
+
+        # ADR-0103: an agent rule is the owner's, ranked with the kit defaults, so it sits in his layer and cites him.
+        It 'reports an agent rule in the outside layer' {
+            New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule -Override @{ layer = 'outside' })
+
+            (Get-Problem | ForEach-Object Message) | Should -BeLike "*basis 'agent' can't have layer 'outside'*"
+        }
+
+        It 'reports an agent rule that cites neither the owner nor an ADR' {
+            New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule -Override @{
+                    sources = @('https://learn.microsoft.com/dotnet/fundamentals/code-analysis/overview, retrieved 2026-11-01')
+                })
+
+            (Get-Problem | ForEach-Object Message) | Should -BeLike "*basis 'agent'*owner*ADR*"
+        }
     }
 
     # ADR-0090 decision 17 (the owner, 2026-11-29): an agent's proposal isn't a rule. It lives in docs/proposals, keeps
