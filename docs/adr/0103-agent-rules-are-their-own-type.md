@@ -161,7 +161,7 @@ Accepted on 2026-11-30, relayed by the owner's kit session. Option 1, with the f
 
 ## Consequences
 
-- **Files:** `docs/standards/agent-rules.md`, copied into an app with the rest of `docs/standards/`; later each layer's `agent.md` (How it works, point 1). COM-002 and COM-003 go to the owner's personal layer (`docs/preferences.md` or where ADR-0091 puts it), not to shipped rules.
+- **Files:** `docs/standards/agent-rules.md`, copied into an app with the rest of `docs/standards/`; later each layer's `agent.md` (How it works, point 1). COM-002 and COM-003 stay in `docs/standards/communication.md` at should, as CRF-012 does, until ADR-0091's preferences file can hold them; then they move to the owner's personal layer and leave the shipped rules.
 - **Schema:** a third `basis` value, `agent`, allowed only in the agent-rules file, with `origin` required (decision 17's test); and the condition `has-code-review` in `conditions.yml`. No `card` field on any rule.
 - **No rule reader changes.** The file is in `docs/standards/`, which `Build-AgentRules.ps1`, Test-RuleSources, Test-Scorecard, Test-RuleQuotes and Build-AuthoritiesPage already read. So `rule-strength.json` lists its rules, `Select-WarningDiagnostic` doesn't change, and `Get-RuleEntry` (`KitRuleStrength.psm1`), which throws on an ID it can't find, finds the IDs Test-CodeShape's STY005 findings split into: STY024 (the label), STY005 (the exemption) and STY025 (the generated-code ban).
 - **Generator:** `Build-AgentRules.ps1` writes `.claude/rules/agent-rules.md` from the file as from any topic file, and AGENTS.md (and the template app's) gets an "Agent rules" section holding its rule block.

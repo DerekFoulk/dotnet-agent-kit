@@ -273,7 +273,7 @@
         {
           "id": "budget-0",
           "label": "$0: free options only",
-          "description": "Every tool and service starts on its free option. A paid one is still listed with its price, and spending needs your OK (ARC-012)."
+          "description": "Every tool and service starts on its free option. A paid one is still listed with its price, and spending needs your OK (ARC-025)."
         },
         {
           "id": "budget-20",

@@ -285,7 +285,7 @@ rules:
     paths: ["**"]
   - id: DOD-012
     statement: "A failed test of a should rule, which has no reasoned-exception label, is fixed, never skipped to hide it (ADR-0090 decision 13)."
-    why: "Agents' additions to the definition of done the owner chose (DOD-001): the brief's every CI gate and docs in the same PR, accepted only in a blanket answer (2026-11-09), and never skipping a failed should-rule test, which his answer that such tests warn didn't present; so under his policy (2026-11-29, ADR-0090 decision 17) they're a proposal until he adopts or drops them. The owner adopted it as an agent rule in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
+    why: "An agent's addition to the definition of done the owner chose (DOD-001): his answer that a should rule's failed test warns (ADR-0090 decision 13) didn't present never skipping one to hide it, so under his policy (2026-11-29, ADR-0090 decision 17) it was part of proposal DOD-007 until the owner adopted it, split out as this agent rule, in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
     layer: owner
     basis: agent
     status: accepted
@@ -360,12 +360,12 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "finish-work step 5 posts the comment and checks it names the head commit before a merge"
+        how: "finish-work step 4 posts the comment, and step 5 checks it names the head commit before a merge"
     scope: core
     paths: ["**"]
   - id: CRF-022
     statement: "A safety net that stays (a retry, a guard for a case that shouldn't happen, a suppressed warning) is labelled as one where it lives, with the reason it's needed."
-    why: "Split from CRF-001 on 2026-11-29 (ADR-0090 decision 17): the owner's words forbid any workaround, and this clause, an agent's, allows a labelled net; it had only the blanket yes of the 2026-11-13 rules audit. Kit.CodeShape's '// CRF-001 safety net:' label on each '!' is STY-005's requirement, and names this clause. The owner adopted it as an agent rule in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
+    why: "Split from CRF-001 on 2026-11-29 (ADR-0090 decision 17): the owner's words forbid any workaround, and this clause, an agent's, allows a labelled net; it had only the blanket yes of the 2026-11-13 rules audit. Kit.CodeShape's '// CRF-001 safety net:' label on each '!' is STY-024's requirement, and names this clause. The owner adopted it as an agent rule in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
     layer: owner
     basis: agent
     status: accepted
@@ -452,6 +452,6 @@ rules:
 
 # Agent rules
 
-How an AI agent behaves in a repo built with the kit: asking before what can't be undone, reporting honestly, leaving decisions to the developer (ADR-0103). Each rule is the owner's, adopted in his own words, and ranks with the kit's defaults: below a developer's own preferences, above the authorities (ADR-0090 decision 16). None needs an onboarding question. A developer can decline one in their preferences file (ADR-0091, decision 18), except the asks in AGENTS.md's "Always ask" and the hard limits' parts: the release-PR and hard-limit-yes parts of SEC-003 and GIT-003.
+How an AI agent behaves in a repo built with the kit: asking before what can't be undone, reporting honestly, leaving decisions to the developer (ADR-0103). Each rule is the owner's, adopted in his own words, and ranks with the kit's defaults: below a developer's own preferences, above the authorities (ADR-0090 decision 16). None needs an onboarding question. A developer can decline one in their preferences file (ADR-0091, decision 18), except the asks in AGENTS.md's "Always ask" and the hard limits' parts: the release-PR and hard-limit-yes parts of SEC-003 and GIT-003, and GIT-008.
 
 The rules about an app's code and the team's way of working are kit defaults, in each topic's file; the quoted ones are the authorities'.

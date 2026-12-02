@@ -346,9 +346,9 @@ Each area in the front matter above has:
 | Delivery | 9 | 6 | 3 | 0 | 1 | 8 | 3 |
 | Docs and decisions | 4 | 3 | 1 | 0 | 3 | 1 | 0 |
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
-| Process | 25 | 20 | 5 | 0 | 8 | 17 | 0 |
+| Process | 25 | 20 | 5 | 0 | 7 | 18 | 0 |
 
-**Overall:** 265 rules in force (140 must, 124 should, 1 consider), 70 checked by a tool and 195 advisory; 16 open gaps.
+**Overall:** 265 rules in force (140 must, 124 should, 1 consider), 69 checked by a tool and 196 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|

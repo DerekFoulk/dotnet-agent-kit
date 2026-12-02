@@ -81,7 +81,7 @@ rules:
     paths: ["**"]
   - id: COM-002
     statement: "On first use, explain any term, tool or document the owner hasn't used himself, in plain words with an example; refer to documents by path, never by a nickname."
-    why: "Unexplained terms and made-up names were corrected more than five times across three projects, but each time by a one-off request (of a term he didn't know: \"Please explain.\", 2026-10-30); the standing rule is an agent's. It had no authority parts. The owner adopted it as his own personal preference, not a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103). Like CRF-012, it's a should here until a developer's own preferences file (ADR-0091) can hold it."
+    why: "Unexplained terms and made-up names were corrected more than five times across three projects, but each time by a one-off request (of a term he didn't know: \"Please explain.\", 2026-10-30); the standing rule is an agent's. It had no authority parts. In the agent-rules sort on 2026-11-30 the owner adopted it as his own personal preference, not a kit default, (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103). Like CRF-012, it's a should here until a developer's own preferences file (ADR-0091) can hold it."
     layer: owner
     basis: preference
     status: accepted
@@ -106,7 +106,7 @@ rules:
     paths: ["**"]
   - id: COM-003
     statement: "When the owner answers a batch of questions, restate them with his answers as a table."
-    why: "It confirms each answer was understood before work depends on it. The rule is an agent's alone, with no words of the owner's. It had no authority parts. The owner adopted it as his own personal preference, not a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103). Like CRF-012, it's a should here until a developer's own preferences file (ADR-0091) can hold it."
+    why: "It confirms each answer was understood before work depends on it. The rule is an agent's alone, with no words of the owner's. It had no authority parts. In the agent-rules sort on 2026-11-30 the owner adopted it as his own personal preference, not a kit default, (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103). Like CRF-012, it's a should here until a developer's own preferences file (ADR-0091) can hold it."
     layer: owner
     basis: preference
     status: accepted
@@ -141,7 +141,7 @@ rules:
 
 # Communication
 
-How agents talk to the owner. Two rules are his: COM-001, a recommendation on each decision, and COM-007, every question asked in the chat. The rest grew from his feedback (brief §1, themes 5–8), but in an agent's words, so on 2026-11-29 they became proposals in `docs/proposals/communication.md` (ADR-0090 decision 17): COM-002 to COM-006, the form of a recommendation (COM-008) and the merge hold on an unanswered question (COM-009). No tool can check a conversation, so these rules are advisory; the practice tasks are to score COM-001 on every run (checkpoint §4).
+How agents talk to the owner. Two rules are his: COM-001, a recommendation on each decision, and COM-007, every question asked in the chat. The rest grew from his feedback (brief §1, themes 5–8), but in an agent's words, so on 2026-11-29 they became proposals (ADR-0090 decision 17), and on 2026-11-30 the owner sorted them (ADR-0103): COM-004 and COM-006 are kit defaults here, COM-002 and COM-003 his own preferences at should, the form of a recommendation (COM-008) joined COM-001, and COM-005, COM-007 and COM-009 are agent rules in `docs/standards/agent-rules.md`. No tool can check a conversation, so these rules are advisory; the practice tasks are to score COM-001 on every run (checkpoint §4).
 
 ## In practice
 

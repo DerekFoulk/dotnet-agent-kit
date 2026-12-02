@@ -99,7 +99,7 @@ rules:
     paths: ["**"]
   - id: DOD-007
     statement: "Before a pull request is done, every CI gate passes, beyond the checks the ruleset requires, and docs and ADRs are updated in the same PR."
-    why: "Agents' additions to the definition of done the owner chose (DOD-001): the brief's every CI gate and docs in the same PR, accepted only in a blanket answer (2026-11-09), and never skipping a failed should-rule test, which his answer that such tests warn didn't present; so under his policy (2026-11-29, ADR-0090 decision 17) they're a proposal until he adopts or drops them. The owner adopted it as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103). Never skipping a failed should-rule test to hide it is agent rule DOD-012."
+    why: "Agents' additions to the definition of done the owner chose (DOD-001): the brief's every CI gate and docs in the same PR, accepted only in a blanket answer (2026-11-09), and never skipping a failed should-rule test, which his answer that such tests warn didn't present; under his policy (2026-11-29, ADR-0090 decision 17) they were a proposal until the owner adopted the first two as this kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103). Never skipping a failed should-rule test to hide it is agent rule DOD-012."
     layer: owner
     basis: preference
     status: accepted
@@ -117,17 +117,14 @@ rules:
         approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
     sources: ["ADR-0090", "owner, 2026-11-30", "owner, 2026-12-02", "ADR-0103"]
     enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "ruleset: main protection requires the required checks"
       - kind: advisory
         in: [kit, app]
-        how: "finish-work step 5 waits for every check and run, required or not, and code review checks that docs and ADRs change in the same PR"
+        how: "the checks beyond the ruleset's required ones have no gate of their own (DOD-001's ruleset holds the required ones): finish-work step 5 waits for every check and run, required or not, and code review checks that docs and ADRs change in the same PR"
     scope: core
     paths: ["**"]
   - id: DOD-008
     statement: "The reviewer agent (DOD-003) reviews against the kit's rule files too, reviews a PR a bot opens before it merges, and ranks each finding Blocking, Should fix or Consider."
-    why: "Agents' additions to the review the owner chose (DOD-003): his pick named review against docs/code-review.md before a PR opens, and the stopping rule he chose names blocking and should-fix findings, but the rule files, a bot's PR and the three ranks were approved only with pull requests, so under his policy (2026-11-29, ADR-0090 decision 17) they're a proposal until he adopts or drops them. The owner adopted it as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
+    why: "Agents' additions to the review the owner chose (DOD-003): his pick named review against docs/code-review.md before a PR opens, and the stopping rule he chose names blocking and should-fix findings, but the rule files, a bot's PR and the three ranks were approved only with pull requests, so under his policy (2026-11-29, ADR-0090 decision 17) they were a proposal until the owner adopted them as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
     layer: owner
     basis: preference
     status: accepted
@@ -177,11 +174,11 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "finish-work step 3 opens the PR from .github/pull_request_template.md; code review checks the evidence table"
+        how: "finish-work step 4 opens the PR from .github/pull_request_template.md; code review checks the evidence table"
     scope: core
     paths: ["**"]
 ---
 
 # Definition of done
 
-Done means verified, with the evidence shown; reporting done with evidence (DOD-002) and the parts of this list the owner hasn't adopted are proposals, in `docs/proposals/definition-of-done.md`. The `finish-work` skill (`.claude/skills/finish-work/SKILL.md`) walks through this list before a PR is opened.
+Done means verified, with the evidence shown; reporting done with evidence (DOD-002), answering each finding (DOD-005, DOD-010), a bot's PR comment (DOD-011) and never hiding a should rule's failed test (DOD-012) are agent rules, in `docs/standards/agent-rules.md` (ADR-0103). The `finish-work` skill (`.claude/skills/finish-work/SKILL.md`) walks through this list before a PR is opened.
