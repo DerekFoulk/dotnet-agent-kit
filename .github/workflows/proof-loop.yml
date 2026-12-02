@@ -1,0 +1,44 @@
+# A proof, never merged: runs the solution's tests as CI does, 14 times on each of 16 runners, at the fix branch's
+# code, and prints each run's exit code and test counts, uncut.
+name: Proof loop
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build
+        shell: pwsh
+        run: |
+          $filter = Join-Path $env:RUNNER_TEMP 'without-ui.slnf'
+          ./tools/Get-UiProject.ps1 -Solution dotnet-agent-kit.slnx -FilterPath $filter | Out-Null
+          dotnet restore $filter --locked-mode
+          dotnet build $filter --no-restore --configuration Release
+      - name: Test 14 times
+        shell: pwsh
+        run: |
+          $filter = Join-Path $env:RUNNER_TEMP 'without-ui.slnf'
+          $script = Join-Path $env:RUNNER_TEMP 'loop.sh'
+          @"
+          for i in `$(seq 1 14); do
+            dotnet test --solution '$filter' --no-build --configuration Release > '$env:RUNNER_TEMP'/out.txt 2>&1
+            code=`$?
+            echo "RUN `$i EXIT `$code `$(grep -E '^ *(total|failed|succeeded|skipped):' '$env:RUNNER_TEMP'/out.txt | tr -s ' ' | tr '\n' ' ')"
+            grep -E 'failed\x1b\[m [A-Z]|failed\[m [A-Z]|ERR_NETWORK_CHANGED|Locator expected' '$env:RUNNER_TEMP'/out.txt || true
+            if [ `$code -ne 0 ]; then grep -v 'Fluent\|Xceed\|license\|subscription\|commercial' '$env:RUNNER_TEMP'/out.txt; fi
+          done
+          "@ | Set-Content -Path $script
+          ./tools/Invoke-WithPlaywrightImage.ps1 -Solution dotnet-agent-kit.slnx -Pin .config/playwright/Dockerfile -Share $env:RUNNER_TEMP -- bash $script
