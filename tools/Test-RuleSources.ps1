@@ -148,6 +148,8 @@ function Get-StrengthProblem {
 # ADR-0082: layer says whose rule it is. An authority's rule is the outside layer and a preference is the kit's default,
 # the owner layer (ADR-0090 decision 16).
 $script:LayersForBasis = @{ authority = @('outside'); preference = @('owner'); agent = @('owner') }
+# ADR-0103: the agent rules' own file, beside the topic files.
+$script:AgentRulesFile = 'agent-rules.md'
 
 # ADR-0090 decision 17: a kit default says where each of its parts came from. An owner part quotes his words and says
 # when and where ("YYYY-MM-DD, where"), on a day one of the rule's 'owner, YYYY-MM-DD' sources names (CRF-003); an agent
@@ -567,6 +569,14 @@ function Get-RuleSourceProblem {
             if ($script:LayersForBasis.ContainsKey($basis) -and "$($rule['layer'])" -in $script:AllowedValues['layer'] -and
                 "$($rule['layer'])" -notin $script:LayersForBasis[$basis]) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message "basis '$basis' can't have layer '$($rule['layer'])': use $($script:LayersForBasis[$basis] -join ' or ') (ADR-0082)"
+            }
+            # ADR-0103: the types stay apart, so agent rules have their own file and nothing else goes in it.
+            $inAgentFile = $file.Name -eq $script:AgentRulesFile
+            if ($basis -eq 'agent' -and -not $inAgentFile) {
+                New-Problem -File $file.Name -RuleId $ruleId -Message "basis 'agent' goes only in $($script:AgentRulesFile), the agent rules' own file (ADR-0103)"
+            }
+            elseif ($inAgentFile -and $basis -ne 'agent') {
+                New-Problem -File $file.Name -RuleId $ruleId -Message "$($script:AgentRulesFile) holds only agent rules, not basis '$basis': move it to its topic's file (ADR-0103)"
             }
             foreach ($message in @(Get-ScopeProblem -Rule $rule -Known $appTypes.Ids)) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message
