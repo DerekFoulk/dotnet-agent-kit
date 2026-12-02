@@ -3,7 +3,7 @@ topic: definition-of-done
 rules:
   - id: DOD-001
     statement: "Before a pull request is done, every build warning, including a should rule's finding that CI shows as a warning, is fixed or labelled where it lives as a reasoned exception, and nothing reaches main with a failing required check."
-    why: "A shared, checkable meaning of done stops premature done reports. The owner chose that the main protection ruleset require CI's checks once they ran green (2026-11-02), that warnings from outside any project fail CI too (2026-11-04), and that before a PR is done an agent fixes or labels each warning (2026-11-29); on 2026-11-30 he made it a kit default, a must. The rest moved: every CI gate beyond the required checks, docs and ADRs in the same PR, and a failed should-rule test fixed, never skipped, are proposal DOD-007, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
+    why: "A shared, checkable meaning of done stops premature done reports. The owner chose that the main protection ruleset require CI's checks once they ran green (2026-11-02), that warnings from outside any project fail CI too (2026-11-04), and that before a PR is done an agent fixes or labels each warning (2026-11-29); on 2026-11-30 he made it a kit default, a must. The rest moved: every CI gate beyond the required checks, docs and ADRs in the same PR, and a failed should-rule test fixed, never skipped, are DOD-007 (a proposal until the owner adopted it on 2026-11-30, ADR-0103), retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -34,7 +34,7 @@ rules:
     paths: ["**"]
   - id: DOD-003
     statement: "Before a branch's pull request opens, and again after each round of fixes, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews the branch against docs/code-review.md; the implementing agent answers each finding (DOD-005); reviews end at the first round with nothing blocking or should-fix, or after the third round, when the developer decides each finding still open."
-    why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops. When his Copilot credits ran out, the owner asked for a reviewer agent that has never seen the code to take over code review (2026-11-14, ADR-0067), chose the read-only reviewer agent working from docs/code-review.md before each PR opens and after each fix round (2026-11-15), the stopping rule (2026-11-10), and a cap of three rounds, after which he decides (2026-11-29, ADR-0100); answering each finding is his request (DOD-005). The rest moved: reviewing against the rule files too, reviewing a bot's PR before it merges, and ranking findings Blocking, Should fix or Consider are proposal DOD-008, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
+    why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops. When his Copilot credits ran out, the owner asked for a reviewer agent that has never seen the code to take over code review (2026-11-14, ADR-0067), chose the read-only reviewer agent working from docs/code-review.md before each PR opens and after each fix round (2026-11-15), the stopping rule (2026-11-10), and a cap of three rounds, after which he decides (2026-11-29, ADR-0100); answering each finding is his request (DOD-005). The rest moved: reviewing against the rule files too, reviewing a bot's PR before it merges, and ranking findings Blocking, Should fix or Consider are DOD-008 (a proposal until the owner adopted it on 2026-11-30, ADR-0103), retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -73,7 +73,7 @@ rules:
     paths: ["**"]
   - id: DOD-004
     statement: "A release PR is the owner's: agents never complete or merge one (GIT-003)."
-    why: "The owner wants to keep control of releases (2026-11-07 Pacific, 2026-11-08 UTC). Every PR using the PR template with its red-to-green evidence table, and a bot-described PR carrying the evidence comment, are proposal DOD-009. Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): its parts are GIT-003's, which states the same in his words (CRF-003)."
+    why: "The owner wants to keep control of releases (2026-11-07 Pacific, 2026-11-08 UTC). Every PR using the PR template with its red-to-green evidence table, and a bot-described PR carrying the evidence comment, are DOD-009 (a proposal until the owner adopted it on 2026-11-30, ADR-0103). Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): its parts are GIT-003's, which states the same in his words (CRF-003)."
     layer: owner
     basis: preference
     status: retired
@@ -86,7 +86,7 @@ rules:
     paths: ["**"]
   - id: DOD-006
     statement: "Release PRs are the owner's: agents never complete or merge one (GIT-003)."
-    why: "The owner wants to keep control of releases (2026-11-07 Pacific, 2026-11-08 UTC). The evidence comment an agent posts on a PR whose description a bot writes, naming the head commit, is proposal DOD-011. Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): its parts are GIT-003's, which states the same in his words (CRF-003)."
+    why: "The owner wants to keep control of releases (2026-11-07 Pacific, 2026-11-08 UTC). The evidence comment an agent posts on a PR whose description a bot writes, naming the head commit, is DOD-011 (a proposal until the owner adopted it on 2026-11-30, ADR-0103). Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): its parts are GIT-003's, which states the same in his words (CRF-003)."
     layer: owner
     basis: preference
     status: retired

@@ -45,7 +45,7 @@ With AskUserQuestion (Claude Code), at most four cards per call:
 
 Without AskUserQuestion (VS Code, Visual Studio), ask the same cards as numbered questions in the chat. Give each option its label and cost, and the default first, labeled as above.
 
-Then restate every question with the answer as a table (proposal COM-003).
+Then restate every question with the answer as a table (COM-003, the owner's preference).
 
 When the developer states a preference ("always PostgreSQL"), offer to save it in their preferences file, in their words, with today's date and "said in chat" as its source (`docs/preferences.md`). Save it only on their yes, and never save one they didn't state.
 

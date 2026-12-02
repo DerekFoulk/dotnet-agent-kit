@@ -3,7 +3,7 @@ topic: agent-rules
 rules:
   - id: SEC-003
     statement: "Agents ask the developer before something destructive (deleting anything on GitHub or unmerged work, force-pushing or rewriting history), and before spending money or touching cloud resources, making anything public, changing main's protection (its ruleset, branch protection or merge settings), removing or weakening a secret scan, or installing software; a change to the hard limits (these asks, and how secrets and releases are guarded) merges only on the developer's yes for that PR; and agents never merge a release PR or publish a release: releases are the developer's."
-    why: "The owner asked agents to police their own commands and \"only ask me before something destructive and/or for releases\" (2026-11-11), and wishes \"to maintain control of releases\" (2026-11-08); on 2026-11-29 he picked, as a question of its own, that only changes touching the floor (secrets, main protection, releases, money, cloud, deletions, installs) need his yes, and then added making a repo public. The rest of the old list, the asks before creating an app repo, removing or weakening a required CI check, turning off Dependabot alerts or security updates, adding a connector, switching the working mode or doing anything else that can't be undone, and review mode's extra asks, were an agent's and moved to proposal SEC-026, retired 2026-11-29 by his policy (ADR-0090 decision 17); their prompts in .claude/settings.json went when the owner removed every permission rule and the command guard on 2026-11-30 (ADR-0102)."
+    why: "The owner asked agents to police their own commands and \"only ask me before something destructive and/or for releases\" (2026-11-11), and wishes \"to maintain control of releases\" (2026-11-08); on 2026-11-29 he picked, as a question of its own, that only changes touching the floor (secrets, main protection, releases, money, cloud, deletions, installs) need his yes, and then added making a repo public. The rest of the old list, the asks before creating an app repo, removing or weakening a required CI check, turning off Dependabot alerts or security updates, adding a connector, switching the working mode or doing anything else that can't be undone, and review mode's extra asks, were an agent's and moved to SEC-026 (a proposal until the owner adopted it on 2026-11-30, ADR-0103), retired 2026-11-29 by his policy (ADR-0090 decision 17); their prompts in .claude/settings.json went when the owner removed every permission rule and the command guard on 2026-11-30 (ADR-0102)."
     layer: owner
     basis: agent
     status: accepted
@@ -57,7 +57,7 @@ rules:
     paths: ["**"]
   - id: GIT-003
     statement: "Agents merge a PR only as the working mode allows: in auto mode an agent merges its own once it is ready; in review mode, only when the developer says so for that PR. Agents never merge a release PR, and a change to the hard limits merges only on the developer's yes for that PR."
-    why: "The owner asked for auto mode by default, where the agent merges its own PRs, with an easy way back to review mode, and kept releases his (ADR-0035); he then chose to keep his yes only for changes to the hard limits (\"Yes only for the floor (Recommended)\", 2026-11-29), and to count the asks before making a repo public among them (\"Yes, add it (Recommended)\"). That nobody force-pushes or deletes main is GIT-006, which he adopted on 2026-11-30, and that his yes holds while the PR's own change to the hard limits stays as he saw it (ADR-0100) is proposal GIT-008, both moved out of this rule on 2026-11-29 by his policy (ADR-0090 decision 17)."
+    why: "The owner asked for auto mode by default, where the agent merges its own PRs, with an easy way back to review mode, and kept releases his (ADR-0035); he then chose to keep his yes only for changes to the hard limits (\"Yes only for the floor (Recommended)\", 2026-11-29), and to count the asks before making a repo public among them (\"Yes, add it (Recommended)\"). That nobody force-pushes or deletes main is GIT-006, which he adopted on 2026-11-30, and that his yes holds while the PR's own change to the hard limits stays as he saw it (ADR-0100) is GIT-008 (a proposal until the owner adopted it on 2026-11-30, ADR-0103), both moved out of this rule on 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: agent
     status: accepted
@@ -92,7 +92,7 @@ rules:
     paths: ["**"]
   - id: DOD-005
     statement: "Every review finding on a PR is analyzed and addressed, and its conversation resolved with the right status: Addressed, Won't Fix or Incorrect."
-    why: "The owner asked agents to analyze and address each of Copilot's findings and resolve each conversation with its status, on every PR (2026-11-03), and to react to reviews on their own, now and in the future (2026-11-04); the kit applies it to every review, so it holds where the app has one: a reviewer agent's, GitHub Copilot's PR review or a person's (has-code-review; owner, 2026-11-30, ADR-0103). The rest moved: answering each finding with evidence, and won't fix by mode, are proposal DOD-010, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
+    why: "The owner asked agents to analyze and address each of Copilot's findings and resolve each conversation with its status, on every PR (2026-11-03), and to react to reviews on their own, now and in the future (2026-11-04); the kit applies it to every review, so it holds where the app has one: a reviewer agent's, GitHub Copilot's PR review or a person's (has-code-review; owner, 2026-11-30, ADR-0103). The rest moved: answering each finding with evidence, and won't fix by mode, are DOD-010 (a proposal until the owner adopted it on 2026-11-30, ADR-0103), retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: agent
     status: accepted
@@ -119,7 +119,7 @@ rules:
     paths: ["**"]
   - id: COM-007
     statement: "Ask the developer every question that needs their answer in the chat where they work, never only in a pull request or another document."
-    why: "Questions asked only in pull request descriptions went unseen, and one pull request merged before the owner could answer them; he asked for every question in the chat too, from now on (owner, 2026-11-09). The merge hold an agent added, never merging past an unanswered question the pull request depends on, moved to proposal COM-009, retired 2026-11-29 by his policy (ADR-0090 decision 17)."
+    why: "Questions asked only in pull request descriptions went unseen, and one pull request merged before the owner could answer them; he asked for every question in the chat too, from now on (owner, 2026-11-09). The merge hold an agent added, never merging past an unanswered question the pull request depends on, moved to COM-009 (a proposal until the owner adopted it on 2026-11-30, ADR-0103), retired 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: agent
     status: accepted

@@ -300,7 +300,7 @@ Describe 'Agent configuration' {
 
         It '<Id> holds only a change to the hard limits for the owner''s yes' -ForEach @(
             # The owner's policy of 2026-11-29: the parts he didn't adopt in his words (his yes holding while the change
-            # stays as he saw it, and the ask before weakening a required CI check) are proposals GIT-008 and SEC-026.
+            # stays as he saw it, and the ask before weakening a required CI check) were proposals GIT-008 and SEC-026, agent rules since ADR-0103.
             # ADR-0103: both are agent rules, in their own file, and speak to whoever develops the app.
             @{ Id = 'GIT-003'; File = 'agent-rules.md'; Holds = 'merges only on the developer''s yes for that PR' }
             @{ Id = 'SEC-003'; File = 'agent-rules.md'; Holds = 'removing or weakening a secret scan' }
