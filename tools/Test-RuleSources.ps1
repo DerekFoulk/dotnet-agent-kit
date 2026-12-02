@@ -41,7 +41,8 @@ $script:RequiredFields = 'id', 'statement', 'layer', 'basis', 'status', 'sources
 $script:AllowedValues = [ordered]@{
     # ADR-0090 decision 16 (the owner, 2026-11-29): owner is the kit's defaults, outside the quoted authorities; no floor.
     layer  = 'owner', 'outside'
-    basis  = 'authority', 'preference'
+    # ADR-0103: an agent rule (how an AI agent behaves) is the owner's too, ranked with the kit defaults.
+    basis  = 'authority', 'preference', 'agent'
     # ADR-0090: strength replaces 'proposed'; a rule is in force (accepted) or retired.
     status = 'accepted', 'retired'
 }
@@ -105,8 +106,8 @@ function Get-BasisProblem {
             "basis 'authority' cites pages only, not '$source': split what the owner or ADR adds into a preference rule, or move the owner's acceptance to ratified (ADR-0082)"
         }
     }
-    if ($Basis -eq 'preference' -and -not ($sources -match '^(owner, |ADR-\d{4}$)')) {
-        return "basis 'preference' needs an 'owner, YYYY-MM-DD' or ADR source"
+    if ($Basis -in 'preference', 'agent' -and -not ($sources -match '^(owner, |ADR-\d{4}$)')) {
+        return "basis '$Basis' needs an 'owner, YYYY-MM-DD' or ADR source"
     }
 }
 
@@ -146,7 +147,7 @@ function Get-StrengthProblem {
 
 # ADR-0082: layer says whose rule it is. An authority's rule is the outside layer and a preference is the kit's default,
 # the owner layer (ADR-0090 decision 16).
-$script:LayersForBasis = @{ authority = @('outside'); preference = @('owner') }
+$script:LayersForBasis = @{ authority = @('outside'); preference = @('owner'); agent = @('owner') }
 
 # ADR-0090 decision 17: a kit default says where each of its parts came from. An owner part quotes his words and says
 # when and where ("YYYY-MM-DD, where"), on a day one of the rule's 'owner, YYYY-MM-DD' sources names (CRF-003); an agent
@@ -197,7 +198,7 @@ function Get-RatifiedProblem {
     if (-not $hasRatified -and $hasOrigin) { return }
     if (-not $hasRatified) {
         # ADR-0090: an agent can add a kit rule at should, and only the owner moves one to must.
-        if ("$($Rule['basis'])" -eq 'preference' -and "$($Rule['strength'])" -ceq 'must' -and "$($Rule['status'])" -ne 'retired') {
+        if ("$($Rule['basis'])" -in 'preference', 'agent' -and "$($Rule['strength'])" -ceq 'must' -and "$($Rule['status'])" -ne 'retired') {
             "a kit rule at strength must needs ratified: 'owner, YYYY-MM-DD' or 'ADR-NNNN', the owner's move to must, or an origin with his words or approval (ADR-0090 decision 17)"
         }
         return
