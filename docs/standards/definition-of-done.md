@@ -68,7 +68,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "the reviewer agent exists, read-only and pointed at docs/code-review.md (tools/tests/AgentConfig.Tests.ps1), and Export-KitApp gives every app a copy (tools/tests/Export-KitApp.Tests.ps1); running it and ending the reviews are finish-work steps no tool enforces. Answered findings are DOD-005's"
+        how: "the reviewer agent exists, read-only and pointed at docs/code-review.md (tools/tests/AgentConfig.Tests.ps1), and Export-KitApp gives every app a copy (tools/tests/Export-KitApp.Tests.ps1); running it and ending the reviews are finish-work steps no tool enforces. Answered findings are DOD-005's and DOD-010's"
     scope: core
     paths: ["**"]
   - id: DOD-004
