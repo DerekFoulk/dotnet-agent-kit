@@ -54,7 +54,7 @@ Describe 'Test-CodeShape.ps1' {
             $result = Invoke-CodeShapeCheck -Solution (Join-Path $script:fixtures 'Tidy.slnx') -KitRoot $script:kitRoot
 
             $result.ExitCode | Should -Be 0
-            $result.Output | Should -Be 'Code shape (CRF-011, STY-013, STY-005): 1 project, 1 file, no findings.'
+            $result.Output | Should -Be 'Code shape (CRF-011, STY-013, STY-024, STY-025): 1 project, 1 file, no findings.'
         }
 
         # Review 1 of GAP-019: a tool that doesn't build is a broken check, not a finding in the code.
@@ -155,8 +155,8 @@ Describe 'Test-CodeShape.ps1' {
         }
 
         It 'passes through a clean run, and keeps any other exit code the tool gives' {
-            Write-CodeShapeResult -ExitCode 0 -Output 'Code shape (CRF-011, STY-013, STY-005): 1 project, 1 file, no findings.' -RuleStrengthPath (New-StrengthFile 'should') | Should -Be 0
-            Should -Invoke Write-Host -ParameterFilter { "$Object" -ceq 'Code shape (CRF-011, STY-013, STY-005): 1 project, 1 file, no findings.' }
+            Write-CodeShapeResult -ExitCode 0 -Output 'Code shape (CRF-011, STY-013, STY-024, STY-025): 1 project, 1 file, no findings.' -RuleStrengthPath (New-StrengthFile 'should') | Should -Be 0
+            Should -Invoke Write-Host -ParameterFilter { "$Object" -ceq 'Code shape (CRF-011, STY-013, STY-024, STY-025): 1 project, 1 file, no findings.' }
 
             Write-CodeShapeResult -ExitCode 2 -Output 'Usage: Kit.CodeShape [--files] <manifest.json>' -RuleStrengthPath (New-StrengthFile 'should') | Should -Be 2
         }
@@ -213,10 +213,9 @@ Describe 'Test-CodeShape.ps1' {
             $output | Should -Match '(?m)^::warning file=tools/tests/fixtures/CodeShape/Deep/Deep\.cs,line=7,col=74::CRF-011: .*Deep\.cs\(7,74\): error CRF011: Run nests 5 levels deep'
         }
 
-        # A #nullable directive is STY-013's, a should, so it warns (ADR-0090 decision 17). An unlabelled ! and a hand-made
-        # generated marker are STY-005's, agent rules the owner adopted on 2026-11-30 ("Make it and the exemption 'agent
-        # rules'"), a must, so they fail. The kit's own rule-strength.json decides.
-        It 'warns on a #nullable directive (STY-013) and fails an unlabelled ! and a generated marker (STY-005), by the kit''s strengths' {
+        # A #nullable directive is STY-013's, a should, so it warns (ADR-0090 decision 17). An unlabelled ! is STY-024's, a kit
+        # default, and a hand-made generated marker STY-025's, an agent rule (ADR-0103), both must, so they fail. The kit's own rule-strength.json decides.
+        It 'warns on a #nullable directive (STY-013) and fails an unlabelled ! (STY-024) and a generated marker (STY-025), by the kit''s strengths' {
             $script = Join-Path $PSScriptRoot '..' 'Test-CodeShape.ps1'
 
             Push-Location -LiteralPath (Resolve-Path -LiteralPath $script:kitRoot).ProviderPath
@@ -228,8 +227,8 @@ Describe 'Test-CodeShape.ps1' {
 
             $exit | Should -Not -Be 0 -Because $output
             $output | Should -Match '(?m)^::warning file=tools/tests/fixtures/CodeShape/Nullable/Legacy\.cs,line=3,col=1::STY-013: .*Legacy\.cs\(3,1\): error STY013: #nullable changes'
-            $output | Should -Match 'Legacy\.cs\(8,\d+\): error STY005: The null-forgiving operator needs'
-            $output | Should -Match 'Marked\.g\.cs\(1,1\): error STY005: The file is marked as generated code'
+            $output | Should -Match 'Legacy\.cs\(8,\d+\): error STY024: The null-forgiving operator needs'
+            $output | Should -Match 'Marked\.g\.cs\(1,1\): error STY025: The file is marked as generated code'
             $output | Should -Not -Match 'STY021|STY-021'
         }
     }
