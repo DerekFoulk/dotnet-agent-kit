@@ -167,7 +167,7 @@ Describe 'Set-AgentMode.ps1' {
     }
 
     Context 'run as a command' {
-        It 'takes no positional mode, so a switch always shows -Mode for the ask rule to catch' {
+        It 'takes no positional mode, so a switch always names -Mode where the owner can see it' {
             # Review 1 of the modes PR: "Set-AgentMode.ps1 Auto" would switch without matching '*-M*'.
             $root = New-Repo
 

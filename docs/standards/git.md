@@ -147,7 +147,7 @@ rules:
     paths: ["**"]
   - id: GIT-006
     statement: "Nobody force-pushes main or deletes it."
-    why: "History on main is what every clone and release builds on; a force-push or a deletion loses or rewrites it for everyone. Agents wrote this part of GIT-003 (an earlier project's ADR and the kit's brief, section 6.6, which ADR-0026's ruleset carries out); the owner adopted it on 2026-11-30 (\"This needs to be adopted\"), and it has no onboarding card: the new-app intake never asks about it (ADR-0102's build will record that on the rule). It's one of the hard limits (main's protection)."
+    why: "History on main is what every clone and release builds on; a force-push or a deletion loses or rewrites it for everyone. Agents wrote this part of GIT-003 (an earlier project's ADR and the kit's brief, section 6.6, which ADR-0026's ruleset carries out); the owner adopted it on 2026-11-30 (\"This needs to be adopted\"), and it has no onboarding card: the new-app intake never asks about it (a later ADR will record that on the rule). It's one of the hard limits (main's protection)."
     layer: owner
     basis: preference
     status: accepted

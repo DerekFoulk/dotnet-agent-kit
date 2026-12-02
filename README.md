@@ -291,7 +291,7 @@ The generated files carry only **accepted** rules. After editing a standard or `
 
 Two things need a one-time step per user:
 - **Visual Studio:** it loads the instruction files only when an option is ticked. Microsoft's docs place it under Tools > Options > All Settings > GitHub > Copilot > Copilot Chat: "Enable custom instructions to be loaded from .github/copilot-instructions.md files and added to requests".
-- **Claude Code:** it asks once before connecting to the Microsoft Learn server in `.mcp.json`. Its permission allow rules apply only after you trust the folder.
+- **Claude Code:** it asks once before connecting to the Microsoft Learn server in `.mcp.json`. The kit's `.claude/settings.json` holds no permission rules (ADR-0102), so what Claude Code prompts for is your permission mode's call.
 
 ### Working modes
 
@@ -469,7 +469,7 @@ It checks first, before changing anything: the app and repo names, an empty fold
 11. Unless `-Private` is set: makes it public only now, so a failure before this leaves a private repo, then turns on secret scanning and push protection, requires approval before any fork's PR runs (`templates/github/public.json`), and adds a "code scanning" ruleset that blocks a merge on a CodeQL error or a high security alert (`templates/github/code-scanning.json`, proposal SEC-006). A private app doesn't run CodeQL, and a rule requiring it would block every merge, so it doesn't get that ruleset. Set "only collaborators can open issues" yourself in the repo's settings; GitHub has no API for it.
 12. Turns the commit hook on in the local copy.
 
-If a step fails, it stops and says what's done and what's left, and whether the repo or the folder is kept. It never deletes a repo. Claude Code asks before running it.
+If a step fails, it stops and says what's done and what's left, and whether the repo or the folder is kept. It never deletes a repo. Creating one is the owner's call (AGENTS.md, "Always ask"), so agents ask him before running it.
 
 ### Keep an app current
 

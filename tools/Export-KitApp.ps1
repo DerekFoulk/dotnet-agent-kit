@@ -8,7 +8,8 @@
     chosen commit, so an app pinned to a kit version has that version's files. Two exceptions:
     Directory.Packages.props leaves out the sample app's packages, and .claude/settings.json leaves out any
     allow and ask rules for kit scripts the app doesn't get (./tools/New-KitApp), since they could never fire
-    there. Since ADR-0102 the kit's settings have no permission rules and no hooks, so an app's have none either. The files come from a clean checkout of the commit (a temporary git worktree), never from the kit's
+    there. Since ADR-0102 the kit's settings have no permission rules and no hooks, so an app's have none either.
+    The files come from a clean checkout of the commit (a temporary git worktree), never from the kit's
     working tree, so an unfinished local edit can't slip into an app.
 
     New-KitApp (PR D2b) calls this, then creates the GitHub repo. It passes -AppProfile, the intake's
@@ -269,8 +270,8 @@ function Update-KitAppHookPath {
 }
 
 # The kit's .claude/settings.json for an app: every setting as it is, except the allow and ask rules that are
-# kit-only, if it has any. Worked out from the tools an app gets, so a rule for a new kit-only script is dropped without being
-# listed anywhere. Deny rules are never dropped: they only ever protect.
+# kit-only, if it has any. Worked out from the tools an app gets, so a rule for a new kit-only script is dropped
+# without being listed anywhere. Deny rules are never dropped: they only ever protect.
 function Get-KitAppSettingsText {
     param([Parameter(Mandatory)] [string] $SettingsText, [Parameter(Mandatory)] [string[]] $AppTools)
 
