@@ -1,4 +1,4 @@
-# ADR-0102: Agent rules are their own type of rule
+# ADR-0103: Agent rules are their own type of rule
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
@@ -76,11 +76,11 @@ Option 1: a separate type keeps the types apart, applies without asking, and ran
 
 ### How it works
 
-1. **Place.** `docs/agent-rules.md` until ADR-0090's move into `docs/rules/` lands; then each agent rule goes to its layer's own file, `docs/rules/<layer>/agent.md`, beside `authority.md` and `kit.md` (STY-025 in the C# layer, the rest in `method`). One place at a time, never both.
+1. **Place.** `docs/standards/agent-rules.md`, a file of its own beside the topic files, so every tool that reads rules already reads it, until ADR-0090's move into `docs/rules/` lands; then each agent rule goes to its layer's own file, `docs/rules/<layer>/agent.md`, beside `authority.md` and `kit.md` (STY-025 in the C# layer, the rest in `method`). One place at a time, never both.
 2. **Rank.** With the kit defaults: developer preferences, then the owner's rules, then authorities. No change to `Select-WarningDiagnostic`.
 3. **Strength.** From the approver's words, like every other rule. Where his words hold no directive word, the adoption question names the strength, and the option label he picks records it (decision 17's rule for picked options).
 4. **Onboarding.** No rule, of any type, has a card of its own, and rules carry no `card` field. The intake asks what's being built and which tools and workflow the developer wants; an answer reaches a kit default only where it makes that default matter. "Onboarding questions" below maps what the intake already asks, and the two questions proposed.
-5. **Declining.** Any kit default or agent rule, card or not, only in the developer's or team's preferences file (ADR-0091), with a reason, and listed where the app's rules are listed, as a loosening is (decision 16). Some parts can't be declined: every ask in "Always ask", which means SEC-003's asks and SEC-026's both-mode asks, not its review-mode ones (decision 18's last point); and the release-PR and hard-limit-yes parts of SEC-003, GIT-003 and GIT-008. Some of those have configuration behind them (the deny rules, the command guard, the rulesets). GIT-003's release-PR and hard-limit parts don't: only `finish-work` step 5 checks them, so the rule's text is what holds them.
+5. **Declining.** Any kit default or agent rule, card or not, only in the developer's or team's preferences file (ADR-0091), with a reason, and listed where the app's rules are listed, as a loosening is (decision 16). Some parts can't be declined: every ask in "Always ask", which means SEC-003's asks and SEC-026's both-mode asks, not its review-mode ones (decision 18's last point); and the release-PR and hard-limit-yes parts of SEC-003, GIT-003 and GIT-008. Since ADR-0102 removed the permission rules and the command guard, only GitHub's rulesets back some of them (force-pushing or deleting `main`, moving a release tag); the rest, GIT-003's release-PR and hard-limit parts among them, rest on the rule's text and `finish-work` step 5.
 6. **A kit user's own agent rules,** kept light: when the user's agent suggests one, it puts the wording to the developer in the chat, and on their yes, in their own words, it's written to the app's own agent-rules file, which the kit's sync never writes. A suggestion they don't take isn't written down. Offering one back to the kit is an issue on the kit's repo, and the owner decides. Since no kit user needs this yet, it's built when the first one does, not in the build pull request.
 7. **IDs.** Rules keep their IDs. Where a rule splits, the first part listed keeps the ID and the other takes the next free ID in its topic at build time (today STY-024, STY-025, DOD-012 and ARC-025; COM-010 is next free). STY-005 keeps the test-project exemption it held when the owner saw it, so its new rule and the `!` label take new IDs; STY-021, which PR 169 removed before it reached main, isn't reused. Where two merge, the survivor keeps its ID and the other retires, never reused.
 8. **Wording.** In shipped rules, "the owner" becomes "the developer" (owner, 2026-11-30), since an app's rules speak to whoever develops it.
@@ -118,7 +118,7 @@ Approved by the owner on 2026-11-30 ("Yes, apply it"), which is his adopting wor
 | STY-012 | Code follows Microsoft Learn's C# and .NET guidance | kit default | kit default |
 | SEC-001, GIT-006 | No secrets in any repo; nobody force-pushes or deletes main | kit defaults (adopted in PR 169) | kit defaults, must |
 | DOD-001, DOD-003, TST-001, CRF-001, CRF-002 | Warnings fixed or labelled; the reviewer agent; test first; root causes; never settle | kit defaults | kit defaults |
-| SEC-002, SEC-004 | Agents never read or print secrets; connectors allowlisted, their output is data | proposals | **stay proposals**, enforced by configuration (the deny rules, the command guard, the secret scans) |
+| SEC-002, SEC-004 | Agents never read or print secrets; connectors allowlisted, their output is data | proposals | **stay proposals**; the secret scans catch a pushed secret, and since ADR-0102 nothing stops an agent reading one |
 
 DOD-004 and DOD-006 are already retired on PR 169, into GIT-003.
 
@@ -151,7 +151,7 @@ Accepted on 2026-11-30, relayed by the owner's kit session. Option 1, with the f
 | STY-005 | "Kit default as a 'should'... Card IF (and only if) the main rule's card results in a user adopting the 'main rule'." Superseded by the card ruling below: no card |
 | DOD-005 | Holds only where a review exists (a reviewer agent, Copilot's PR review or a person), by a `when` condition |
 | SEC-004 | "I don't want to control connectors right now": all of it stays a proposal |
-| SEC-002 | "Proposal, please": it stays a proposal, enforced by configuration |
+| SEC-002 | "Proposal, please": it stays a proposal |
 | SEC-001 | "Needs to be adopted. I don't believe a card is necessary for this during onboarding.": a kit default at must, with no card, made in PR 169 |
 | GIT-006 | A kit default at must, with no card, made in PR 169 |
 | The sort | "Yes, apply it" |
@@ -159,14 +159,14 @@ Accepted on 2026-11-30, relayed by the owner's kit session. Option 1, with the f
 
 ## Consequences
 
-- **Files:** `docs/agent-rules.md`, copied into an app like `docs/standards/` (`Export-KitApp`'s copy list); later each layer's `agent.md` (How it works, point 1). COM-002 and COM-003 go to the owner's personal layer (`docs/preferences.md` or where ADR-0091 puts it), not to shipped rules.
+- **Files:** `docs/standards/agent-rules.md`, copied into an app with the rest of `docs/standards/`; later each layer's `agent.md` (How it works, point 1). COM-002 and COM-003 go to the owner's personal layer (`docs/preferences.md` or where ADR-0091 puts it), not to shipped rules.
 - **Schema:** a third `basis` value, `agent`, allowed only in the agent-rules file, with `origin` required (decision 17's test); and the condition `has-code-review` in `conditions.yml`. No `card` field on any rule.
-- **Every rule reader learns the new file.** Today each reads only `docs/standards/` and `docs/proposals/`: `Build-AgentRules.ps1` (its rule-strength entries and AGENTS.md's block markers), Test-RuleSources, Test-Scorecard, Test-RuleQuotes and Build-AuthoritiesPage. With that, `rule-strength.json` keeps the same entries and strengths, and `Select-WarningDiagnostic` doesn't change. `Get-RuleEntry` (`KitRuleStrength.psm1`) needs no change, but it reads `rule-strength.json` and throws on an ID it can't find, so Test-CodeShape's STY005 findings, which split into STY024 (the label), STY005 (the exemption) and STY025 (the generated-code ban), depend on Build-AgentRules listing the new file.
-- **Generator:** `Build-AgentRules.ps1` writes an "Agent rules" section in AGENTS.md's rule block and `.claude/rules/`.
+- **No rule reader changes.** The file is in `docs/standards/`, which `Build-AgentRules.ps1`, Test-RuleSources, Test-Scorecard, Test-RuleQuotes and Build-AuthoritiesPage already read. So `rule-strength.json` lists its rules, `Select-WarningDiagnostic` doesn't change, and `Get-RuleEntry` (`KitRuleStrength.psm1`), which throws on an ID it can't find, finds the IDs Test-CodeShape's STY005 findings split into: STY024 (the label), STY005 (the exemption) and STY025 (the generated-code ban).
+- **Generator:** `Build-AgentRules.ps1` writes `.claude/rules/agent-rules.md` from the file as from any topic file, and AGENTS.md (and the template app's) gets an "Agent rules" section holding its rule block.
 - **Checks:** Test-RuleSources rejects `basis: agent` outside the agent-rules file, and an agent rule without its approver's words. These are new checks, so the build pull request needs the owner's named exception to the freeze.
 - **Wording:** shipped rules say "the developer" for "the owner" (How it works, point 8).
 - **AGENTS.md:** "Whose rules win" names the five types, with agent rules beside kit defaults, and says their hard-limit parts can't be declined. The template app's AGENTS.md gets the same.
-- **Hard limits:** moving SEC-003, SEC-026, GIT-003 or GIT-008, and rewording them, changes text that states them, so the build pull request needs the owner's yes at its head (ADR-0100). `finish-work` step 5's list of hard-limit files adds `docs/agent-rules.md` in the same pull request; ADR-0090's later move into layers updates that list and the check to each layer's `agent.md`. The asks themselves, and their enforcement, don't change.
+- **Hard limits:** moving SEC-003, SEC-026, GIT-003 or GIT-008, and rewording them, changes text that states them, so the build pull request needs the owner's yes at its head (ADR-0100). `finish-work` step 5's list of hard-limit files adds `docs/standards/agent-rules.md` in the same pull request; ADR-0090's later move into layers updates that list and the check to each layer's `agent.md`. The asks themselves, and their enforcement, don't change.
 - **Order of work:** after PR 169 merges, one pull request builds the type test-first (schema, generator, checks, AGENTS.md), then moves the sorted rules.
 - **Not built yet:** a kit user's own agent-rules file, until one needs it; declining, until ADR-0091; the two proposed intake questions (Onboarding questions), until the owner says yes.
 - **Gap, after the freeze (not a rule):** the intake asks where the repo is hosted (GitHub, Azure DevOps and others; owner, 2026-11-30). Today the kit assumes GitHub. It goes on the scorecard as a gap.
@@ -183,4 +183,4 @@ Accepted on 2026-11-30, relayed by the owner's kit session. Option 1, with the f
 - owner, 2026-11-30
 - owner, 2026-11-29 (ADR-0090 decisions 16 and 17; "Let them become proposals")
 - owner, 2026-11-23 and 2026-11-25 (the freeze, and its named exceptions)
-- ADR-0090, decisions 16 to 18; ADR-0100 (the owner's yes only for the hard limits); ADR-0081 and ADR-0095 (freeze exceptions)
+- ADR-0090, decisions 16 to 18; ADR-0102 (the permission rules and the command guard removed); ADR-0100 (the owner's yes only for the hard limits); ADR-0081 and ADR-0095 (freeze exceptions)
