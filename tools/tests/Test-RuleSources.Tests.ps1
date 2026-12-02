@@ -860,6 +860,25 @@ conditions:
         }
     }
 
+    # ADR-0103: an agent rule says how an AI agent behaves. It's the owner's, ranked with the kit defaults, and lives
+    # in its own file, agent-rules.md, beside the topic files.
+    Context 'agent rules' {
+        BeforeAll {
+            function New-AgentRule {
+                param([hashtable] $Override = @{}, [string[]] $Remove = @())
+
+                $words = [ordered]@{ part = 'Report done only with evidence'; by = 'agent'; words = 'Adopt'; approved = '2026-12-02, kit session' }
+                New-Rule -Override (@{ id = 'DOD-002'; basis = 'agent'; strength = 'must'; origin = @($words) } + $Override) -Remove $Remove
+            }
+        }
+
+        It 'accepts an agent rule in agent-rules.md' {
+            New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule)
+
+            Get-Problem | Should -BeNullOrEmpty
+        }
+    }
+
     # ADR-0090 decision 17 (the owner, 2026-11-29): an agent's proposal isn't a rule. It lives in docs/proposals, keeps
     # a strength from its own wording, and has no enforcement, until the owner adopts or drops it.
     Context 'proposals' {
