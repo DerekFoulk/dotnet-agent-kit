@@ -578,6 +578,9 @@ function Get-RuleSourceProblem {
             elseif ($inAgentFile -and $basis -ne 'agent') {
                 New-Problem -File $file.Name -RuleId $ruleId -Message "$($script:AgentRulesFile) holds only agent rules, not basis '$basis': move it to its topic's file (ADR-0103)"
             }
+            if ($basis -eq 'agent' -and -not ($rule.Contains('origin') -and (Test-Present $rule['origin']))) {
+                New-Problem -File $file.Name -RuleId $ruleId -Message "an agent rule needs an origin quoting its approver's adopting words; ratified can't stand in for them (ADR-0103)"
+            }
             foreach ($message in @(Get-ScopeProblem -Rule $rule -Known $appTypes.Ids)) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message
             }
