@@ -110,7 +110,7 @@ Approved by the owner on 2026-11-30 ("Yes, apply it"), which is his adopting wor
 | COM-001, COM-008 | Recommend; lead with one recommendation, options only when the answer depends on taste | kit default, proposal | **kit default**, merged into COM-001; COM-008 retires |
 | COM-004 | Say what a command does in one line, and run it yourself | proposal | **kit default** |
 | COM-006 | Make a cheap improvement now instead of deferring it | proposal | **kit default** |
-| COM-002, COM-003 | Explain new terms; restate batch answers as a table | proposals | **the owner's personal preferences**, held as his layer until ADR-0091 |
+| COM-002, COM-003 | Explain new terms; restate batch answers as a table | proposals | **the owner's personal preferences**, held in `docs/standards/communication.md` at should, as CRF-012 is, until ADR-0091's preferences file can hold them |
 | DOD-008 | The reviewer reviews against the rule files too, and bot PRs, and ranks findings | proposal | **kit default** |
 | DOD-009 | Every PR uses the PR template, with the red-to-green table | proposal | **kit default** |
 | TST-002 | Every plan has a test list; one item at a time | proposal | **kit default** |
@@ -156,7 +156,8 @@ Accepted on 2026-11-30, relayed by the owner's kit session. Option 1, with the f
 | GIT-006 | A kit default at must, with no card, made in PR 169 |
 | The sort | "Yes, apply it" |
 | Cards (2026-11-30, after the sort) | Cards are onboarding questions, not per-rule: "I didn't intend on presenting cards for individual rules (outside of that which made sense to do during onboarding)". "No card on these, please" for STY-024, STY-005 (the exemption), COM-001, COM-004 and COM-006; "I don't think this needs a card" for DOD-007, DOD-008, DOD-009, DOD-001, DOD-003, TST-001, CRF-001 and CRF-002 |
-| The build (2026-12-02) | Asked whether to hold it until after the practice run: "Build it first". That's his named exception to the freeze for its checks: Test-RuleSources' `basis: agent` checks, the code shape check's STY024 and STY025 codes, and the `has-code-review` condition |
+| The build (2026-12-02) | Asked whether to hold it until after the practice run: "Build it first". Asked to approve its three check changes (Test-RuleSources' `basis: agent` checks, the code shape check's STY024 and STY025 codes, and the `has-code-review` condition) as his named exception to the freeze: "Yes, approve them" |
+| Whether "Yes, apply it" adopts each proposal in the sort (2026-12-02) | "Yes, it counts". A deliberate exception to ADR-0090 decision 17, which doesn't count a pick that answers a list at once: he reviewed these rules one by one first, each one's wording and strength, and ruled on several by name, so it isn't the blanket yes decision 17 guards against. Each adopted rule's `origin` quotes "Yes, apply it" with this confirmation |
 
 ## Consequences
 
@@ -164,7 +165,7 @@ Accepted on 2026-11-30, relayed by the owner's kit session. Option 1, with the f
 - **Schema:** a third `basis` value, `agent`, allowed only in the agent-rules file, with `origin` required (decision 17's test); and the condition `has-code-review` in `conditions.yml`. No `card` field on any rule.
 - **No rule reader changes.** The file is in `docs/standards/`, which `Build-AgentRules.ps1`, Test-RuleSources, Test-Scorecard, Test-RuleQuotes and Build-AuthoritiesPage already read. So `rule-strength.json` lists its rules, `Select-WarningDiagnostic` doesn't change, and `Get-RuleEntry` (`KitRuleStrength.psm1`), which throws on an ID it can't find, finds the IDs Test-CodeShape's STY005 findings split into: STY024 (the label), STY005 (the exemption) and STY025 (the generated-code ban).
 - **Generator:** `Build-AgentRules.ps1` writes `.claude/rules/agent-rules.md` from the file as from any topic file, and AGENTS.md (and the template app's) gets an "Agent rules" section holding its rule block.
-- **Checks:** Test-RuleSources accepts `basis: agent` (layer owner, an owner or ADR source, like a kit default), rejects it outside the agent-rules file and any other basis inside it, and rejects an agent rule with no origin. The code shape check reports an unlabelled `!` as STY024 and a hand-made generated marker as STY025, where both were STY005. These are new checks, built on the owner's named exception to the freeze ("Build it first", 2026-12-02).
+- **Checks:** Test-RuleSources accepts `basis: agent` (layer owner, an owner or ADR source, like a kit default), rejects it outside the agent-rules file and any other basis inside it, and rejects an agent rule with no origin. The code shape check reports an unlabelled `!` as STY024 and a hand-made generated marker as STY025, where both were STY005. These are new checks, built on the owner's named exception to the freeze ("Build it first" and "Yes, approve them", 2026-12-02).
 - **Wording:** shipped rules say "the developer" for "the owner" (How it works, point 8).
 - **AGENTS.md:** "Whose rules win" names the five types, with agent rules beside kit defaults, and says their hard-limit parts can't be declined. The template app's AGENTS.md gets the same.
 - **Hard limits:** moving SEC-003, SEC-026, GIT-003 or GIT-008, and rewording them, changes text that states them, so the build pull request needs the owner's yes at its head (ADR-0100). `finish-work` step 5's list of hard-limit files adds `docs/standards/agent-rules.md` in the same pull request; ADR-0090's later move into layers updates that list and the check to each layer's `agent.md`. The asks themselves, and their enforcement, don't change.
