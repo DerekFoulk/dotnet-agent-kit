@@ -112,6 +112,9 @@ Describe 'Sync-KitApp' {
         Edit-FileText (Join-Path $kit 'templates/app/.github/workflows/mutation.yml') 'name: Mutation testing' "# kit-v2-workflow-marker`nname: Mutation testing"
         $settingsPath = Join-Path $kit '.claude/settings.json'
         $settings = Get-Content -Raw -LiteralPath $settingsPath | ConvertFrom-Json -AsHashtable
+        # The kit's own settings have no permission rules since ADR-0102, so v0.2.0 adds the lists where there are none.
+        if (-not $settings.Contains('permissions')) { $settings['permissions'] = [ordered]@{} }
+        foreach ($list in 'allow', 'ask') { if (-not $settings['permissions'].Contains($list)) { $settings['permissions'][$list] = @() } }
         $settings['permissions']['allow'] += 'PowerShell(dotnet --info)'
         $settings['permissions']['ask'] += 'PowerShell(./tools/Kit-OnlyFixture.ps1*)'
         Set-FileText $settingsPath ($settings | ConvertTo-Json -Depth 100)

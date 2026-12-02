@@ -52,6 +52,7 @@ Accepted by the owner, 2026-11-28, item by item. Item 7, the yes: "Yes only for 
 - A better design for item 9 waits: `Wait-PullRequest` still waits for every run. A switch to leave out a named workflow would end its wait without mutation testing. Until then, `finish-work` stops waiting once only mutation testing is left. The switch is planned as a follow-up session, proposed with this PR.
 - The ADR-0101 PR, which narrows the ask rules, was built under the rule before this one. It changes the asks for releases and `gh api` writes and only extends the hard-limit tests, so this ADR's exemption would put it outside the hard limits. It waits for his yes all the same, because it doesn't merge until this ADR does.
 - "Hard limits" meant the "Always ask" steps in ADR-0035 and in `Set-AgentMode.ps1`'s summary. The script now says "Always ask", and ADR-0035's amendment notes the term's new meaning.
+- **Amended by ADR-0102 (2026-11-30):** the owner removed the command guard and every permission rule, so the hard limits no longer name the deny rules, the asks in `.claude/settings.json`, the guard or the tests that proved each step still asked, and the exemption for a settings or guard change that only stops a routine prompt is gone. A change to `.claude/settings.json` is another guardrail.
 
 ## Pillars affected
 

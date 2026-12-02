@@ -29,11 +29,14 @@ Describe 'Export-KitApp' {
             Copy-Item -LiteralPath $source -Destination $target
         }
         # Reviews 4 and 5 of PR 32: an ask for every kit script the app does get, so the export test fails if the
-        # export ever filters with the wrong list of app tools (the real settings name only New-KitApp under tools/).
+        # export ever filters with the wrong list of app tools. The kit's own settings have no permission rules
+        # since ADR-0102, so the fixture adds the list where there is none.
         . $script
         $script:KitTools | Should -Not -BeNullOrEmpty
         $fixtureSettings = Join-Path $kit '.claude/settings.json'
         $settings = Get-Content -Raw -LiteralPath $fixtureSettings | ConvertFrom-Json -AsHashtable
+        if (-not $settings.Contains('permissions')) { $settings['permissions'] = [ordered]@{} }
+        if (-not $settings['permissions'].Contains('ask')) { $settings['permissions']['ask'] = @() }
         $settings['permissions']['ask'] += @($script:KitTools | ForEach-Object { "PowerShell(./tools/$_ -Fixture*)" })
         [IO.File]::WriteAllText($fixtureSettings, ($settings | ConvertTo-Json -Depth 100))
         git -C $kit init -q -b main
@@ -819,7 +822,8 @@ Describe 'Export-KitApp' {
         $kitSettings = Get-Content -Raw -LiteralPath (Join-Path $checkout '.claude/settings.json') | ConvertFrom-Json -AsHashtable
         $appSettings = Get-Content -Raw -LiteralPath (Join-Path $app '.claude/settings.json') | ConvertFrom-Json -AsHashtable
 
-        foreach ($list in 'allow', 'ask', 'deny') {
+        @($appSettings['permissions'].Keys) | Should -Be @($kitSettings['permissions'].Keys)
+        foreach ($list in $kitSettings['permissions'].Keys) {
             # The kit-only scripts with rules: New-KitApp, and Install-PlaywrightBrowser, which apps run only in CI.
             $expected = @($kitSettings['permissions'][$list] | Where-Object { $_ -notmatch 'New-KitApp|Install-PlaywrightBrowser' })
             @($appSettings['permissions'][$list]) | Should -Be $expected -Because "the app keeps every other $list rule, in order"
@@ -829,16 +833,6 @@ Describe 'Export-KitApp' {
         $raw = [IO.File]::ReadAllText((Join-Path $app '.claude/settings.json'))
         $raw.Contains("`r") | Should -BeFalse
         $raw.EndsWith("`n") | Should -BeTrue
-    }
-
-    It 'runs the command guard in the app from its copy in .kit/tools (ADR-0077)' {
-        $appSettings = Get-Content -Raw -LiteralPath (Join-Path $app '.claude/settings.json') | ConvertFrom-Json -AsHashtable
-        $guard = @($appSettings['hooks']['PreToolUse'] | ForEach-Object { $_['hooks'] } | Where-Object { $_['command'] -ceq 'pwsh' })
-        $guard.Count | Should -Be 1
-        $script = $guard[0]['args'][-1]
-        $script | Should -BeExactly '${CLAUDE_PROJECT_DIR}/.kit/tools/Invoke-CommandGuard.ps1'
-        $script.Replace('${CLAUDE_PROJECT_DIR}', $app) | Should -Exist
-        Join-Path $app '.kit' 'tools' 'KitCommandGuard.psm1' | Should -Exist
     }
 
     It 'drops a rule for any kit script the app doesn''t get, worked out from the tools it does get' {
@@ -901,21 +895,21 @@ Describe 'Export-KitApp' {
             Should -Match '"ask": \[\]'
     }
 
-    # ADR-0077: the command guard is a kit script, which an app keeps under .kit/tools.
+    # A hook that runs a kit script, as the command guard did until ADR-0102, runs the app's copy under .kit/tools.
     It 'points a hook that runs a kit script at the app''s copy in .kit/tools, and keeps the rest of it' {
         $kit = [ordered]@{
             permissions = [ordered]@{ allow = @() }
             hooks       = [ordered]@{ PreToolUse = @([ordered]@{ matcher = 'Bash|PowerShell'; hooks = @(
-                            [ordered]@{ type = 'command'; command = 'pwsh'; args = @('-NoProfile', '-File', '${CLAUDE_PROJECT_DIR}/tools/Invoke-CommandGuard.ps1'); timeout = 30 }
+                            [ordered]@{ type = 'command'; command = 'pwsh'; args = @('-NoProfile', '-File', '${CLAUDE_PROJECT_DIR}/tools/Invoke-KitHook.ps1'); timeout = 30 }
                             [ordered]@{ type = 'command'; command = '"${CLAUDE_PROJECT_DIR}/tools/Set-AgentMode.ps1"' }
                             [ordered]@{ type = 'command'; command = 'node'; args = @('${CLAUDE_PROJECT_DIR}/scripts/tools/x.js') }) })
             }
         } | ConvertTo-Json -Depth 10
 
-        $app = Get-KitAppSettingsText -SettingsText $kit -AppTools 'Invoke-CommandGuard.ps1', 'Set-AgentMode.ps1' | ConvertFrom-Json -AsHashtable
+        $app = Get-KitAppSettingsText -SettingsText $kit -AppTools 'Invoke-KitHook.ps1', 'Set-AgentMode.ps1' | ConvertFrom-Json -AsHashtable
         $hooks = $app['hooks']['PreToolUse'][0]['hooks']
 
-        $hooks[0]['args'] | Should -Be @('-NoProfile', '-File', '${CLAUDE_PROJECT_DIR}/.kit/tools/Invoke-CommandGuard.ps1')
+        $hooks[0]['args'] | Should -Be @('-NoProfile', '-File', '${CLAUDE_PROJECT_DIR}/.kit/tools/Invoke-KitHook.ps1')
         $hooks[0]['command'] | Should -BeExactly 'pwsh'
         $hooks[0]['timeout'] | Should -Be 30
         $hooks[1]['command'] | Should -BeExactly '"${CLAUDE_PROJECT_DIR}/.kit/tools/Set-AgentMode.ps1"'
@@ -939,12 +933,23 @@ Describe 'Export-KitApp' {
         $app['env']['B'] | Should -BeExactly '2026-11-09T10:00:00.1234567Z'
     }
 
-    It 'stops with a clear error when the kit''s settings have no permissions object, in <Case>' -ForEach @(
-        @{ Case = 'an object without one'; Text = '{"x":1}' }
+    # ADR-0102: the kit's settings hold only "$schema", with no permission rules and no hooks, and an app gets the same.
+    It 'gives the app the kit''s settings as they are when they have no permissions object' {
+        $kit = '{ "$schema": "https://json.schemastore.org/claude-code-settings.json" }'
+
+        { $script:appSettingsText = Get-KitAppSettingsText -SettingsText $kit -AppTools 'Set-AgentMode.ps1' } | Should -Not -Throw
+        $app = $script:appSettingsText | ConvertFrom-Json -AsHashtable
+
+        @($app.Keys) | Should -Be @('$schema')
+        $app['$schema'] | Should -BeExactly 'https://json.schemastore.org/claude-code-settings.json'
+    }
+
+    It 'stops with a clear error when the kit''s settings or their permissions aren''t an object, in <Case>' -ForEach @(
         @{ Case = 'a permissions list'; Text = '{"permissions":[]}' }
+        @{ Case = 'a null permissions'; Text = '{"permissions":null}' }
         @{ Case = 'a top-level list'; Text = '[]' }
     ) {
-        { Get-KitAppSettingsText -SettingsText $Text -AppTools 'Set-AgentMode.ps1' } | Should -Throw '*has no "permissions" object*'
+        { Get-KitAppSettingsText -SettingsText $Text -AppTools 'Set-AgentMode.ps1' } | Should -Throw '*isn''t a JSON object, or its "permissions" isn''t one*'
     }
 
     # Review 2 of PR 32: ConvertTo-Json's -Depth 10 wrote anything deeper as a type name, with only a warning.

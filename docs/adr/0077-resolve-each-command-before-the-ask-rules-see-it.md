@@ -1,6 +1,6 @@
 # ADR-0077: Resolve each command before the ask rules see it, with a PreToolUse hook
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0102
 - **Date:** 2026-11-16
 
 ## Context
@@ -108,6 +108,7 @@ Option 1. GAP-044 planned it, and the owner asked on 2026-11-16 to finish the sc
 - GAP-044 is closed, and GAP-051 after it, on the owner's narrowing (above). ADR-0075's Known limits point here.
 - What gets harder: a change to the rule syntax or the stripped wrappers Claude Code documents needs the same change in the guard, and a Bash construct the tokenizer doesn't know asks until it's taught.
 - **Amended by ADR-0101 (2026-11-28):** the kit's parent-segment asks are `pwsh */..*` and its `./`, `.\` and `&` forms, so `pwsh -NoProfile -File ./tools/zz/'..'/x.ps1` meets `pwsh */..*`, while a read such as `ls ./tools/zz/'..'/x` or `grep -nE 'v[0-9]+\..'` no longer asks.
+- **Superseded by ADR-0102 (2026-11-30):** the owner removed the command guard and every allow, ask and deny rule from `.claude/settings.json`. The guard's module, script and tests are deleted; git history keeps them.
 
 ## Pillars affected
 

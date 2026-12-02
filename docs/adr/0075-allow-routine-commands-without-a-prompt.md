@@ -76,6 +76,7 @@ Accepted as recommended. The owner agreed to a wider allow list in the chat on 2
 - VS Code is unchanged. The kit's `.vscode/settings.json` holds no approval settings, VS Code already auto-approves common read-only terminal commands, and its docs don't say whether a workspace value for `chat.tools.terminal.autoApprove` applies.
 - ADR-0026 stays in force, amended by this ADR: wide allows are allowed for routine commands, each with its risky forms asked.
 - **Amended by ADR-0101 (2026-11-28):** reads of rulesets, merge settings, repo fields and releases no longer ask; the `gh api` asks cover its write flags, and the `gh release` asks its writing verbs. The parent-segment asks start where an allowed kit script does (`./`, `.\`, `& `, `pwsh `), so a read such as `ls ../..` no longer asks.
+- **Superseded in part by ADR-0102 (2026-11-30):** the owner removed every allow, ask and deny rule this ADR lists, and the command guard. `.claude/settings.json` holds only its `$schema`; allows come back as needed, after testing.
 
 ## Pillars affected
 
