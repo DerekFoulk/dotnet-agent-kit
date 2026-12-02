@@ -85,7 +85,7 @@ rules:
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: tools/Test-CodeShape.ps1, in dotnet-ci.reusable.yml's code shape step, reports an unlabelled null-forgiving operator outside a test project (STY-005) as error STY024; Kit.CodeShape.Tests and tools/tests/Test-CodeShape.Tests.ps1 cover it"
+        how: "ci: tools/Test-CodeShape.ps1, in dotnet-ci.reusable.yml's code shape step, reports an unlabelled null-forgiving operator outside a test project (STY-005 exempts those) as error STY024; Kit.CodeShape.Tests and tools/tests/Test-CodeShape.Tests.ps1 cover it"
     scope: core
     paths: ["**/*.cs"]
   - id: STY-005
@@ -307,7 +307,7 @@ rules:
     paths: ["**/*.cs"]
   - id: STY-013
     statement: "Choose Nullable enable for new projects and active projects where you want to protect against null reference exceptions. A project that migrated to nullable reference types ends with <Nullable>enable</Nullable> and no #nullable directives. Use the null-forgiving operator sparingly: prefer a null check, restructuring the code, or annotating the relevant API so the compiler reaches the right conclusion on its own."
-    why: "The compiler then catches null misuse; each ! is a place it can no longer protect you. STY-005, an agent rule the owner adopted, is a stricter form (a labelled operator, no hand-marked generated files), and STY-005 lets test projects use the operator unlabelled."
+    why: "The compiler then catches null misuse; each ! is a place it can no longer protect you. STY-024 and agent rule STY-025 are stricter forms (a labelled operator, no hand-marked generated files), and STY-005 lets test projects use the operator unlabelled."
     layer: outside
     basis: authority
     status: accepted
@@ -467,4 +467,4 @@ rules:
 
 # Code style
 
-Microsoft's own conventions, enforced by the build (ADR-0009). The root `.editorconfig` records its sources by commit SHA and retrieval date, and marks every deviation from them with `(kit)`. Agents' proposals the owner hasn't adopted in his own words, such as every analyzer rule on (STY-003) and XML documentation on every public member (STY-008), are in `docs/proposals/code-style.md` since 2026-11-29 (ADR-0090 decision 17); the build configuration behind them stays, so the build still fails on what it turns on. The safety-net label on each null-forgiving operator and the generated-marker check are STY-005's, agent rules the owner adopted on 2026-11-30.
+Microsoft's own conventions, enforced by the build (ADR-0009). The root `.editorconfig` records its sources by commit SHA and retrieval date, and marks every deviation from them with `(kit)`. Agents' proposals the owner hasn't adopted in his own words, such as every analyzer rule on (STY-003) and XML documentation on every public member (STY-008), are in `docs/proposals/code-style.md` since 2026-11-29 (ADR-0090 decision 17); the build configuration behind them stays, so the build still fails on what it turns on. The safety-net label on each null-forgiving operator is STY-024's, its test-project exemption STY-005's, and the generated-marker check agent rule STY-025's (ADR-0103).
