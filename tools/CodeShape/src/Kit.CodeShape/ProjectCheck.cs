@@ -1,9 +1,9 @@
 namespace Kit.CodeShape;
 
-/// <summary>Runs every CRF-011 limit and STY-005's nullable rules over one project's hand-written files. Generated
-/// files are read too, for the state a partial type declares in them, and reported on only when no tool wrote them
-/// into source: not one of EF Core's migration files in the project's Migrations folder, and not a .resx file's designer
-/// (STY-005).</summary>
+/// <summary>Runs every CRF-011 limit, STY-013's #nullable rule and STY-005's label and marker rules over one
+/// project's hand-written files. Generated files are read too, for the state a partial type declares in them, and
+/// reported on only when no tool wrote them into source: not one of EF Core's migration files in the project's
+/// Migrations folder, and not a .resx file's designer (STY-005).</summary>
 internal static class ProjectCheck
 {
     public static IEnumerable<Finding> Check(ProjectFiles project)
@@ -12,7 +12,7 @@ internal static class ProjectCheck
 
         SourceFile[] files = [.. project.Files.Select(path => Read(path, project))];
         // The owner, 2026-11-16: a test's ! follows an assertion or passes null on purpose to test a guard, so a test
-        // project (a name ending in Tests, as STY-015 and CA2007 have it) needs no label on it (STY-005).
+        // project (a name ending in Tests, as STY-008 and CA2007 have it) needs no label on it (STY-005).
         bool isTestProject = Path.GetFileNameWithoutExtension(project.Name).EndsWith("Tests", StringComparison.Ordinal);
         return files
             .Where(file => !file.Generated)

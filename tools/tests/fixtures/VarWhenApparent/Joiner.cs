@@ -2,18 +2,20 @@ using System.Text;
 
 namespace VarWhenApparent;
 
-// STY-002: var only where the type is named on the right side, as dotnet/runtime allows it: a new and a cast. A
-// built-in type such as string or int is always written, even after a cast (csharp_style_var_for_built_in_types).
+// STY-002, Microsoft's C# coding conventions: a variable type is considered clear if it's a new operator, an explicit
+// cast, or assignment to a literal value, and var is allowed there, a built-in type included.
 /// <summary>A public member of this fixture (STY-008).</summary>
 public static class Joiner
 {
     /// <summary>A public member of this fixture (STY-008).</summary>
-    public static string Join(object first, string second)
+    public static string Join(object first, object second)
     {
         ArgumentNullException.ThrowIfNull(first);
         var address = (Uri)first;
+        var separator = (string)second;
+        var currentTemperature = 27;
         var builder = new StringBuilder();
-        builder.Append(address.Host).Append(second);
+        builder.Append(address.Host).Append(separator).Append(currentTemperature);
         return builder.ToString();
     }
 }

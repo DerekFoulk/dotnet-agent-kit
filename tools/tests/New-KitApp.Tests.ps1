@@ -38,6 +38,8 @@ Describe 'New-KitApp settings' {
                 if ($Matches[1] -eq 'codeql.reusable.yml') { continue }
                 # The kit sync runs only on Dependabot's kit-pin PRs (ADR-0044), so it can't be required on every PR.
                 if ($Matches[1] -eq 'kit-sync.reusable.yml') { continue }
+                # The lock-file refresh runs only on Dependabot's NuGet PRs (ADR-0032), so it can't be required either.
+                if ($Matches[1] -eq 'dependabot-lockfiles.reusable.yml') { continue }
                 $shared = ConvertFrom-Yaml (Get-Content -Raw -LiteralPath (Join-Path $root '.github' 'workflows' $Matches[1]))
                 # A job another job needs is gated by it: the .NET CI's required job fails when the UI builds it
                 # waits for did (ADR-0059, SharedCi.Tests.ps1). Only the jobs nothing needs are required by name.
@@ -321,6 +323,7 @@ Describe 'New-KitApp run' {
             $profileText | Should -Match '\| Which database should it use\? \| Azure SQL Database, free offer \|'
             $profileText | Should -Match "Apache JMeter \(Apache-2\.0, Free\)" -Because 'the answers chose JMeter for load tests'
             $profileText | Should -Match ([regex]::Escape($commit)) -Because 'it names the kit commit the cards came from'
+            $profileText | Should -Match '(?m)^Conditions: (.+, )?has-database=yes(,|$)' -Because 'it answers the conditions from the kit''s conditions.yml at that commit (ADR-0090)'
         }
 
         It 'turns the commit hook on in the local copy' {

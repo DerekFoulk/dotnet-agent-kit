@@ -17,22 +17,25 @@ BeforeDiscovery {
     # tests run them. GlobalConfig marks a rule that .globalconfig turns on, and the '.globalconfig' test checks that the
     # marked rules are exactly the ones it turns on.
     $violations = @(
-        @{ Fixture = 'UsesVar'; Diagnostic = 'IDE0008'; Description = 'var, because code style is enforced on build' }
-        @{ Fixture = 'VarForBuiltInType'; Diagnostic = 'IDE0008'; Description = 'var for a built-in type, even after a cast that names it (STY-002)' }
+        @{ Fixture = 'UsesVar'; Diagnostic = 'IDE0008'; Description = 'var where the type isn''t apparent from the right side, because code style is enforced on build (STY-002)' }
         # STY-007 (rules audit, owner 2026-11-12): Microsoft's C# coding conventions and identifier names pages, as gates.
-        @{ Fixture = 'ParameterInPascalCase'; Diagnostic = 'IDE1006'; Description = 'a parameter in PascalCase, where the naming rules ask for camelCase (STY-007)' }
-        @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'IDE1006'; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (STY-014)' }
-        @{ Fixture = 'PrivateStaticReadonlyUnprefixed'; Diagnostic = 'IDE1006'; Description = 'a private static readonly field without the s_ prefix (STY-007)' }
-        @{ Fixture = 'UsingBlock'; Diagnostic = 'IDE0063'; Description = 'a using block where a simple using declaration does (STY-007)' }
-        @{ Fixture = 'ArrayInitializer'; Diagnostic = 'IDE0300'; Description = 'an array creation where a collection expression does (STY-007)' }
-        @{ Fixture = 'ExplicitNew'; Diagnostic = 'IDE0090'; Description = 'new with the type repeated where a target-typed new() does (STY-007)' }
-        @{ Fixture = 'ConstructorOnlyAssigns'; Diagnostic = 'IDE0290'; Description = 'a constructor that only assigns its parameters, where a primary constructor does (STY-007)' }
-        @{ Fixture = 'MixedOperators'; Diagnostic = 'IDE0048'; Description = 'operators of different precedence with no parentheses to show the order (STY-007)' }
+        # IDE1006 warns since the owner's policy of 2026-11-29: only STY-007, a should, lists it (proposal STY-020 held
+        # the error).
+        @{ Fixture = 'ParameterInPascalCase'; Diagnostic = 'IDE1006'; Warns = $true; Description = 'a parameter in PascalCase, where the naming rules ask for camelCase (STY-007)' }
+        # IDE1006 only warns there, but CA1707 still rejects the underscore.
+        @{ Fixture = 'InternalStaticReadonlyPrefixed'; Diagnostic = 'CA1707'; Description = 'an internal static readonly field with the s_ prefix, where the naming rules ask for PascalCase (the .editorconfig''s setting, IDE1006, a warning), and CA1707 rejects the underscore' }
+        @{ Fixture = 'PrivateStaticReadonlyUnprefixed'; Diagnostic = 'IDE1006'; Warns = $true; Description = 'a private static readonly field without the s_ prefix (STY-007)' }
+        @{ Fixture = 'UsingBlock'; Diagnostic = 'IDE0063'; Warns = $true; Description = 'a using block where a simple using declaration does (STY-007)' }
+        @{ Fixture = 'ArrayInitializer'; Diagnostic = 'IDE0300'; Warns = $true; Description = 'an array creation where a collection expression does (STY-007)' }
+        @{ Fixture = 'ExplicitNew'; Diagnostic = 'IDE0090'; Warns = $true; Description = 'new with the type repeated where a target-typed new() does (STY-007)' }
+        @{ Fixture = 'ConstructorOnlyAssigns'; Diagnostic = 'IDE0290'; Description = 'a constructor that only assigns its parameters, where a primary constructor does (the .editorconfig''s setting, which STY-004 keeps an error)' }
+        @{ Fixture = 'MixedOperators'; Diagnostic = 'IDE0048'; Warns = $true; Description = 'operators of different precedence with no parentheses to show the order (STY-007)' }
         # STY-008 (rules audit, owner 2026-11-12): XML documentation comments on every publicly visible member.
         @{ Fixture = 'UndocumentedPublicMember'; Diagnostic = 'CS1591'; Description = 'a public member with no XML documentation comment (STY-008)' }
         # STY-009 (Framework Design Guidelines pass, owner 2026-11-13): the Design, Naming and Usage rules, CA1815 and
         # CA1819 check internal APIs too, so they reach an app whose types CA1515 made internal; and IDE0250.
-        @{ Fixture = 'InternalVisibleField'; Diagnostic = 'CA1051'; Description = 'a visible instance field on an internal type, a Design rule (STY-009)' }
+        # CA1051 warns since the owner's policy of 2026-11-29: only CRF-014, a should, lists it (proposal STY-009 held the error).
+        @{ Fixture = 'InternalVisibleField'; Diagnostic = 'CA1051'; Warns = $true; Description = 'a visible instance field on an internal type, a Design rule (CRF-014)' }
         @{ Fixture = 'InternalIncorrectSuffix'; Diagnostic = 'CA1711'; Description = 'an internal type named with the Impl suffix, a Naming rule (STY-009)' }
         @{ Fixture = 'InternalOperatorWithoutAlternate'; Diagnostic = 'CA2225'; Description = 'an operator on an internal type with no named alternative, a Usage rule (STY-009)' }
         @{ Fixture = 'InternalStructWithoutEquals'; Diagnostic = 'CA1815'; Description = 'an internal struct that doesn''t override Equals (STY-009)' }
@@ -107,7 +110,7 @@ BeforeDiscovery {
         @{ Fixture = 'PureEnvironmentAccess'; Diagnostic = 'RS0030'; Symbol = 'DateTime.ToUniversalTime()'; Description = 'DateTime.ToUniversalTime, which reads the machine''s time zone, in an assembly marked pure (ARC-008)' }
         @{ Fixture = 'PureEnvironmentAccess'; Diagnostic = 'RS0030'; Symbol = 'DateTimeOffset.ToLocalTime()'; Description = 'DateTimeOffset.ToLocalTime, which reads the machine''s time zone, in an assembly marked pure (ARC-008)' }
         @{ Fixture = 'PureEnvironmentAccess'; Diagnostic = 'RS0030'; Symbol = 'TimeZoneInfo.ConvertTimeToUtc(DateTime)'; Description = 'TimeZoneInfo.ConvertTimeToUtc with no zone, which reads the machine''s, in an assembly marked pure (ARC-008)' }
-        @{ Fixture = 'HttpClientConstructed'; Diagnostic = 'RS0030'; Symbol = 'HttpClient.HttpClient('; Description = 'an HttpClient built by hand, not by IHttpClientFactory (OPS-003)' }
+        @{ Fixture = 'HttpClientConstructed'; Diagnostic = 'RS0030'; Symbol = 'HttpClient.HttpClient('; Description = 'an HttpClient built by hand, not by IHttpClientFactory (OPS-007)' }
         @{ Fixture = 'BlockingWait'; Diagnostic = 'RS0030'; Symbol = 'Task.Wait('; Description = 'Task.Wait (STY-011)' }
         @{ Fixture = 'BlockingWait'; Diagnostic = 'RS0030'; Symbol = 'Task<TResult>.Result'; Description = 'Task<T>.Result (STY-011)' }
         @{ Fixture = 'BlockingWait'; Diagnostic = 'RS0030'; Symbol = 'Task.WaitAll('; Description = 'Task.WaitAll (STY-011)' }
@@ -149,14 +152,14 @@ BeforeDiscovery {
         @{ Fixture = 'InternalExceptionInLibrary'; Diagnostic = 'CA1064'; Description = 'an internal exception in a class library (STY-009)' }
         # The .NET best-practices and C# passes (owner, 2026-11-16): the modern APIs Microsoft's pages ask for, and async void,
         # which only the threading analyzers see (ADR-0076).
-        @{ Fixture = 'RegexConstructed'; Diagnostic = 'SYSLIB1045'; Description = 'a regex built at run time, where [GeneratedRegex] does, a rule latest-all leaves at info (STY-003)'; GlobalConfig = $true }
+        @{ Fixture = 'RegexConstructed'; Diagnostic = 'SYSLIB1045'; Warns = $true; Description = 'a regex built at run time, where [GeneratedRegex] does, a rule latest-all leaves at info (STY-003)'; GlobalConfig = $true }
         @{ Fixture = 'DllImportUsed'; Diagnostic = 'SYSLIB1054'; Description = 'a [DllImport], where [LibraryImport] does, a rule latest-all leaves at info (STY-003)'; GlobalConfig = $true }
-        @{ Fixture = 'LockOnObject'; Diagnostic = 'IDE0330'; Description = 'a lock on an object, where System.Threading.Lock does (STY-007)' }
+        @{ Fixture = 'LockOnObject'; Diagnostic = 'IDE0330'; Warns = $true; Description = 'a lock on an object, where System.Threading.Lock does (STY-007)' }
         @{ Fixture = 'AsyncVoid'; Diagnostic = 'VSTHRD100'; Description = 'an async void method (STY-011)' }
         @{ Fixture = 'AsyncVoid'; Diagnostic = 'VSTHRD101'; Description = 'an async lambda passed as a void delegate (STY-011)' }
         @{ Fixture = 'TaskInUsing'; Diagnostic = 'VSTHRD107'; Description = 'a using statement over a Task, which disposes the task instead of awaiting it (STY-011)' }
         @{ Fixture = 'TaskDropped'; Diagnostic = 'VSTHRD110'; Description = 'a Task dropped in a method that isn''t async, where CS4014 doesn''t look (STY-011)' }
-        @{ Fixture = 'NullableViolation'; Diagnostic = 'CS8600'; Description = 'a null assigned to a non-nullable type' }
+        @{ Fixture = 'NullableViolation'; Diagnostic = 'CS8600'; Warns = $true; Description = 'a null assigned to a non-nullable type' }
         @{ Fixture = 'CatchAll'; Diagnostic = 'CA1031'; Description = 'catching Exception, a rule only AnalysisLevel latest-all turns on' }
         @{ Fixture = 'MsBuildWarning'; Diagnostic = 'KIT0001'; Description = 'a warning from an MSBuild task, which TreatWarningsAsErrors alone misses' }
         @{ Fixture = 'AwaitInLibrary'; Diagnostic = 'CA2007'; Description = 'an await without ConfigureAwait in a class library' }
@@ -220,12 +223,14 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
 
         function Invoke-FixtureBuild {
-            param([Parameter(Mandatory)] [string] $Workspace, [string] $Project = '')
+            param([Parameter(Mandatory)] [string] $Workspace, [string] $Project = '', [switch] $WarnAsError)
 
             # A failed build is an answer the tests read, so its exit code mustn't become pwsh's error.
             $PSNativeCommandUseErrorActionPreference = $false
             $target = if ($Project) { Join-Path $Workspace $Project } else { $Workspace }
-            $output = dotnet build $target --configuration Release --nologo 2>&1 | Out-String
+            # -warnaserror as the shared CI builds (dotnet-ci.reusable.yml).
+            $switches = @(if ($WarnAsError) { '-warnaserror' })
+            $output = dotnet build $target --configuration Release --nologo @switches 2>&1 | Out-String
             [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
         }
     }
@@ -290,8 +295,10 @@ Describe 'Repo build configuration' -Tag 'Build' {
         # Copilot's review of PR #69: .NET doesn't verify signatures during a restore on macOS, and Microsoft advises
         # leaving it so (https://learn.microsoft.com/dotnet/core/tools/nuget-signed-package-verification). SUP-012 says
         # so plainly, and no workflow may turn verification off where it does run (Windows always, Linux by default).
+        # SUP-012 is a proposal since the owner's policy of 2026-11-29 (SUP-018 quotes Microsoft's macOS advice);
+        # nuget.config keeps its signature setting as configuration.
         It 'SUP-012 states its macOS exception' {
-            $text = Get-Content -Raw -Path (Join-Path $repoRoot 'docs' 'standards' 'supply-chain.md')
+            $text = Get-Content -Raw -Path (Join-Path $repoRoot 'docs' 'proposals' 'supply-chain.md')
             $statement = [regex]::Match($text, '(?m)^  - id: SUP-012\r?\n    statement: "(?<s>[^"]+)"').Groups['s'].Value
             $statement | Should -Not -BeNullOrEmpty
             $statement | Should -Match 'macOS'
@@ -339,9 +346,10 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
     }
 
-    # STY-002 (rules audit, owner 2026-11-12): var is allowed where the type is named on the right side (a new, a cast),
-    # as in dotnet/runtime's .editorconfig; everywhere else the type is written (the UsesVar fixture).
-    Context 'var where the type is named on the right' {
+    # STY-002, Microsoft's C# coding conventions (the owner's choice, 2026-11-29): var is allowed where the type is clear
+    # from the right side, a new, an explicit cast or a literal, a built-in type included; where it isn't, the type is
+    # written (the UsesVar fixture).
+    Context 'var where the type is clear from the right side' {
         It 'builds with no warnings or errors' {
             $workspace = New-FixtureWorkspace -Fixture 'VarWhenApparent'
             $build = Invoke-FixtureBuild -Workspace $workspace
@@ -423,7 +431,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
         # each row reads that build.
         BeforeAll { $builds = @{} }
 
-        It 'rejects <Description> (<Diagnostic>)' -ForEach $violations {
+        It 'rejects <Description> (<Diagnostic>)' -ForEach @($violations | Where-Object { -not $_['Warns'] }) {
             if (-not $builds.ContainsKey($Fixture)) {
                 $builds[$Fixture] = Invoke-FixtureBuild -Workspace (New-FixtureWorkspace -Fixture $Fixture)
             }
@@ -434,6 +442,49 @@ Describe 'Repo build configuration' -Tag 'Build' {
             if ($_['Symbol']) {
                 $build.Output | Should -Match ([regex]::Escape("error ${Diagnostic}: The symbol '$($_['Symbol'])")) -Because "the ban on $($_['Symbol']) should fire"
             }
+        }
+    }
+
+    # ADR-0090 decision 13: a diagnostic only should rules list is a warning, so the pull request shows it and the
+    # build goes on, under Directory.Build.props's TreatWarningsAsErrors and MSBuildTreatWarningsAsErrors and under
+    # CI's -warnaserror too. A diagnostic a must rule also lists fails, in the context above.
+    Context 'a should rule''s diagnostic' {
+        BeforeAll {
+            Import-Module (Join-Path $repoRoot 'tools' 'KitRuleStrength.psm1') -Force
+            $builds = @{}
+        }
+
+        It 'reports <Description> (<Diagnostic>) as a warning, and builds' -ForEach @($violations | Where-Object { $_['Warns'] }) {
+            if (-not $builds.ContainsKey($Fixture)) {
+                $builds[$Fixture] = Invoke-FixtureBuild -Workspace (New-FixtureWorkspace -Fixture $Fixture) -WarnAsError
+            }
+            $build = $builds[$Fixture]
+
+            $build.ExitCode | Should -Be 0 -Because $build.Output
+            $build.Output | Should -Match "warning $Diagnostic"
+        }
+
+        # dotnet format --verify-no-changes fails on a compiler warning such as a nullable one, so CI's format check
+        # leaves out the IDs that stay warnings, and the build's warning shows them instead.
+        It 'passes the format check, which leaves out the IDs that stay warnings, where a plain dotnet format fails' {
+            $workspace = New-FixtureWorkspace -Fixture 'NullableViolation'
+            $PSNativeCommandUseErrorActionPreference = $false
+            dotnet restore $workspace --nologo *> $null
+            $LASTEXITCODE | Should -Be 0
+
+            dotnet format $workspace --verify-no-changes --no-restore *> $null
+            $LASTEXITCODE | Should -Not -Be 0 -Because 'the plain check fails on CS8600'
+            $output = & pwsh -NoProfile -File (Join-Path $repoRoot 'tools' 'Invoke-FormatCheck.ps1') -Path $workspace 2>&1 | Out-String
+            $LASTEXITCODE | Should -Be 0 -Because $output
+        }
+
+        # The table is discovery data, so it reaches the test as a parameter.
+        It 'marks a fixture as warning exactly when a should rule, and no must rule, lists its diagnostic' -ForEach @(@{ Rows = $violations }) {
+            $warnings = Get-WarningDiagnostic -Path (Join-Path $repoRoot 'tools' 'rule-strength.json')
+            $marked = @($Rows | Where-Object { $_['Warns'] } | ForEach-Object { $_['Diagnostic'] } | Sort-Object -Unique)
+            $listed = @($Rows | ForEach-Object { $_['Diagnostic'] } | Where-Object { $_ -cin $warnings } | Sort-Object -Unique)
+
+            $marked | Should -Be $listed
         }
     }
 
@@ -570,7 +621,8 @@ Describe 'Repo build configuration' -Tag 'Build' {
     }
 
     # STY-008, ADR-0069: a test project (a name ending in Tests) writes no documentation file, so its public classes need
-    # no XML comments.
+    # no XML comments. The project BenchmarkDotNet generates for a run is left out by configuration too; no rule holds
+    # that part (it's proposal STY-015, docs/proposals/code-style.md), so its test checks Directory.Build.props as it is.
     Context 'XML documentation leaves out test projects' {
         It 'allows an undocumented public class in a test project' {
             $build = Invoke-FixtureBuild -Workspace (New-FixtureWorkspace -Fixture 'UndocumentedTestProject') -Project 'Widgets.Tests'
@@ -719,7 +771,7 @@ Describe 'BannedSymbols.txt' {
         Test-DocumentationId -Id $Id | Should -BeFalse
     }
 
-    # Review 1 of PR 94: STY-011 and OPS-003 ban these in every overload, and the fixtures call one each, so a row that
+    # Review 1 of PR 94: Proposal STY-011 and OPS-007 ban these in every overload, and the fixtures call one each, so a row that
     # goes missing, or an overload a later .NET adds, fails here instead of going unbanned.
     It 'bans every public overload of <Member>' -ForEach @(
         @{ Member = 'System.Threading.Tasks.Task.Wait' }
@@ -810,7 +862,8 @@ Describe 'The sample''s pure assemblies' -Tag 'Build' {
 Describe 'CodeMetricsConfig.txt' {
     It 'sets exactly the limits CRF-008 states' {
         $root = Join-Path $PSScriptRoot '..' '..'
-        $statement = (Select-String -LiteralPath (Join-Path $root 'docs' 'standards' 'craft.md') -Pattern '^\s*statement: "Stay within the metric limits:.*').Line
+        # Proposal CRF-008 since the owner's policy of 2026-11-29; CodeMetricsConfig.txt stays as configuration.
+        $statement = (Select-String -LiteralPath (Join-Path $root 'docs' 'proposals' 'craft.md') -Pattern '^\s*statement: "Stay within the metric limits:.*').Line
         $config = @{}
         foreach ($line in Get-Content -LiteralPath (Join-Path $root 'CodeMetricsConfig.txt')) {
             if ($line -match '^\s*(?<key>CA\d{4}(\(\w+\))?)\s*:\s*(?<limit>\d+)\s*$') { $config[$Matches['key']] = $Matches['limit'] }

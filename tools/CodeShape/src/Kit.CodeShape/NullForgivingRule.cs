@@ -5,7 +5,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Kit.CodeShape;
 
 /// <summary>Finds a null-forgiving operator (!) with no CRF-001 label, a comment on its line or the line above: the
-/// nullable pages ask for it sparingly, and CRF-001 labels each safety net that stays (STY-005).</summary>
+/// nullable pages ask for it sparingly (STY-013), and STY-005 labels each one that stays, as CRF-001 labels a
+/// safety net.</summary>
 internal static class NullForgivingRule
 {
     private const string Label = "// CRF-001 safety net:";
@@ -24,7 +25,7 @@ internal static class NullForgivingRule
             .Where(node => node.IsKind(SyntaxKind.SuppressNullableWarningExpression))
             .Select(node => node.OperatorToken.GetLocation())
             .Where(location => !IsLabelled(labelled, location.GetLineSpan().StartLinePosition.Line))
-            .Select(location => Finding.At(file.Path, location, Message) with { Rule = RuleCodes.Nullable });
+            .Select(location => Finding.At(file.Path, location, Message) with { Rule = RuleCodes.NullableLabel });
     }
 
     // A label with no reason after it covers nothing, as CRF-001 asks a safety net for its reason.

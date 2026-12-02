@@ -1,6 +1,6 @@
 # The kit's parts and how they depend on each other
 
-ARC-013 asks every repo to keep a diagram of its modules and their dependencies here, and `tools/Test-ArchitectureDiagram.ps1` checks that it's there. Keeping it current is code review's job: a change that adds a part, or a dependency between parts, updates the diagram in the same PR.
+ARC-021 asks for architecture design diagrams, proposal ARC-013 for this one of the kit's modules and their dependencies, here, and `tools/Test-ArchitectureDiagram.ps1` checks that it's there. Keeping it current is code review's job: a change that adds a part, or a dependency between parts, updates the diagram in the same PR.
 
 ## The kit
 
@@ -35,6 +35,7 @@ flowchart LR
     apptests["tools/AppTests<br/>(shared tests)"] -->|compiled into Architecture.Tests and FunctionalTests| sample
     apptests -->|compiled into E2E.Tests| webui
     apptests -->|.kit/tools/AppTests| apps
+    sample -->|ServiceDefaults template, .kit/templates| apps
     sqlserver["sample/tests/SqlServer<br/>(test database helper, image pin)"] -->|compiled into IntegrationTests and FunctionalTests| sample
     ci -->|reusable workflows| apps
     fresh["fresh apps<br/>(New-FreshApp: web-api, blazor)"]
@@ -46,7 +47,7 @@ flowchart LR
 
 ## The sample's layers
 
-The sample is one ARC-001 module. Each arrow is a project reference; `sample/tests/Bookmarks.Architecture.Tests`, which compiles the kit's shared architecture tests (`tools/AppTests`, ADR-0081), fails if a layer depends outward.
+The sample is one module, as proposal ARC-001 describes. Each arrow is a project reference; `sample/tests/Bookmarks.Architecture.Tests`, which compiles the kit's shared architecture tests (`tools/AppTests`, ADR-0081), fails if a layer depends outward.
 
 ```mermaid
 flowchart LR
@@ -55,6 +56,6 @@ flowchart LR
     Api --> Contracts["Bookmarks.Contracts"]
     Api --> ServiceDefaults["Bookmarks.ServiceDefaults"]
     Infrastructure --> Application
-    Application --> Domain["Bookmarks.Domain<br/>(pure: ARC-008)"]
+    Application --> Domain["Bookmarks.Domain<br/>(pure: proposal ARC-008)"]
     Application --> Contracts
 ```

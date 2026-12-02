@@ -12,6 +12,8 @@ using Microsoft.Extensions.Options;
 
 namespace Kit.AppTests.Functional;
 
+// No Rule trait: the owner ruled on 2026-11-27 that these checks keep failing ("Fix gap, keep failing"), and a trait
+// would let an app's profile skip them or a should rule turn them into warnings (ADR-0090 decision 13).
 /// <summary>
 /// An HTTP API accepts only valid access tokens (SEC-008): a caller with no token, an unsigned one, one whose claims
 /// changed after it was signed, or one signed with a key the host doesn't trust is a 401 Problem that names the Bearer

@@ -36,6 +36,8 @@ public sealed class ContractTypeTests
 
     [Theory]
     [EachHost]
+    [Trait("Rule", "SEC-023")]
+    [Trait("Rule", "SEC-013")]
     public void TheEndpointsAcceptAndReturnOnlyContractsTypes(string host)
     {
         HostUnderTest described = AppHost.Named(host);
@@ -60,6 +62,8 @@ public sealed class ContractTypeTests
     // document (ExcludeFromDescription) isn't described at all; code review checks those.
     [Theory]
     [EachHost]
+    [Trait("Rule", "SEC-013")]
+    [Trait("Rule", "API-003")]
     public void EveryEndpointDeclaresWhatItAnswersOnSuccess(string host)
     {
         HostUnderTest described = AppHost.Named(host);
@@ -87,6 +91,8 @@ public sealed class ContractTypeTests
     [EachHost(302, typeof(void), "Produces 302", true)]
     [EachHost(204, typeof(void), "[ProducesResponseType] 204", true)]
     [EachHost(200, typeof(void), "[Produces] application/json", false)]
+    [Trait("Rule", "SEC-013")]
+    [Trait("Rule", "API-003")]
     public void OnlyADeclaredSuccessCounts(string host, int status, Type answer, string declared, bool counts)
     {
         ArgumentNullException.ThrowIfNull(answer);
@@ -129,6 +135,7 @@ public sealed class ContractTypeTests
     [EachHost(typeof(ProblemDetails), true)]
     [EachHost(typeof(DayOfWeek), true)]
     [EachHost(typeof(IFormCollection), true)]
+    [Trait("Rule", "SEC-013")]
     public void OnlyPlainDotNetTypesPassBesideTheContracts(string host, Type type, bool passes)
     {
         ArgumentNullException.ThrowIfNull(type);

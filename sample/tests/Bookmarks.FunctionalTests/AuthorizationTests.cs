@@ -14,6 +14,9 @@ public sealed class AuthorizationTests : IDisposable
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
+    [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "SEC-019")]
+    [Trait("Rule", "API-002")]
     public async Task AValidTokenThatNamesNoUserIsForbidden(string? user)
     {
         // SEC-009: the API keeps each user's data apart by the token's sub claim, so a token without one (such as an
@@ -27,6 +30,8 @@ public sealed class AuthorizationTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "SEC-019")]
     public async Task ATokenWhoseSubIsTooLongToBeAnOwnerIsForbidden()
     {
         // Review 2: OpenID Connect caps sub at 255 characters, the owner's limit. A longer one is a property of the
@@ -41,6 +46,8 @@ public sealed class AuthorizationTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "SEC-019")]
     public async Task ATokenWhoseSubIsAtTheLimitGetsThrough()
     {
         // The other edge of the test above: 255 characters is a valid owner id.
@@ -52,6 +59,8 @@ public sealed class AuthorizationTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "SEC-019")]
     public async Task AUserSeesOnlyTheirOwnBookmarks()
     {
         // SEC-009 (OWASP API1, broken object-level authorization): another user's bookmark is answered as if it

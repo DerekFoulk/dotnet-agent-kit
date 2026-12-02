@@ -13,7 +13,7 @@ One module in Clean Architecture (ARC-001):
 | `src/Bookmarks.Application` | Use cases, grouped by feature (`Features/Bookmarks`) |
 | `src/Bookmarks.Infrastructure` | EF Core on SQL Server, with its migrations in `Migrations/` (DAT-002) |
 | `src/Bookmarks.Api` | Minimal API endpoints and OpenAPI |
-| `src/Bookmarks.ServiceDefaults` | OpenTelemetry logs, metrics and traces; the `/health` and `/alive` endpoints; resilience on every `HttpClient` (OPS-001 to OPS-003, ADR-0037). The reference for an app's own ServiceDefaults project |
+| `src/Bookmarks.ServiceDefaults` | OpenTelemetry logs, metrics and traces; the `/health` and `/alive` endpoints; resilience on every `HttpClient` (OPS-007 and OPS-010, and proposals OPS-001, OPS-002 and OPS-018, ADR-0037). The reference for an app's own ServiceDefaults project |
 
 | Test project | Kind (brief §6.7) |
 |---|---|

@@ -14,7 +14,7 @@ A new kit user has no preferences file, and the intake works without one.
 
 `~/.dotnet-agent-kit/preferences.json`: in your home folder (`C:\Users\<you>\.dotnet-agent-kit\preferences.json` on Windows), outside every repo, so neither the kit nor a public app ever publishes it. Copy it yourself if you work on more than one machine.
 
-Never put a secret in it: no keys, tokens, passwords or connection strings (SEC-001).
+Never put a secret in it: no keys, tokens, passwords or connection strings (SEC-001, ASP-002).
 
 ## How an agent reads it
 

@@ -37,7 +37,7 @@ The generated projects were deleted after measuring; the steps above reproduce t
 - **CA2007.** Microsoft: "It is generally appropriate to suppress the warning entirely for projects that represent application code rather than library code", and in ASP.NET Core "a `ConfigureAwait` wouldn't actually change any behavior". It can be limited to libraries with `dotnet_code_quality.CA2007.output_kind = DynamicallyLinkedLibrary`. Source: [CA2007](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2007), retrieved 2026-11-04.
 - **CA1303.** Microsoft: safe to suppress when "the code library will not be localized". Source: [CA1303](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1303), retrieved 2026-11-04.
 
-Each opt-out needs an ADR (STY-003). The owner decides them in the step 5 PR; step 6 re-measures on the sample solution, including test projects, which this spike didn't cover because they need packages.
+Each opt-out needs an ADR (proposal STY-003). The owner decides them in the step 5 PR; step 6 re-measures on the sample solution, including test projects, which this spike didn't cover because they need packages.
 
 ## Step 6 re-measure: the bookmarks sample (2026-11-04)
 

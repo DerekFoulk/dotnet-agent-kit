@@ -20,14 +20,52 @@ Describe 'Rules stated in several places agree' {
         }
 
         $agents = Read-Text 'AGENTS.md'
+        # The owner's policy of 2026-11-29: SEC-003 holds the asks in his words, and proposal SEC-026 the rest, so the
+        # two together are the copy "Always ask" agrees with.
+        $sec026 = Get-Between (Read-Text 'docs/proposals/security.md') 'id: SEC-026\s+statement:' '\r?\n'
         $askCopies = [ordered]@{
             'AGENTS.md "Always ask"' = Get-Between $agents 'In both modes, ask the owner first before you:' '\r?\n\r?\n'
-            'SEC-003'                = Get-Between (Read-Text 'docs/standards/security.md') 'id: SEC-003\s+statement:' '; in review mode'
+            'SEC-003'                = (Get-Between (Read-Text 'docs/standards/security.md') 'id: SEC-003\s+statement:' '; and agents never') + ' ' + (Get-Between $sec026 '' '; and in review mode')
             'README "both modes"'    = Get-Between (Read-Text 'README.md') 'In both modes, the agent asks before:' '\r?\n\r?\n'
         }
+        # The guardrails, as two lists in each copy: the hard limits, which wait for the owner's yes, then the others,
+        # which merge with their undo on the PR (ADR-0100).
+        $finishWork = Read-Text '.claude/skills/finish-work/SKILL.md'
         $guardrailCopies = [ordered]@{
-            'AGENTS.md "Working modes"' = Get-Between $agents 'That means:' '- \*\*Review\.\*\*'
-            'finish-work step 5'        = Get-Between (Read-Text '.claude/skills/finish-work/SKILL.md') 'The guardrails are:' 'A PR that changes any of them'
+            'AGENTS.md "Working modes"' = Get-Between $agents 'The hard limits are what keeps these safe' '- \*\*Review\.\*\*'
+            'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'Such a PR merges in auto mode'
+        }
+        $hardLimitCopies = [ordered]@{
+            'AGENTS.md "Working modes"' = Get-Between $agents 'The hard limits are what keeps these safe' 'A change to `\.claude/settings\.json` or the command guard'
+            'finish-work step 5'        = Get-Between $finishWork 'The hard limits are what keeps these safe' 'A change to `\.claude/settings\.json` or the command guard'
+        }
+    }
+
+    # The exemption for a change that only stops a routine prompt holds only where the hard-limit tests exist; an app has
+    # none, so there every change to the settings' asks or the guard waits for the owner (review rounds 2 and 3 of ADR-0100's PR).
+    It 'every copy of the guardrails limits the routine-prompt exemption to the kit: <Item>' -ForEach @(
+        @{ Item = 'is outside the hard limits where those tests exist \(the kit\)' }
+        @{ Item = "Where they don't \(an app\), every change to the settings' asks or the guard is a change to the hard limits" }
+    ) {
+        foreach ($copy in $guardrailCopies.GetEnumerator()) {
+            $copy.Value | Should -Match $Item -Because "$($copy.Key) should say '$Item'"
+        }
+    }
+
+    # Owner, 2026-11-28: his yes only for the hard limits (he called them "the floor"), which include what enforces them
+    # and the rule that a change to them waits for him (review round 1 of ADR-0100's PR).
+    It 'every copy of the hard limits names <Item>' -ForEach @(
+        @{ Item = 'secrets' }, @{ Item = 'SEC-001' }, @{ Item = 'deny rules' }, @{ Item = 'secret scan' }
+        @{ Item = 'main''s protection' }, @{ Item = '"main protection" ruleset' }, @{ Item = 'branch protection' }
+        @{ Item = 'merge settings' }, @{ Item = 'checks the ruleset requires' }, @{ Item = 'force-push' }
+        @{ Item = 'releases' }, @{ Item = '"release tags" ruleset' }, @{ Item = 'release PRs are the owner''s' }
+        @{ Item = 'money and cloud' }, @{ Item = 'deletions' }, @{ Item = 'rewriting history' }, @{ Item = 'git reset --hard' }
+        @{ Item = 'git clean' }, @{ Item = 'installs' }, @{ Item = 'visibility' }, @{ Item = 'making a repo public' }, @{ Item = 'their enforcement' }, @{ Item = 'command guard' }
+        @{ Item = 'disableAllHooks' }, @{ Item = 'tests that prove each hard-limit step still asks' }
+        @{ Item = '\.gitleaksignore' }, @{ Item = 'this rule' }, @{ Item = '"Always ask"' }, @{ Item = 'GIT-003' }, @{ Item = 'SEC-003' }
+    ) {
+        foreach ($copy in $hardLimitCopies.GetEnumerator()) {
+            $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item' in the hard limits"
         }
     }
 
@@ -37,7 +75,7 @@ Describe 'Rules stated in several places agree' {
         @{ Item = 'public' }, @{ Item = 'connector' }, @{ Item = 'install' }, @{ Item = 'ruleset' }
         @{ Item = 'branch protection' }, @{ Item = 'merge settings' }, @{ Item = 'Dependabot alerts' }
         @{ Item = 'security updates' }, @{ Item = 'CI check' }, @{ Item = 'switch\w* the (working )?mode' }
-        @{ Item = 'undone' }
+        @{ Item = 'undone' }, @{ Item = 'secret scan' }
     ) {
         foreach ($copy in $askCopies.GetEnumerator()) {
             $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item'"
@@ -45,9 +83,9 @@ Describe 'Rules stated in several places agree' {
     }
 
     It 'AGENTS.md and SEC-003 both ask before <Item>' -ForEach @(
-        @{ Item = 'guardrails' }, @{ Item = 'unmerged work|work that isn''t merged' }
+        @{ Item = 'hard limits' }, @{ Item = 'unmerged work|work that isn''t merged' }
     ) {
-        # README says guardrails in "Working modes", and "deleting or rewriting anything" covers unmerged work.
+        # README says hard limits in "Working modes", and "deleting or rewriting anything" covers unmerged work.
         foreach ($name in 'AGENTS.md "Always ask"', 'SEC-003') {
             $askCopies[$name] | Should -Match $Item -Because "$name should name '$Item'"
         }
@@ -57,7 +95,8 @@ Describe 'Rules stated in several places agree' {
     # 2026-11-07). The ask lists used to say "ask first", which contradicted GIT-003 (rules audit, C1).
     It 'no copy of the "always ask" list offers to ask before a release' {
         foreach ($copy in $askCopies.GetEnumerator()) {
-            $copy.Value | Should -Not -Match 'release' -Because "$($copy.Key) shouldn't offer to ask: agents never do it"
+            # SEC-003 names how releases are guarded among the hard limits a change to which waits for the owner's yes.
+            $copy.Value -replace '\(these asks, and how secrets and releases are guarded\)', '' | Should -Not -Match 'release' -Because "$($copy.Key) shouldn't offer to ask: agents never do it"
         }
     }
 
@@ -79,11 +118,11 @@ Describe 'Rules stated in several places agree' {
     }
 
     # SEC-003 is one sentence, so this list is checked against it rather than generated (ADR-0065).
-    It 'AGENTS.md "Also ask in review mode" and SEC-003''s review part both name <Item>' -ForEach @(
+    It 'AGENTS.md "Also ask in review mode" and proposal SEC-026''s review part both name <Item>' -ForEach @(
         @{ Item = 'dependenc' }, @{ Item = '\bCI\b' }, @{ Item = 'repo settings' }, @{ Item = 'outside (this|the) repo' }
     ) {
         $agentsReview = Get-Between $agents 'In review mode, also ask the owner first before you:' '\r?\n\r?\n'
-        $secReview = Get-Between (Read-Text 'docs/standards/security.md') 'in review mode, also before' ';'
+        $secReview = Get-Between $sec026 'in review mode, also before' '\."'
         $agentsReview | Should -Match $Item -Because "AGENTS.md's review-mode list should name '$Item'"
         $secReview | Should -Match $Item -Because "SEC-003's review part should name '$Item'"
     }
@@ -92,7 +131,7 @@ Describe 'Rules stated in several places agree' {
         @{ Item = '"Working modes"' }, @{ Item = '"Always ask"' }, @{ Item = 'SEC-003' }, @{ Item = '\.claude/settings\.json' }
         @{ Item = 'Set-AgentMode\.ps1' }, @{ Item = '`reviewer` agent' }, @{ Item = 'code-review\.instructions\.md' }, @{ Item = 'ruleset' }, @{ Item = 'branch protection' }
         @{ Item = 'merge settings' }, @{ Item = 'CI check' }, @{ Item = 'cooldown' }, @{ Item = 'New-KitApp' }
-        @{ Item = 'Dependabot alerts and security updates' }
+        @{ Item = 'Dependabot alerts and security updates' }, @{ Item = 'other than a secret scan' }
     ) {
         foreach ($copy in $guardrailCopies.GetEnumerator()) {
             $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item'"
@@ -114,11 +153,12 @@ Describe 'Rules stated in several places agree' {
     }
 
     # The README summarizes "Whose rules win" for new readers (2026-11-15); AGENTS.md is the source, so the summary
-    # must name each layer, each floor item and each tie-breaker AGENTS.md does.
+    # must name each layer and each tie-breaker AGENTS.md does. ADR-0090 decision 16 (the owner, 2026-11-29): a
+    # developer's preferences, then the kit's defaults, then the quoted authorities, and no floor layer.
     It 'the README''s "Whose rules win" names <Item>, as AGENTS.md does' -ForEach @(
-        @{ Item = 'floor' }, @{ Item = 'legal' }, @{ Item = 'safety' }, @{ Item = 'security' }, @{ Item = 'privacy' }
-        @{ Item = 'licen' }, @{ Item = 'never overridden' }, @{ Item = 'owner' }, @{ Item = 'accepted ADRs' }
-        @{ Item = 'outside authorities' }, @{ Item = 'more specific' }, @{ Item = 'conflict' }
+        @{ Item = 'developer''s own preferences' }, @{ Item = 'stricter' }, @{ Item = 'looser' }, @{ Item = 'kit defaults' }
+        @{ Item = 'origin' }, @{ Item = 'outside authorities' }, @{ Item = 'quoted' }, @{ Item = 'more specific' }
+        @{ Item = 'conflict' }, @{ Item = 'hard limits' }, @{ Item = 'proposals' }
     ) {
         $copies = [ordered]@{
             'AGENTS.md "Whose rules win"' = Get-Between $agents '## Whose rules win' '\r?\n## '
@@ -127,6 +167,16 @@ Describe 'Rules stated in several places agree' {
         }
         foreach ($copy in $copies.GetEnumerator()) {
             $copy.Value | Should -Match "(?i)$Item" -Because "$($copy.Key) should name '$Item'"
+        }
+    }
+
+    It 'no copy of "Whose rules win" has a floor layer' {
+        $copies = [ordered]@{
+            'AGENTS.md "Whose rules win"' = Get-Between $agents '## Whose rules win' '\r?\n## '
+            'README "Whose rules win"'    = Get-Between (Read-Text 'README.md') '## Whose rules win' '\r?\n## '
+        }
+        foreach ($copy in $copies.GetEnumerator()) {
+            $copy.Value | Should -Not -Match '(?i)\bfloor\b' -Because "$($copy.Key) should have no floor layer (ADR-0090 decision 16)"
         }
     }
 }

@@ -234,6 +234,109 @@ Describe 'Agent configuration' {
             Test-AskRuleMatch -Tool $Tool -Command $Command | Should -BeTrue -Because "an ask rule should catch $Tool($Command)"
         }
 
+        # Ask only before the floor's steps, never for routine work (owner, 2026-11-28). A floor step chained after another
+        # command still asks, at two layers. Claude Code's
+        # permissions page (code.claude.com/docs/en/permissions, "Compound commands"): "Deny and ask rules apply when any
+        # subcommand matches them, including a command nested inside a subshell, a command substitution, or a control-flow
+        # body such as a for loop", with "cd /tmp && git clean -f" as its example; and for PowerShell, it "checks each
+        # command in a compound command independently". So the step alone must match an ask rule. The command guard
+        # (ADR-0077) resolves the whole line and asks for each command it finds, so the chained line must make it ask.
+        It 'still asks before the floor step <Step> chained as <Tool>(<Command>)' -ForEach @(
+            $steps = @(
+                'git push origin --delete feat/x', 'git push --force origin feat/x', 'git push -f origin feat/x'
+                'git push origin :feat/x', 'git push origin +feat/x', 'git -C . push --force origin x'
+                'gh repo delete o/r --yes', 'gh repo edit --visibility public', 'gh release create v1.0.0'
+                'gh release delete v1.0.0 --yes', 'gh api -X PUT repos/o/r/rulesets/1 --input r.json'
+                'gh api repos/o/r/rulesets --method POST --input r.json', 'gh api repos/o/r -f visibility=public'
+                'gh api repos/o/r/pulls/1/merge -iXPUT', 'git reset --hard HEAD~1', 'git clean -fdx'
+            )
+            foreach ($step in $steps) {
+                foreach ($line in "cd /c/src/x && $step", "cd /c/src/x; $step", "true || $step", "echo y | $step",
+                    "for b in x; do $step; done", "if true; then $step; fi", "($step)", "timeout 60 $step", "FOO=1 $step") {
+                    @{ Tool = 'Bash'; Step = $step; Command = $line }
+                }
+                foreach ($line in "Set-Location C:\src\x; $step", "Set-Location C:\src\x && $step", "Get-Date || $step") {
+                    @{ Tool = 'PowerShell'; Step = $step; Command = $line }
+                }
+            }
+        ) {
+            Test-AskRuleMatch -Tool $Tool -Command $Step | Should -BeTrue -Because "Claude Code matches each subcommand, so an ask rule should catch $Tool($Step)"
+            Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules @(Get-RuleList 'ask') -WorkingDirectory $repoRoot |
+                Should -Not -BeNullOrEmpty -Because "the command guard should ask for $Tool($Command)"
+        }
+
+        # Review round 1 of ADR-0101's PR: a floor step behind a runner Claude Code doesn't strip (xargs with options, env,
+        # sudo, eval, a shell's -c string, Invoke-Expression, Start-Process, cmd /c), or gh release with -R before the verb,
+        # asks only through a rule whose '*' starts the line. Claude Code's docs don't say it looks inside these, and the
+        # guard doesn't, so the leading '*' stays on the push, gh repo, gh release and gh api write rules. The owner's
+        # condition (2026-11-28): keep it where a chained floor step can't be proved to ask without it.
+        It 'still asks before the wrapped floor step <Tool>(<Command>)' -ForEach @(
+            foreach ($line in @(
+                "printf 'a\nb\n' | xargs -n1 git push origin --delete", 'cat b.txt | xargs -r git push origin --delete'
+                'echo x | xargs -n1 gh repo delete --yes', 'gh release list -q .[].tagName | xargs -I{} gh release delete {} --yes'
+                'env git push --force origin x', 'sudo git push --force origin x', "eval 'git push --force origin x'"
+                "bash -c 'git push --force origin x'", 'find . -name x -exec git push --force origin x \;'
+                'env gh release create v1', "bash -c 'gh repo delete o/r --yes'", 'env gh api -X PUT repos/o/r/rulesets/1 --input r.json'
+                'gh release -R o/r create v1', 'gh release --repo o/r delete v1 --yes', 'gh release --repo=o/r upload v1 f.zip'
+                'gh release -Ro/r edit v1 --draft', 'gh release --repo o/r delete-asset v1 f.zip --yes', 'cd x && gh release --repo o/r create v1'
+                # Review round 2: gh release new is create's alias (gh release create --help, gh 2.83.1).
+                'gh release new v1', 'gh release -R o/r new v1', 'gh release new', 'echo v1 | xargs gh release new')) {
+                @{ Tool = 'Bash'; Command = $line }
+            }
+            foreach ($line in @(
+                "Invoke-Expression 'git push --force origin x'", "iex 'gh repo delete o/r --yes'"
+                "Start-Process git -ArgumentList 'push','--force','origin','x'", "Start-Process gh 'repo delete o/r --yes'"
+                'cmd /c git push --force origin x', "pwsh -Command 'gh api -X DELETE repos/o/r'", 'gh release -R o/r delete v1 --yes'
+                'gh release new v1', 'gh release --repo o/r new v1 --notes x', 'gh release new')) {
+                @{ Tool = 'PowerShell'; Command = $line }
+            }
+        ) {
+            $asks = (Test-AskRuleMatch -Tool $Tool -Command $Command -IgnoreCase:($Tool -eq 'PowerShell')) -or
+                [bool] (Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules @(Get-RuleList 'ask') -WorkingDirectory $repoRoot)
+            $asks | Should -BeTrue -Because "a rule or the command guard should ask for $Tool($Command)"
+        }
+
+        # Review round 2: a wrapped floor step asks through these rules' leading '*', and the wrapped forms above reach only
+        # some of them, so each rule is checked for its '*' and for matching its own step behind xargs. Set-AgentMode -Mode
+        # is an "Always ask" step too (review round 3).
+        It 'keeps the leading * on the ask <Rule>, so its step still asks behind xargs' -ForEach @(
+            @((Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..' '..' '.claude' 'settings.json') | ConvertFrom-Json -AsHashtable)['permissions']['ask'] |
+                    Where-Object { $_ -match '^(Bash|PowerShell)\(\*?(git \*push|gh repo (edit|delete)|gh release|gh api|Set-AgentMode)' } |
+                    ForEach-Object { @{ Rule = $_ } })
+        ) {
+            $Rule -match '^(\w+)\((.*)\)$' | Should -BeTrue
+            $tool, $pattern = $Matches[1], $Matches[2]
+            $pattern | Should -BeLike '[*]*' -Because "$Rule must start with * to match a step behind a runner"
+            $step = 'xargs -n1 ' + $pattern.TrimStart('*').Replace('*', '')
+            Test-PermissionRuleMatch -Rule $Rule -Tool $tool -Command $step -IgnoreCase:($tool -eq 'PowerShell') | Should -BeTrue -Because "$Rule should match $step"
+        }
+
+        # The routine commands that prompted in the sessions of 2026-11-20 to 11-28 (63 of 81 prompts), by their shape:
+        # reads that an ask rule's words or a span past the end of the command caught. Neither Claude Code's whole-line
+        # match nor the command guard may ask for them.
+        It 'doesn''t ask for the routine command <Tool>(<Command>)' -ForEach @(
+            foreach ($tool in 'Bash', 'PowerShell') {
+                @{ Tool = $tool; Command = "gh api repos/o/r/rulesets --jq '.[] | {id, name, enforcement}'" }
+                @{ Tool = $tool; Command = "gh api repos/o/r/rulesets/1 --jq '.rules[] | {type, parameters}'" }
+                @{ Tool = $tool; Command = "gh api repos/o/r --jq '{allow_merge_commit, allow_squash_merge, allow_rebase_merge}'" }
+                @{ Tool = $tool; Command = "gh api repos/o/r --jq '.visibility, .private, .default_branch, .delete_branch_on_merge'" }
+                @{ Tool = $tool; Command = 'gh api repos/o/r/branches/main/protection' }
+                @{ Tool = $tool; Command = 'gh api -i repos/o/r/pulls/1' }
+                @{ Tool = $tool; Command = 'gh release list --limit 5' }
+                @{ Tool = $tool; Command = 'gh release view v1.65.0 --repo microsoft/playwright-dotnet --json body' }
+                @{ Tool = $tool; Command = 'git commit -q -m "test: a parent segment such as ./tools/zz/../x.ps1 still asks"' }
+            }
+            # In PowerShell, name,publishedAt is an array the shell builds, and the guard asks for any built argument to
+            # a command an ask rule names (gh release); GAP-051 has that.
+            @{ Tool = 'Bash'; Command = 'gh release view v1.65.0 --repo microsoft/playwright-dotnet --json name,publishedAt' }
+            @{ Tool = 'Bash'; Command = 'gh api repos/o/r/contents/LICENSE --jq .content | base64 -d | grep -i copyright' }
+            @{ Tool = 'Bash'; Command = 'grep -n "upload\|release\|gh release" templates/app/.github/workflows/release.yml' }
+        ) {
+            Test-AskRuleMatch -Tool $Tool -Command $Command -IgnoreCase | Should -BeFalse -Because "no ask rule should catch $Tool($Command)"
+            Get-CommandGuardDecision -Tool $Tool -Command $Command -AskRules @(Get-RuleList 'ask') -WorkingDirectory $repoRoot |
+                Should -BeNullOrEmpty -Because "the command guard shouldn't ask for $Tool($Command)"
+        }
+
         # Claude Code warns that a rule mixing '*' with a trailing ":*" "will likely never match".
         It 'has no rule that mixes * with the trailing :* prefix syntax' {
             @((Get-RuleList 'allow') + (Get-RuleList 'ask') + (Get-RuleList 'deny')) |
@@ -697,6 +800,54 @@ Describe 'Agent configuration' {
             $agent | Should -Match '\*\*A fix round\*\*[^\n]*Read the rest of the branch only where the fix reaches it'
         }
 
+        # Owner, 2026-11-28 ("Cap at 3, then ask me"): reviews end at a clean round or after the third, when the owner
+        # decides each blocking or should-fix finding still open. It reverses his 2026-11-09 "no cap".
+        It 'finish-work ends the reviews after the third round, with the owner deciding what''s still open' {
+            $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
+            $review = [regex]::Match($skill, '(?s)## 2\.(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $review | Should -Match '\*\*At most three rounds\*\* \(owner, 2026-11-28\)'
+            $review | Should -Match '(?i)ask the owner in the chat to decide each'
+        }
+
+        # Review round 1 of ADR-0100's PR: after the third round, only the fixes the owner asked for may follow it.
+        It 'finish-work step 5 merges after a third round only with the owner''s fixes on top of it' {
+            $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
+            $merge = [regex]::Match($skill, '(?s)## 5\. Merge, in auto mode(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $merge | Should -Match 'that round''s head plus only the commits that make the fixes he asked for here'
+            $merge | Should -Match 'anything else needs his decision'
+        }
+
+        It 'DOD-003 ends the reviews at a clean round or after the third' {
+            $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' 'definition-of-done.md')
+            $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq 'DOD-003' })[0])['statement'])"
+
+            $statement | Should -Match 'or after the third round'
+        }
+
+        # Owner, 2026-11-28 ("Don't wait for it"): mutation testing holds no merge, and its red run becomes a fix. Every
+        # other check and run still holds it, required or not, as ADR-0062 and ADR-0095 say (review round 1 of ADR-0100's PR).
+        It 'finish-work merges without waiting for mutation testing, and still waits for every other run' {
+            $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
+            $open = [regex]::Match($skill, '(?s)## 4\. Open the PR(.*?)(?=\r?\n## )').Groups[1].Value
+            $merge = [regex]::Match($skill, '(?s)## 5\. Merge, in auto mode(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $open | Should -Match 'CI here is every check and workflow run on the head, required or not'
+            $open | Should -Match '(?i)don''t wait for mutation testing'
+            $open | Should -Match '(?i)a red mutation run[^.\n]*\bfix\b'
+            $merge | Should -Match '`UNSTABLE` when the only failing or pending runs are mutation testing'
+            $merge | Should -Match '`gh pr checks <n>` passes apart from mutation testing'
+            $merge | Should -Not -Match '--required'
+        }
+
+        It 'AGENTS.md "Working modes" merges once CI has passed, mutation testing aside' {
+            $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
+            $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $modes | Should -Match 'once CI has passed at its head commit \(every check and run, required or not, except mutation testing'
+        }
+
         # Each call carries the whole conversation, so a PR's work starts in a session of its own (Claude Code, ADR-0068).
         It 'CLAUDE.md starts each new PR''s work in a fresh session' {
             Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'CLAUDE.md') | Should -Match '(?i)Start each new PR''s work in a fresh session'
@@ -724,6 +875,66 @@ Describe 'Agent configuration' {
             $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
 
             $modes | Should -Match 'record (it|his yes) on the PR'
+        }
+
+        # Owner, 2026-11-28: his yes only for a change to the hard limits (he called them "the floor"); every other
+        # guardrail change merges in auto mode with its undo on the PR. His yes holds while the PR's own change to the hard
+        # limits stays as he saw it. The kit says "hard limits", not "the floor", which once named a layer of "Whose rules
+        # win" (review round 1 of ADR-0100's PR; that layer was dropped on 2026-11-29, ADR-0090 decision 16).
+        It 'AGENTS.md "Working modes" asks the owner''s yes only for a change to the hard limits, and names them' {
+            $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
+            $modes = [regex]::Match($agents, '(?s)## Working modes(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $modes | Should -Match 'changes \*\*the hard limits\*\* needs the owner''s yes'
+            foreach ($item in 'secrets', 'main''s protection', 'releases', 'money and cloud', 'deletions', 'installs', 'visibility', 'their enforcement', 'this rule') {
+                $modes | Should -Match "(?m)^  - \*\*$item\*\*:" -Because "the hard limits name $item"
+            }
+            $modes | Should -Match 'Guardrail change, merged in auto mode'
+            $modes | Should -Match 'git revert -m 1 <merge commit>'
+            $modes | Should -Not -Match 'A commit pushed after his yes needs a new yes'
+            $modes | Should -Match 'His yes holds while the PR''s own change to the hard limits stays as he saw it'
+            $modes | Should -Match 'every hard-limit test unchanged or extended and passing'
+            $modes | Should -Not -Match '\bthe floor\b'
+        }
+
+        It 'AGENTS.md "Always ask" asks before merging a change to the hard limits' {
+            $agents = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'AGENTS.md')
+            $ask = [regex]::Match($agents, '(?s)## Always ask(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $ask | Should -Match '(?m)^- switch the working mode, or merge a change to the hard limits \(see "Working modes"'
+            $ask | Should -Match 'remove or weaken a required CI check or a secret scan'
+        }
+
+        It 'finish-work step 5 holds a change to the hard limits for the owner''s yes, compared mechanically, and logs every other guardrail change with its undo' {
+            $skill = Get-Content -Raw -LiteralPath (Join-Path $repoRoot '.claude' 'skills' 'finish-work' 'SKILL.md')
+            $merge = [regex]::Match($skill, '(?s)## 5\. Merge, in auto mode(.*?)(?=\r?\n## )').Groups[1].Value
+
+            $merge | Should -Match '\*\*If it changes the hard limits, the owner has said yes for it\.\*\*'
+            $merge | Should -Match ([regex]::Escape('git diff origin/main...HEAD -- <files>'))
+            $merge | Should -Match 'a conflict resolved in a hard limit''s text needs a new yes'
+            $merge | Should -Match 'Before you merge, run it again and compare: where a hard limit''s part differs, ask again\.'
+            $files = [regex]::Match($merge, 'for the files that hold them \((.*?)\)\. Before you merge').Groups[1].Value
+            foreach ($file in '`AGENTS.md`', '`.claude/settings.json`', 'command guard', '`AgentConfig.Tests.ps1`', '`KitCommandGuard.Tests.ps1`', '`.gitleaksignore`', '`docs/standards/security.md`', '`docs/proposals/security.md`', '`docs/proposals/git.md`', 'secret scans') {
+                $files | Should -Match ([regex]::Escape($file)) -Because "his yes is compared over $file"
+            }
+            $merge | Should -Match 'Guardrail change, merged in auto mode'
+            $merge | Should -Match 'git revert -m 1 <merge commit>'
+            $merge | Should -Not -Match 'A commit pushed after his yes needs a new yes'
+            $merge | Should -Not -Match '\bthe floor\b'
+        }
+
+        It '<Id> holds only a change to the hard limits for the owner''s yes' -ForEach @(
+            # The owner's policy of 2026-11-29: the parts he didn't adopt in his words (his yes holding while the change
+            # stays as he saw it, and the ask before weakening a required CI check) are proposals GIT-008 and SEC-026.
+            @{ Id = 'GIT-003'; File = 'git.md'; Holds = 'merges only on the owner''s yes for that PR' }
+            @{ Id = 'SEC-003'; File = 'security.md'; Holds = 'removing or weakening a secret scan' }
+        ) {
+            $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)
+            $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq $Id })[0])['statement'])"
+
+            $statement | Should -Match 'change to the hard limits'
+            $statement | Should -Match $Holds
+            $statement | Should -Not -Match 'change to the (guardrails|floor)'
         }
     }
 
@@ -791,9 +1002,8 @@ Describe 'Agent configuration' {
 
         # A plan is posted in chat, before any code: no code review sees it, so the rules credit start-work's plan
         # review, which the reviewer agent runs (ADR-0067), never code review.
+        # ARC-006 and TST-002 are proposals since the owner's policy of 2026-11-29, which have no enforcement.
         It 'aren''t said to check the plan in <Id>' -ForEach @(
-            @{ Id = 'ARC-006'; File = 'architecture.md' }
-            @{ Id = 'TST-002'; File = 'testing.md' }
             @{ Id = 'DAT-001'; File = 'data.md' }
         ) {
             $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)

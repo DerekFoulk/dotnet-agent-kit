@@ -2,12 +2,22 @@
 topic: testing
 rules:
   - id: TST-001
-    statement: "Write the test first: commit it failing on an assertion (red), then commit the change that makes the full suite pass (green), then refactor on green."
-    why: "The owner is \"a true believer in TDD\"; a test seen failing for the right reason proves it tests something."
+    statement: "Write the tests first, before the code they exercise: they fail at first, then write the code under test until they pass."
+    why: "The owner writes his tests before the code they exercise, sees them fail, then writes the code until they pass, and is \"a true believer in TDD\" (2026-10-26); on 2026-11-30 he made it a kit default, a must. A test seen failing proves it tests something. The rest moved: committing the red and the green separately, the red failing on an assertion, the full suite passing at green, and refactoring on green are proposal TST-014, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17); GIT-005 holds the commit markers."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["owner, 2026-10-26", "ADR-0018"]
+    strength: must
+    origin:
+      - part: "Write the tests first, before the code they exercise: they fail at first, then the code under test makes them pass"
+        by: owner
+        words: "When I am working in my manual workflow, I will write unit tests (at least) and often other type of test (integration, functional, system, UI, etc.) before even starting the code that those tests will exercise... They fail initially, then I write the code under test until the tests turn green (pass). I'm sure there's a term for that- but I am kind of a freak about that. I REALLY benefitted from TDD in my career (a self-imposed practice) and I am a true believer in TDD. I'd like to see that reflected in this application, if possible."
+        said: "2026-10-26, claude.ai 'Automated stock trading software plan'"
+      - part: "It's a kit default, a must"
+        by: agent
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-10-26", "owner, 2026-11-29"]
     enforcement:
       - kind: gate
         in: [kit]
@@ -20,26 +30,31 @@ rules:
         how: "a change committed with no marker, and a red that crashed instead of failing an assertion, still pass, so test-first itself is advisory"
     scope: core
     paths: ["**"]
-  - id: TST-002
-    statement: "Every plan includes a test list; turn one item at a time into a failing test, never the whole list up front."
-    why: "Canon TDD: converting the whole list first locks in early design choices that later tests show were wrong."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0018"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "the start-work and plan-checklist skills require a test list, and start-work's plan review checks the plan has one before any code; no tool can judge a plan"
-    scope: core
-    paths: ["**"]
   - id: TST-003
-    statement: "Each part of an app gets the test kinds in the brief's test matrix (unit, integration, functional, UI, architecture, contract, mutation), in one test project per production project plus the shared IntegrationTests, FunctionalTests, E2E.Tests and Architecture.Tests projects."
-    why: "The owner wants complete coverage of all test types, to the extent that is best practice."
+    statement: "Each part of an app is covered by every kind of test, to the extent that is best practice, among them the kinds the owner named (unit, integration, functional, UI), and a check confirms that an app has each of its test projects and the necessary tests."
+    why: "The owner wants complete coverage of all test types, to the extent that is best practice (2026-10-25), named unit, integration, functional and UI tests among them (2026-11-11), and asked for a check that an app has its test projects and the necessary tests (2026-11-11); on 2026-11-30 he made it a kit default, a must. The rest moved: the brief's test matrix of which kinds each part gets, architecture, contract and mutation tests among them, and the project layout are proposal TST-015, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["owner, 2026-10-25", "owner, 2026-10-26", "owner, 2026-11-11", "ADR-0058"]
+    strength: must
+    origin:
+      - part: "Each part of an app gets every kind of test, to the extent that's best practice"
+        by: owner
+        words: "Test gates: Not sure what you're asking, but I want complete coverage of all test types (to the extent that is considered best practice/standard/convention)."
+        said: "2026-10-25, StarCitizenCcuTool session 7d44c7a2"
+      - part: "The kinds include unit, integration, functional and UI tests"
+        by: owner
+        words: "Will the kit ask the user which test frameworks will be used for all of the test types the solution will need? Also, we are ensuring that the solution is covered by unit, integration, functional, UI, etc. tests, right? Load testing would be desirable as well! What do we have in-place as far as these matters?"
+        said: "2026-11-11, kit session 90a76337"
+      - part: "A check confirms that an app has each of its test projects and the necessary tests"
+        by: owner
+        words: "Can we make something check that an app actually has each of those test projects (and the necessary tests)?"
+        said: "2026-11-11, kit session 90a76337"
+      - part: "It's a kit default, a must"
+        by: agent
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-10-25", "owner, 2026-11-11", "owner, 2026-11-29", "ADR-0099"]
     enforcement:
       - kind: gate
         in: [kit]
@@ -56,12 +71,18 @@ rules:
     scope: core
     paths: ["**/*.csproj", "**/*Tests*/**"]
   - id: TST-004
-    statement: "Coverage gates: 100% line coverage for pure domain assemblies, 95% for application assemblies, 90% overall; mutation score 85% (nightly)."
-    why: "Thresholds approved in one project's plan, then ratified as kit defaults. Microsoft warns that a high coverage goal can be counterproductive; the kit keeps these on purpose, as the owner's full rigor (brief §2), and the mutation score checks that the tests catch wrong code, not just run it."
+    statement: "Coverage gates: CI fails below 100% line coverage for pure domain assemblies, 95% for application assemblies and 90% overall."
+    why: "An agent proposed these thresholds, first in one project's plan and then as kit defaults, and asked whether to ratify them and make CI fail below those numbers; the owner picked \"Ratify and enforce\" (2026-11-04). Microsoft warns that a high coverage goal can be counterproductive. The mutation score of 85%, which the question named only as later, moved to proposal TST-016, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["owner, 2026-11-01", "owner, 2026-11-04", "ADR-0039", "owner, 2026-11-12", "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-17"]
+    strength: must
+    origin:
+      - part: "Line coverage minimums, 100% for pure domain assemblies, 95% for application assemblies and 90% overall, with CI failing below them"
+        by: agent
+        words: "Ratify and enforce (Recommended)"
+        approved: "2026-11-04, kit session 90a76337, his answer to the agent's question whether to ratify the coverage gate and make CI fail below those numbers"
+    sources: ["owner, 2026-11-04", "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices"
         retrieved: "2026-11-17"
@@ -70,48 +91,51 @@ rules:
       - kind: gate
         in: [kit, app]
         how: "ci: tools/Test-CoverageGate.ps1 in dotnet-ci.reusable.yml fails a build below the line-coverage minimums, leaving out test and benchmarks projects (tools/tests/Test-CoverageGate.Tests.ps1, ADR-0062)"
-      - kind: advisory
-        in: [kit, app]
-        how: "mutation.reusable.yml runs Stryker.NET nightly and fails below a mutation score of 85% (ADR-0039, tools/tests/MutationCi.Tests.ps1); it isn't a required check, so a low score shows as a failed nightly run, not a blocked pull request"
     scope: core
     paths: ["**/*Tests*/**"]
   - id: TST-005
-    statement: "Use the kit's test toolset: in the kit, the tools templates/app-intake.json lists for each test type (TST-007 keeps that list); in an app, the ones its docs/app-profile.md chose from it. A different tool needs an ADR."
-    why: "One toolset the owner chose, listed in one place; FluentAssertions is swapped for AwesomeAssertions in commercial repos (ADR-0004), and Locust is the free default for load tests (ADR-0057)."
+    statement: "Browser tests use Playwright rather than Selenium; Locust is the default for load tests; and a new app's intake asks one card: use the kit's test toolset, or a different tool for a test type."
+    why: "The owner much prefers Playwright over Selenium (2026-10-24), took Locust as the free default for load tests (2026-11-12, ADR-0057), and agreed to one intake card for the toolset (2026-11-11, ADR-0058); on 2026-11-30 he made it a kit default, a must. The rest moved: the kit's other tools, the list's home in templates/app-intake.json (TST-007 keeps it), an app's tools from its docs/app-profile.md, and an ADR for a different tool are proposal TST-017, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["ADR-0003", "ADR-0057", "ADR-0058"]
+    strength: must
+    origin:
+      - part: "Playwright, not Selenium, for browser tests"
+        by: owner
+        words: "One thing that I feel is important to state is that I would much prefer the use of Playwright over Selenium at this point."
+        said: "2026-10-24, claude.ai 'Star Citizen CCU chain planning'"
+      - part: "Locust as the default for load tests"
+        by: agent
+        words: "Locust is fine for the default assuming it's the best free option that will run in Azure Load Testing an will do everything we need it to do. ... Okay, sounds good. Go with that."
+        approved: "2026-11-12, kit session 90a76337, his answers to the agent's recommendation of Locust as the default load-test tool"
+      - part: "A new app's intake asks one card: use the kit's test toolset, or a different tool for a test type"
+        by: agent
+        words: "I think that sounds okay. Let's roll with that for now."
+        approved: "2026-11-11, kit session 90a76337, his answer to the agent's \"Use the kit's test toolset? (Yes / I need a different tool for...)\" card"
+      - part: "It's a kit default, a must"
+        by: agent
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-10-24", "owner, 2026-11-11", "owner, 2026-11-12", "owner, 2026-11-29", "ADR-0057", "ADR-0058"]
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "no check stops a project from adding another test package; central package management keeps versions in one reviewed file, where code review checks for the ADR. (tools/tests/KitIntake.Tests.ps1 checks the intake list is complete, which is TST-007's gate, not this rule's)"
+        how: "no check stops a project from adding another test package; central package management keeps versions in one reviewed file, where code review checks the toolset. (tools/tests/KitIntake.Tests.ps1 checks the intake list is complete, which is TST-007's gate, not this rule's)"
     scope: core
     paths: ["Directory.Packages.props", "**/*.csproj"]
-  - id: TST-006
-    statement: "Every kit script and check has Pester tests, written first."
-    why: "Scripts are code; the owner's test-first rule applies to them too."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-01", "ADR-0011"]
-    enforcement:
-      - kind: advisory
-        in: [kit]
-        how: "CI runs every Pester test (kit-checks.reusable.yml), but no check shows that each script has tests or that they were written first"
-    scope: core
-    paths: ["tools/**"]
   - id: TST-007
     statement: "The kit's list of test tools lives only in templates/app-intake.json: each kind of test, its tools, each tool's license and its cost label (Free, Free tier or Paid, with the price, its source and the date checked unless Free); every default is Free, or free for a non-commercial app (FluentAssertions 8, ADR-0004; ARC-012, the cost rule), and anything else that names test tools is checked against it or points to it."
     why: "One source for the tools the new-app intake offers and the standard names (CRF-003); the owner wants paid options listed with their price beside a free default."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["owner, 2026-11-11", "ADR-0058"]
     enforcement:
       - kind: gate
         in: [kit]
-        how: "check: tools/tests/KitIntake.Tests.ps1 fails when a tool TST-005 or ADR-0003 names is missing from the list, when a tool has no license or cost label, when a non-Free one has no price, source or date, or when a default is neither Free nor free for a non-commercial app"
+        how: "check: tools/tests/KitIntake.Tests.ps1 fails when a tool TST-005 or ADR-0003 names is missing from the list, when a tool has no license or cost label, when a non-Free one has no price, source or date, or when a default is neither Free nor free for a non-commercial app; while this rule is a should, a failed check of the list is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13), and the check of labels and prices still fails, since ARC-012, a must, enforces it too"
     scope: core
     paths: ["templates/app-intake.json", "docs/standards/testing.md"]
   - id: TST-008
@@ -132,7 +156,8 @@ rules:
     why: "A budget is a requirement only when something checks it; shared runners vary, so the check runs off the required path, with exact allocation budgets and time budgets that leave room for the runner (ADR-0062)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["owner, 2026-11-11", "ADR-0057", "ADR-0062"]
     enforcement:
       - kind: advisory
@@ -149,6 +174,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-17"]
     quotes:
@@ -212,25 +238,13 @@ rules:
         in: [kit, app]
         how: "no analyzer checks a test's shape; code review checks, the nightly mutation score (TST-004) exposes tests that assert too little, and the tdd-cycle skill names these practices"
     paths: ["**/*Tests*/**"]
-  - id: TST-011
-    statement: "The kit's additions to its unit tests, beyond Microsoft's best practices (TST-010): write each test name as the method, the scenario and the expected behavior without underscores (AddRejectsAMissingRequestByName); arrange, act and assert; keep try out of a test; shared setup is a helper method, not a constructor every test runs (this departs from TST-010's \"for synchronous initialization, prefer the constructor\": the kit's tests don't); and bring time, randomness and other outside state in through seams such as TimeProvider."
-    why: "The kit keeps names without underscores, the owner's choice (owner, 2026-11-09) and what CA1707 asks of every name, in place of Microsoft's Method_Scenario_ExpectedBehavior; the other points tighten TST-010 in the same spirit, so a test reads the same in every repo. Shared setup in a helper method, not a constructor every test runs, is the owner's accepted wording from before the rule was split (owner, 2026-11-12), and goes further than Microsoft's page, which prefers the constructor for synchronous initialization that every test in a class needs."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-09", "owner, 2026-11-12"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "no analyzer checks a test's shape; code review checks, and ARC-008's ban gates the clock"
-    scope: core
-    paths: ["**/*Tests*/**"]
   - id: TST-012
     statement: "Avoid ordering unit tests: it's best practice, and ideally the order in which they run should not matter."
     why: "Tests that depend on each other fail for reasons the failing test doesn't show, and can't run alone or in parallel."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/dotnet/core/testing/order-unit-tests, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/core/testing/order-unit-tests"
@@ -242,11 +256,35 @@ rules:
         in: [kit, app]
         how: "code review checks that no test relies on another's side effects or on run order"
     paths: ["**/*Tests*/**"]
+  - id: TST-013
+    statement: "Arrange your tests: the \"Arrange, Act, Assert\" pattern is a common approach for writing unit tests, and when you follow it, you can clearly separate what is being tested from the Arrange and Assert tasks."
+    why: "The pattern also helps to reduce the chance for assertions to mix with the code in the Act task, and readability is one of the most important aspects of a unit test. TST-011 makes the pattern a must in the kit's tests, among its other additions."
+    layer: outside
+    basis: authority
+    status: accepted
+    strength: should
+    sources: ["https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-29"]
+    quotes:
+      - source: "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices"
+        retrieved: "2026-11-29"
+        text: "Arrange your tests"
+      - source: "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices"
+        retrieved: "2026-11-29"
+        text: "The \"Arrange, Act, Assert\" pattern is a common approach for writing unit tests."
+      - source: "https://learn.microsoft.com/dotnet/core/testing/unit-testing-best-practices"
+        retrieved: "2026-11-29"
+        text: "When you follow the pattern, you can clearly separate what is being tested from the Arrange and Assert tasks."
+    scope: core
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "code review"
+    paths: ["**/*Tests*/**"]
 ---
 
 # Testing
 
-Test-first at every level (ADR-0018). The test matrix in brief §6.7 sets which kinds of test each part of an app gets. "Acceptance test" names a purpose, not a kind of test: a test written from a requirement, usually at the functional or UI level. It's tagged with its requirement rather than given its own folder.
+Test-first at every level (TST-001, ADR-0018). The test matrix in brief §6.7, now a proposal (TST-015 in `docs/proposals/testing.md`), sets which kinds of test each part of an app gets. "Acceptance test" names a purpose, not a kind of test: a test written from a requirement, usually at the functional or UI level. It's tagged with its requirement rather than given its own folder.
 
 ## Test tools
 
@@ -256,7 +294,7 @@ Test-first at every level (ADR-0018). The test matrix in brief §6.7 sets which 
 
 Some rules hold in every app the same way: layers depend only inward (ARC-001, CRF-006), shared libraries reference no UI or platform package (ARC-003), the domain references no persistence library (CRF-021), endpoints use no domain type (SEC-013), and namespaces form no cycle (CRF-007). The kit writes their tests once, in `tools/AppTests/Architecture`, and `tests/Directory.Build.props` (the sample's `sample/Directory.Build.props` in the kit) compiles them into every `*.Architecture.Tests` project, from `.kit/tools/AppTests` in an app (ADR-0081). The project names the app's assemblies by layer in its own part of `AppLayers`, and doesn't build until it does; a test fails when a project whose name ends in a layer (`.Domain`, `.Contracts`, `.Application`, `.Infrastructure`, `.Api`, `.Web`, `.Presentation`) that the tests reference is left out. A layer an app doesn't have is an empty list, and its tests skip. The endpoint check looks for classes named `...Endpoints` or `...Controller`, and in an API (an assembly named `.Api`) it fails when it finds none. The kit's sample runs the same tests, so the kit's CI proves them. An app with a layered project and no Architecture.Tests project fails TST-003's test matrix check, `tools/Test-TestMatrix.ps1` (ADR-0099), and so does one whose API, application, contracts or service defaults project has no FunctionalTests project; a web UI host needs none yet (GAP-052).
 
-Some host settings hold in every app the same way too: the health endpoints (OPS-002), Problem Details for a route that doesn't exist and for an unhandled exception (API-002), the OpenAPI document in Development only and its committed snapshot (API-003), the errors the document declares as Problem Details (API-002), its bearer scheme and the 401 for a missing, unsigned, changed or untrusted token (SEC-008), only Contracts types in and out of an endpoint (SEC-013), the container's validation (CRF-013), telemetry (OPS-001), the resilience handler (OPS-003), the shutdown timeout (OPS-005), sign-in required by default in a host where most or all endpoints need it (SEC-017), and host filtering, HSTS, CORS and Kestrel's limits (SEC-011). Their checks are in `tools/AppTests/Functional`, which `tests/Directory.Build.props` compiles into every `*.FunctionalTests` project (ADR-0081). The project lists the app's hosts, such as its API and a web UI beside it, in its own part of `AppHost` (`Hosts`), and every check runs once for each, with the host's name in its row. Each host is a `HostUnderTest` with a `Name` of its own (letters, digits, `.`, `-` and `_`, since it also names the snapshot's folder): `Start` starts it with its test database and sign-in and returns it running, whose `CreateClient(signedIn)` gives a signed-in or anonymous client, the signed-in one with a JWT bearer token when the host serves an HTTP API and signs users in (SEC-008); `AnonymousRoutes` lists the routes that may be called without signing in; `Route` names a route of one of its own endpoints that its client may GET, which the hosting and token checks send their requests to, and which needs a signed-in user in a host that serves an HTTP API and signs users in; `ServesHttpApi` says whether it serves an HTTP API, so a Blazor web app with no API of its own skips the API's checks; `SignsUsersIn` says whether it signs users in at all, so a public website or a public read-only API skips the token checks, and its `CreateClient` gives an anonymous client either way, while a check fails a host that says so but has an authentication scheme or endpoints that require authorization, or also says most of its endpoints require sign-in; `MostEndpointsRequireSignIn` says whether most or all of its endpoints require a signed-in user, since SEC-017 asks for a fallback policy only then, so in a public website the fallback checks skip and the document check looks only at the operations whose endpoints require authorization; and `ContractAssemblies` names the assemblies its endpoints' types may come from, besides plain .NET types such as a Guid or a list. The snapshot is `Contract/<host name>/openapi-v1.json` in the FunctionalTests project: a change writes `openapi-v1.received.json` beside it, which git ignores, to review and copy over the snapshot. The sample's `AppHost.cs` lists its API, started through its own `ApiHost`. Rules about the app's own endpoints, data and settings, such as paging (API-004), validation (API-006, SEC-010), each user's data (SEC-009) and its rate limit, stay with the app's own tests, which the sample's show, and so do tokens that only the app's key can sign: an expired one, or one from another issuer or for another API.
+Some host settings hold in every app the same way too: the health endpoints (OPS-002), Problem Details for a route that doesn't exist and for an unhandled exception (API-002), the OpenAPI document in Development only and its committed snapshot (API-003), the errors the document declares as Problem Details (API-002), its bearer scheme and the 401 for a missing, unsigned, changed or untrusted token (SEC-008), only Contracts types in and out of an endpoint (SEC-013), the container's validation (CRF-013), telemetry (OPS-001), the resilience handler (proposal OPS-018), the shutdown timeout (OPS-005), sign-in required by default in a host where most or all endpoints need it (SEC-017), and host filtering, HSTS, CORS and Kestrel's limits (SEC-011). Their checks are in `tools/AppTests/Functional`, which `tests/Directory.Build.props` compiles into every `*.FunctionalTests` project (ADR-0081). The project lists the app's hosts, such as its API and a web UI beside it, in its own part of `AppHost` (`Hosts`), and every check runs once for each, with the host's name in its row. Each host is a `HostUnderTest` with a `Name` of its own (letters, digits, `.`, `-` and `_`, since it also names the snapshot's folder): `Start` starts it with its test database and sign-in and returns it running, whose `CreateClient(signedIn)` gives a signed-in or anonymous client, the signed-in one with a JWT bearer token when the host serves an HTTP API and signs users in (SEC-008); `AnonymousRoutes` lists the routes that may be called without signing in; `Route` names a route of one of its own endpoints that its client may GET, which the hosting and token checks send their requests to, and which needs a signed-in user in a host that serves an HTTP API and signs users in; `ServesHttpApi` says whether it serves an HTTP API, so a Blazor web app with no API of its own skips the API's checks; `SignsUsersIn` says whether it signs users in at all, so a public website or a public read-only API skips the token checks, and its `CreateClient` gives an anonymous client either way, while a check fails a host that says so but has an authentication scheme or endpoints that require authorization, or also says most of its endpoints require sign-in; `MostEndpointsRequireSignIn` says whether most or all of its endpoints require a signed-in user, since SEC-017 asks for a fallback policy only then, so in a public website the fallback checks skip and the document check looks only at the operations whose endpoints require authorization; and `ContractAssemblies` names the assemblies its endpoints' types may come from, besides plain .NET types such as a Guid or a list. The snapshot is `Contract/<host name>/openapi-v1.json` in the FunctionalTests project: a change writes `openapi-v1.received.json` beside it, which git ignores, to review and copy over the snapshot. The sample's `AppHost.cs` lists its API, started through its own `ApiHost`. Rules about the app's own endpoints, data and settings, such as paging (API-004), validation (API-006, SEC-010), each user's data (SEC-009) and its rate limit, stay with the app's own tests, which the sample's show, and so do tokens that only the app's key can sign: an expired one, or one from another issuer or for another API.
 
 ## Coverage
 
@@ -264,7 +302,7 @@ Some host settings hold in every app the same way too: the health endpoints (OPS
 
 ## Mutation testing
 
-`.github/workflows/mutation.yml` runs Stryker.NET nightly with the kit's `.config/stryker-config.json` and fails below a mutation score of 85% (TST-004, ADR-0039). Then `Test-MutationReport.ps1` checks that every kill came from a test that reached the mutant, so a test that fails whatever is mutated can't fake a high score. Each run that gets as far as a report uploads it as a `mutation-report` artifact, which lists each surviving mutant.
+`.github/workflows/mutation.yml` runs Stryker.NET nightly with the kit's `.config/stryker-config.json` and fails below a mutation score of 85% (ADR-0039; the 85% is proposal TST-016, in `docs/proposals/testing.md`). Then `Test-MutationReport.ps1` checks that every kill came from a test that reached the mutant, so a test that fails whatever is mutated can't fake a high score. Each run that gets as far as a report uploads it as a `mutation-report` artifact, which lists each surviving mutant.
 
 An app needs no Stryker install, config file or tool manifest of its own: the shared workflow reads the version and settings from the kit at its pinned commit. The report artifact shows each survivor's line and change, which is what a local run would show, so apps get no local setup until one is needed (YAGNI). The kit itself has a tool manifest for working on the kit's own settings (the kit's [AGENTS.md](https://github.com/DerekFoulk/dotnet-agent-kit/blob/main/AGENTS.md#commands), Commands).
 

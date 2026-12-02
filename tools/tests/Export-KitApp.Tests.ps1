@@ -290,8 +290,8 @@ Describe 'Export-KitApp' {
         Test-Path -LiteralPath $profilePath | Should -BeTrue -Because 'the export writes the profile it was given'
         Get-Content -Raw $profilePath | Should -Be $profileText
         $rules = (Get-ChildItem -LiteralPath (Join-Path $mauiApp '.claude/rules') -File | Get-Content -Raw) -join "`n"
-        $rules | Should -Match '(?m)^- GIT-001:'
-        $rules | Should -Not -Match '(?m)^- API-002:'
+        $rules | Should -Match '(?m)^- GIT-001 \('
+        $rules | Should -Not -Match '(?m)^- API-002 \('
         & pwsh -NoProfile -File (Join-Path $mauiApp '.kit/tools/Build-AgentRules.ps1') -RepoRoot $mauiApp -Check | Out-Null
         $LASTEXITCODE | Should -Be 0
     }
@@ -348,13 +348,13 @@ Describe 'Export-KitApp' {
             [IO.File]::WriteAllText((Join-Path $script:withCode 'Contoso.Orders.slnx'), "<Solution>`n  <Project Path=""src/Deep.csproj"" />`n</Solution>`n")
         }
 
-        # The rule's status comes from a fixture, so the test doesn't hang on whether CRF-011 is accepted yet (ADR-0089).
+        # The rule's strength comes from a fixture, so the test doesn't hang on whether CRF-011 is a must yet (ADR-0090).
         It 'fails a breach of a code shape limit, building the kit''s tool from .kit' {
-            $statuses = Join-Path $TestDrive 'crf-011-accepted.json'
-            Set-Content -LiteralPath $statuses -Value '{ "CRF-011": "accepted", "STY-005": "accepted" }'
+            $statuses = Join-Path $TestDrive 'crf-011-must.json'
+            Set-Content -LiteralPath $statuses -Value '{ "CRF-011": { "strength": "must", "scope": ["core"], "when": [] }, "STY-005": { "strength": "must", "scope": ["core"], "when": [] } }'
             Push-Location -LiteralPath $script:withCode
             try {
-                $output = & pwsh -NoProfile -File (Join-Path $script:withCode '.kit/tools/Test-CodeShape.ps1') -Solution 'Contoso.Orders.slnx' -RuleStatusPath $statuses 2>&1 | Out-String
+                $output = & pwsh -NoProfile -File (Join-Path $script:withCode '.kit/tools/Test-CodeShape.ps1') -Solution 'Contoso.Orders.slnx' -RuleStrengthPath $statuses 2>&1 | Out-String
                 $exit = $LASTEXITCODE
             }
             finally { Pop-Location }
@@ -465,11 +465,23 @@ Describe 'Export-KitApp' {
         Test-Path -LiteralPath (Join-Path $app '.kit/tools/package-licenses.json') | Should -BeTrue
     }
 
-    # ADR-0089: the checks read whether their rule is in force from the file beside them, which the app's own rule
+    # ADR-0090: the checks read their rule's strength from the file beside them, which the app's own rule
     # build writes the same as the kit's.
-    It "gets the kit's rule statuses beside the checks" {
-        Test-Path -LiteralPath (Join-Path $app '.kit/tools/rule-status.json') | Should -BeTrue
-        Test-Path -LiteralPath (Join-Path $app 'tools/rule-status.json') | Should -BeFalse
+    It "gets the kit's rule strengths, and the module that reads them, beside the checks" {
+        Test-Path -LiteralPath (Join-Path $app '.kit/tools/rule-strength.json') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $app '.kit/tools/KitRuleStrength.psm1') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $app '.kit/tools/rule-status.json') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $app 'tools/rule-strength.json') | Should -BeFalse
+    }
+
+    # ADR-0090 decision 17: the shared tests an app compiles name some proposals (DAT-007, CRF-006), so its own
+    # rule-strength.json, which its Build-AgentRules writes, lists them as proposals, and a finding skips with a notice
+    # rather than throwing on an unknown id.
+    It 'gets the kit''s proposals, so its rule-strength.json lists each one as a proposal' {
+        Join-Path $app 'docs' 'proposals' 'code-style.md' | Should -Exist
+        $strengths = Get-Content -Raw -LiteralPath (Join-Path $app '.kit' 'tools' 'rule-strength.json') | ConvertFrom-Json -AsHashtable
+
+        $strengths['STY-015']['strength'] | Should -BeExactly 'proposal'
     }
 
     It 'gets the database guide that DAT-001 and the plan checklist point to' {
@@ -514,6 +526,31 @@ Describe 'Export-KitApp' {
         # The app adds its own packages here, so the app owns the file.
         $manifest = Get-Content -Raw (Join-Path $app '.kit/manifest.json') | ConvertFrom-Json -AsHashtable
         @($manifest['files'] | ForEach-Object { $_['path'] }) | Should -Not -Contain 'Directory.Packages.props'
+    }
+
+    # Test drive, 2026-11-29: the shared host checks an app's FunctionalTests compile test its ServiceDefaults project
+    # (OPS-001, ADR-0081), but the app had neither the project's code nor its packages' versions, which sat in the
+    # "Sample app" group the export drops. The app gets the sample's project as a kit-managed template to make its own
+    # from (ADR-0037), the same files (CRF-003), and a version for every package the project references.
+    It 'gives the app the sample''s ServiceDefaults project as a template, with a version for every package it references' {
+        $template = Join-Path $app '.kit' 'templates' 'ServiceDefaults'
+        $sample = Join-Path $checkout 'sample' 'src' 'Bookmarks.ServiceDefaults'
+        $files = [ordered]@{ 'ServiceDefaults.csproj' = 'Bookmarks.ServiceDefaults.csproj'; 'ServiceDefaultsExtensions.cs' = 'ServiceDefaultsExtensions.cs' }
+
+        foreach ($file in $files.Keys) {
+            Test-Path -LiteralPath (Join-Path $template $file) | Should -BeTrue -Because "an app makes its ServiceDefaults project from $file"
+            [IO.File]::ReadAllText((Join-Path $template $file)) | Should -BeExactly ([IO.File]::ReadAllText((Join-Path $sample $files[$file])))
+        }
+        $props = [xml](Get-Content -Raw (Join-Path $app 'Directory.Packages.props'))
+        $references = @(([xml](Get-Content -Raw (Join-Path $template 'ServiceDefaults.csproj'))).SelectNodes('//PackageReference') | ForEach-Object Include)
+        $references.Count | Should -BeGreaterThan 0
+        foreach ($package in $references) {
+            $props.SelectSingleNode("//PackageVersion[@Include='$package']") | Should -Not -BeNullOrEmpty -Because "the ServiceDefaults project references $package"
+        }
+        # Kit-managed, so the sync keeps the template current; the project an app makes from it is the app's.
+        $manifest = Get-Content -Raw (Join-Path $app '.kit/manifest.json') | ConvertFrom-Json -AsHashtable
+        $managed = @($manifest['files'] | ForEach-Object { $_['path'] })
+        foreach ($file in $files.Keys) { $managed | Should -Contain ".kit/templates/ServiceDefaults/$file" }
     }
 
     # GAP-033 (ADR-0061): the shared CI runs an app's browser tests in the Playwright image its own pin names, and the

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Http.Resilience;
 
 namespace Kit.AppTests.Functional;
 
-/// <summary>The resilience every HttpClient gets from the app's service defaults (OPS-003, ADR-0037).</summary>
+/// <summary>The resilience every HttpClient gets from the app's service defaults (proposal OPS-018, ADR-0037).</summary>
 public sealed class ResilienceTests
 {
     [Theory]
@@ -13,7 +13,7 @@ public sealed class ResilienceTests
     public void EveryHttpClientGetsTheStandardResilienceHandler(string host)
     {
         using IAppUnderTest app = AppHost.Named(host).Start(Environments.Development);
-        // Timeouts, retries with backoff and a circuit breaker on every outbound call, by default (OPS-003).
+        // Timeouts, retries with backoff and a circuit breaker on every outbound call, by default (proposal OPS-018).
         IHttpMessageHandlerFactory? factory = app.Services.GetService<IHttpMessageHandlerFactory>();
         factory.Should().NotBeNull("the service defaults set up IHttpClientFactory with resilience");
         using HttpMessageHandler handler = factory!.CreateHandler("any-client");

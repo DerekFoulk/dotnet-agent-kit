@@ -15,6 +15,8 @@ using Microsoft.Extensions.Options;
 // one that describes only the public operations (KIT_FIXTURE_DOCUMENT). With KIT_FIXTURE_PUBLIC_ONLY, it's a public
 // website that signs nobody in: only its home page and its document. With KIT_FIXTURE_FALLBACK_ONLY as well, it signs
 // users in again, and a fallback policy, which no endpoint's metadata shows, protects those pages, as SEC-017 sets one.
+// It keeps the host's and Kestrel's hosting defaults, which the kit's SEC-011 checks fail, apart from what FixtureHosting
+// changes.
 bool publicOnly = Environment.GetEnvironmentVariable("KIT_FIXTURE_PUBLIC_ONLY") == "true";
 bool fallbackOnly = Environment.GetEnvironmentVariable("KIT_FIXTURE_FALLBACK_ONLY") == "true";
 bool signsUsersIn = !publicOnly || fallbackOnly;
@@ -32,7 +34,9 @@ if (signsUsersIn)
         .AddScheme<AuthenticationSchemeOptions, AnyBearerToken>(AnyBearerToken.Name, configureOptions: null);
 }
 
+FixtureHosting.Configure(builder);
 WebApplication app = builder.Build();
+FixtureHosting.Use(app);
 if (signsUsersIn)
 {
     app.UseStatusCodePages();

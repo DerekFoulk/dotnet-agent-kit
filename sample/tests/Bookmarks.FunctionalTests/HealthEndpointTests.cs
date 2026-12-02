@@ -19,6 +19,8 @@ public sealed class HealthEndpointTests : IDisposable
     public HealthEndpointTests() => _probe = _host.CreateClient(token: null);
 
     [Fact]
+    [Trait("Rule", "OPS-010")]
+    [Trait("Rule", "OPS-002")]
     public async Task HealthAnswersHealthyAndChecksTheDatabaseButAliveDoesNot()
     {
         using HttpResponseMessage response = await _probe.GetAsync(new Uri("/health", UriKind.Relative), TestContext.Current.CancellationToken);
@@ -32,6 +34,7 @@ public sealed class HealthEndpointTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "OPS-002")]
     public void TheHealthTimeoutIsFiveSeconds()
     {
         // Review 3 of PR 21: the shared slow-check test shortens every policy, so this pins the value the app uses.
@@ -40,6 +43,8 @@ public sealed class HealthEndpointTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "OPS-010")]
+    [Trait("Rule", "OPS-002")]
     public void AliveRestsOnALiveCheckOfItsOwn()
     {
         // Review 1 of PR 21: with no live check at all, /alive would still answer Healthy, so this pins the check.

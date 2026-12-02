@@ -11,21 +11,21 @@ The kit carries a few of the agent skills that Microsoft's .NET team publishes i
 The kit rule wins (AGENTS.md, "Whose rules win"). The copies are never edited, so the rule is applied when the agent writes the code, and the build enforces most of them. Known differences:
 
 - **`var`.** Many upstream code samples use `var`. The kit never does (STY-002), and the build fails on it.
-- **Packages and dependencies.** A package a curated skill names isn't approved by being named there: the kit's standards and ADRs approve dependencies, not the copies. Examples: `YTest.MTP.XUnit2` (a 0.x community package) and three `Microsoft.Testing.Extensions` packages in `migrate-vstest-to-mtp`, and Swashbuckle in `dotnet-webapi`. Adding one follows AGENTS.md's dependency rules: in auto mode only when the kit's standards, ADRs or the docs they cite name it for the task; in review mode, with the owner's OK. Every version goes in `Directory.Packages.props` (SUP-002), never inline as some samples show.
+- **Packages and dependencies.** A package a curated skill names isn't approved by being named there: the kit's standards and ADRs approve dependencies, not the copies. Examples: `YTest.MTP.XUnit2` (a 0.x community package) and three `Microsoft.Testing.Extensions` packages in `migrate-vstest-to-mtp`, and Swashbuckle in `dotnet-webapi`. Adding one follows AGENTS.md's dependency rules: in auto mode only when the kit's standards, ADRs or the docs they cite name it for the task; in review mode, with the owner's OK. Every version goes in `Directory.Packages.props` (proposal SUP-002), never inline as some samples show.
 - **Other skills named in the text.** Some curated skills hand work to an upstream skill the kit left out (for example, `run-tests` names `platform-detection` and `mtp-hot-reload`). The agent won't find those; it carries on with the curated skill or asks.
 
 ## In
 
 | Skill | Upstream plugin | Why it's in | Kit rules that say more |
 |---|---|---|---|
-| `dotnet-webapi` | `dotnet-aspnetcore` | Minimal API endpoints, typed results, built-in OpenAPI, Problem Details and validation, which API-001 to API-006 also choose | It keeps controllers where a project has them, or when asked; the kit uses Minimal APIs, and controllers need an ADR (API-001). Paging (API-004), the OpenAPI document in Development only (API-003) and versioning (API-005). It allows Swashbuckle before .NET 9; the kit uses the built-in document on every version (API-003) |
-| `optimizing-ef-core-queries` | `dotnet-data` | EF Core is the kit's data access; N+1, projection, tracking and paging problems are common | API-004's paging limits |
+| `dotnet-webapi` | `dotnet-aspnetcore` | Minimal API endpoints, typed results, built-in OpenAPI, Problem Details and validation, which the kit's API rules and proposals (API-001 to API-006) also choose | It keeps controllers where a project has them, or when asked; the kit uses Minimal APIs, and controllers need an ADR (API-001). Paging (API-011; proposal API-004), the OpenAPI document in Development only (proposal API-003) and versioning (API-005). It allows Swashbuckle before .NET 9; the kit uses the built-in document on every version (proposal API-003) |
+| `optimizing-ef-core-queries` | `dotnet-data` | EF Core is the kit's data access; N+1, projection, tracking and paging problems are common | proposal API-004's paging limits |
 | `analyzing-dotnet-performance` | `dotnet-diag` | The Performance Efficiency pillar: finds allocation, async and LINQ problems in code review | STY-002 (`var` in samples) |
 | `run-tests` | `dotnet-test` | Runs tests on Microsoft Testing Platform, the kit's runner (`global.json`), with xUnit v3 | AGENTS.md's Commands table has the exact test and coverage commands. The skill also looks for `.agents/skill-overlays/dotnet-test/run-tests.md`, which the kit doesn't have |
-| `filter-syntax` | `dotnet-test` | Reference only: agents don't call it, and `run-tests` reads it to run one test or class while working through a test list (TST-002) | None known |
-| `migrate-xunit-to-xunit-v3` | `dotnet-test-migration` | Moves a mature repo onto the kit's xUnit v3 (TST-005, ADR-0015) | None known |
-| `migrate-vstest-to-mtp` | `dotnet-test-migration` | Moves a mature repo onto Microsoft Testing Platform, as the kit's `global.json` sets | It also covers MSTest options; the kit uses xUnit v3 (TST-005). For xUnit v2 it adds `YTest.MTP.XUnit2` with an inline version; the kit's route is `migrate-xunit-to-xunit-v3` first (TST-005), with versions in `Directory.Packages.props` (SUP-002). Its extension packages other than `Microsoft.Testing.Extensions.CodeCoverage`, which the kit already pins, are new dependencies |
-| `convert-to-cpm` | `dotnet-nuget` | Moves a mature repo onto central package management (SUP-002, ADR-0015) | SUP-002 turns on transitive pinning and SUP-001 adds lock files; the skill leaves both optional |
+| `filter-syntax` | `dotnet-test` | Reference only: agents don't call it, and `run-tests` reads it to run one test or class while working through a test list (proposal TST-002) | None known |
+| `migrate-xunit-to-xunit-v3` | `dotnet-test-migration` | Moves a mature repo onto the kit's xUnit v3 (proposal TST-017, ADR-0015) | None known |
+| `migrate-vstest-to-mtp` | `dotnet-test-migration` | Moves a mature repo onto Microsoft Testing Platform, as the kit's `global.json` sets | It also covers MSTest options; the kit uses xUnit v3 (proposal TST-017). For xUnit v2 it adds `YTest.MTP.XUnit2` with an inline version; the kit's route is `migrate-xunit-to-xunit-v3` first (proposal TST-017), with versions in `Directory.Packages.props` (proposal SUP-002). Its extension packages other than `Microsoft.Testing.Extensions.CodeCoverage`, which the kit already pins, are new dependencies |
+| `convert-to-cpm` | `dotnet-nuget` | Moves a mature repo onto central package management (proposal SUP-002, ADR-0015) | Proposal SUP-002 turns on transitive pinning and proposal SUP-001 adds lock files; the skill leaves both optional |
 | `author-component` | `dotnet-blazor` | Blazor Web App components, the kit's web UI (ADR-0008) | STY-002 (`var` in samples) |
 | `msbuild` | `dotnet` | Build files in every repo: `Directory.Build.props`, imports, incremental builds and build failures. It bundles the `dotnet-msbuild` plugin's skills as references | None known. It refuses to delete every `bin` and `obj` folder or clear shared NuGet caches without being told to, which fits SEC-003 |
 
@@ -37,17 +37,17 @@ Their descriptions total 6,181 characters. With the kit's own skills that's 8,00
 
 | Skill | Upstream plugin | Why it's out |
 |---|---|---|
-| `writing-mstest-tests` | `dotnet-test` | MSTest; the kit tests with xUnit v3 (TST-005) |
-| `migrate-mstest-v1v2-to-v3`, `migrate-mstest-v3-to-v4`, `migrate-nunit-to-mstest`, `migrate-xunit-to-mstest` | `dotnet-test-migration` | Move a repo to or within MSTest (TST-005) |
+| `writing-mstest-tests` | `dotnet-test` | MSTest; the kit tests with xUnit v3 (proposal TST-017) |
+| `migrate-mstest-v1v2-to-v3`, `migrate-mstest-v3-to-v4`, `migrate-nunit-to-mstest`, `migrate-xunit-to-mstest` | `dotnet-test-migration` | Move a repo to or within MSTest (proposal TST-017) |
 | `code-testing`, `code-testing-agent`, `code-testing-extensions` | `dotnet-test` | Generate tests for code that already exists; the kit writes each test first (TST-001, `tdd-cycle`), and they default to MSTest |
-| `create-datadriven-aspnetcore` | `dotnet-data` | Generates CRUD pages and endpoints straight against the `DbContext`, past the Application layer (ARC-001), with no tests first (TST-001) |
+| `create-datadriven-aspnetcore` | `dotnet-data` | Generates CRUD pages and endpoints straight against the `DbContext`, past the Application layer (proposal ARC-001), with no tests first (TST-001) |
 | `create-blazor-project` | `dotnet-blazor` | Writes a second `AGENTS.md` next to the project; an app has one, from the kit's template (ADR-0032) |
 | `csharp-expert` | `dotnet` | A router whose job is to send the agent to the right skill, and to give steps to install upstream's marketplace plugins when it's missing; the kit curates instead (ADR-0042), and installing is the owner's call (SEC-003) |
 | `setup-local-sdk` | `dotnet` | Installs a .NET SDK (SEC-003); the kit pins the SDK in `global.json` (SUP-005) |
 | `dotnet-maui-doctor` | `dotnet-maui` | Installs workloads, a JDK and the Android SDK (SEC-003) |
 | `dotnet-trace-collect`, `dump-collect` | `dotnet-diag` | Install diagnostic tools on the machine (SEC-003), for production incidents, which the kit has no rules for yet |
-| `troubleshoot-binlog-mcp` | `dotnet-msbuild` | Uses a binlog MCP server, a connector the kit hasn't allowlisted (SEC-004) |
-| `use-igniteui-blazor` | `dotnet-blazor` | A third-party commercial component library; a commercial repo may not use it (SEC-005), and no kit app uses it |
+| `troubleshoot-binlog-mcp` | `dotnet-msbuild` | Uses a binlog MCP server, a connector the kit hasn't allowlisted (proposal SEC-004) |
+| `use-igniteui-blazor` | `dotnet-blazor` | A third-party commercial component library; a commercial repo may not use it (proposal SEC-005), and no kit app uses it |
 | `migrate-dotnet10-to-dotnet11`, `process-api-net11`, `system-text-json-net11` | `dotnet-upgrade`, `dotnet11` | .NET 11 isn't an LTS release; the kit targets the current LTS, and anything else needs an ADR (ARC-004, ADR-0005) |
 | `nuget-trusted-publishing` | `dotnet-advanced` | Publishes packages to nuget.org and changes repo and nuget.org settings; kit apps don't publish packages, and repo settings are the owner's (SEC-003) |
 

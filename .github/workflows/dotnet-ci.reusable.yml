@@ -1,6 +1,6 @@
 # .NET gates for any repo that uses the kit: locked restore with NuGet audit, build with zero warnings,
 # format check, tests with a coverage gate (browser tests too, in the pinned Playwright image), deprecated
-# packages, empty projects (ARC-009), code shape (CRF-011, and STY-005's nullable rules), duplicate code (CRF-003), an SBOM artifact (SUP-009), and
+# packages, empty projects (ARC-009), code shape (CRF-011, STY-013's #nullable rule, and STY-005's label and marker rules), duplicate code (CRF-003), an SBOM artifact (SUP-009), and
 # a secret scan of every commit HEAD reaches.
 # Called by this repo's ci.yml, and by app repos pinned to the commit a kit release tag points to:
 #   uses: DerekFoulk/dotnet-agent-kit/.github/workflows/dotnet-ci.reusable.yml@<commit SHA> # v0.1.0
@@ -144,7 +144,7 @@ jobs:
 
       # The lock files are made on Windows, where a MAUI project also targets Windows. macOS builds a subset of those
       # frameworks, and NuGet refuses a locked restore whose frameworks differ (NU1004). So macOS restores unlocked
-      # and the next step holds it to the committed lock files instead (SUP-001, ADR-0059).
+      # and the next step holds it to the committed lock files instead (proposal SUP-001, ADR-0059).
       - name: Restore (macOS)
         if: runner.os == 'macOS'
         run: dotnet restore $env:FILTER -p:RestoreLockedMode=false
@@ -159,9 +159,12 @@ jobs:
         run: dotnet build $env:FILTER --no-restore --configuration Release -warnaserror
 
       # The Linux job checks every project but the UI ones; these cover the UI projects too.
+      # ADR-0090 decision 13: it leaves out the analyzer and compiler IDs that stay warnings, which the build shows.
       - name: Format check
         if: runner.os == 'Windows'
-        run: dotnet format $env:FILTER --verify-no-changes --no-restore
+        env:
+          KIT: ${{ steps.kit.outputs.path }}
+        run: '& "$env:KIT/tools/Invoke-FormatCheck.ps1" -Path $env:FILTER'
 
       - name: Deprecated packages
         if: runner.os == 'Windows'
@@ -177,7 +180,7 @@ jobs:
           KIT: ${{ steps.kit.outputs.path }}
         run: '& "$env:KIT/tools/Test-CodeShape.ps1" -Solution $env:SOLUTION'
 
-      # SEC-005 (GAP-040), over the whole solution, which this leg restored: every locked package's license, from its
+      # Proposal SEC-005 (GAP-040), over the whole solution, which this leg restored: every locked package's license, from its
       # .nuspec, against the kit's policy and the repo's .config/package-licenses.json.
       - name: Package licenses
         if: runner.os == 'Windows'
@@ -214,7 +217,9 @@ jobs:
       # SUP-009 (ADR-0055), with the dotnet job's steps word for word: the SBOM of what ships, the UI app included,
       # from this leg's restore of the whole solution.
       - name: Install CycloneDX
+        id: sbom-install
         if: runner.os == 'Windows'
+        continue-on-error: true
         shell: pwsh
         env:
           KIT: ${{ steps.kit.outputs.path }}
@@ -227,7 +232,9 @@ jobs:
       # Directory.Build.props, and a benchmarks project goes by its name (ADR-0062). The locked restore above already
       # wrote the package graph.
       - name: Write the SBOM
+        id: sbom-write
         if: runner.os == 'Windows'
+        continue-on-error: true
         shell: pwsh
         env:
           KIT: ${{ steps.kit.outputs.path }}
@@ -236,7 +243,9 @@ jobs:
           & "$env:RUNNER_TEMP/cyclonedx/dotnet-CycloneDX" $filter --disable-package-restore --output-format Json --output "$env:RUNNER_TEMP/sbom" --filename sbom.cdx.json
 
       - name: Upload the SBOM
+        id: sbom-upload
         if: runner.os == 'Windows'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Unique within the run: the kit's CI runs this workflow for each fresh app too (ADR-0095).
@@ -244,6 +253,23 @@ jobs:
           path: ${{ runner.temp }}/sbom/sbom.cdx.json
           if-no-files-found: error
 
+      # ADR-0090 decision 13: SUP-009 is a should rule, so the three SBOM steps above continue on error, and this step
+      # reports their outcomes through its strength: a warning on the pull request while it's a should, a failure if it
+      # becomes a must.
+      - name: SBOM made (SUP-009)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          KIT: ${{ steps.kit.outputs.path }}
+          INSTALL: ${{ steps.sbom-install.outcome }}
+          WRITE: ${{ steps.sbom-write.outcome }}
+          UPLOAD: ${{ steps.sbom-upload.outcome }}
+        run: |
+          Import-Module "$env:KIT/tools/KitRuleStrength.psm1"
+          $failed = @(@('Install CycloneDX', $env:INSTALL), @('Write the SBOM', $env:WRITE), @('Upload the SBOM', $env:UPLOAD) | Where-Object { $_[1] -ne 'success' })
+          if (-not $failed) { 'The SBOM was written and uploaded.'; exit 0 }
+          $message = "The SBOM wasn't made: $(($failed | ForEach-Object { "$($_[0]) ended with '$($_[1])'" }) -join '; ')."
+          if (Write-RuleFinding -Id 'SUP-009' -Message $message) { exit 1 }
   # The required check (templates/github/main-protection.json names it). It waits for the UI builds and fails when
   # they did, so they gate a merge too; !cancelled() lets it run after a skipped or failed UI build to say so.
   dotnet:
@@ -310,9 +336,13 @@ jobs:
         if: steps.projects.outputs.count != '0'
         run: dotnet build "$FILTER" --no-restore --configuration Release -warnaserror
 
+      # ADR-0090 decision 13: it leaves out the analyzer and compiler IDs that stay warnings, which the build shows.
       - name: Format check
         if: steps.projects.outputs.count != '0'
-        run: dotnet format "$FILTER" --verify-no-changes --no-restore
+        shell: pwsh
+        env:
+          KIT: ${{ steps.kit.outputs.path }}
+        run: '& "$env:KIT/tools/Invoke-FormatCheck.ps1" -Path $env:FILTER'
 
       # Microsoft Testing Platform (global.json) runs every test project; each writes a Cobertura report.
       # Browser and accessibility tests (GAP-004, GAP-033, ADR-0061): when a project uses Playwright, the tests run inside
@@ -320,16 +350,19 @@ jobs:
       # and digest in the repo's own .config/playwright/Dockerfile (Dependabot moves it; its version must be the repo's
       # Microsoft.Playwright). Docker checks the image against the digest, so no browser is downloaded unchecked. The
       # container runs this runner's SDK, the one global.json names. Without a Playwright project, they run here.
+      # ADR-0090 decision 13: every test runs once, and each module ignores only its "a test failed" exit code (2), so a
+      # crash, an aborted run or a bad option still fails here. xUnit writes its XML report, one folder per module, and
+      # Test-TestReport judges each failed test by the rules its Rule traits name: a should rule's is a warning on the
+      # pull request, and every other failure fails the step.
       - name: Test with coverage
         if: steps.projects.outputs.count != '0'
         shell: pwsh
         env:
           KIT: ${{ steps.kit.outputs.path }}
-        run: >-
-          & "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION
-          -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP --
-          dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura
-          --results-directory "$env:RUNNER_TEMP/test-results"
+        run: |
+          & "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP -- dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura --results-directory "$env:RUNNER_TEMP/test-results" --results-directory-layout per-module --report-xunit-xml -- --ignore-exit-code 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:KIT/tools/Test-TestReport.ps1" -Path "$env:RUNNER_TEMP/test-results"
 
       # TST-004: 100% line coverage for *.Domain, 95% for *.Application, 90% overall. It reads the whole solution,
       # to tell a UI project (exempt, ARC-010) from a project no test loads (a failure).
@@ -393,7 +426,7 @@ jobs:
           KIT: ${{ steps.kit.outputs.path }}
         run: '& "$env:KIT/tools/Test-CodeShape.ps1" -Solution $env:SOLUTION'
 
-      # SEC-005 (GAP-040, ADR-0079): every package the lock files resolve, transitive ones too, has a license the kit's
+      # Proposal SEC-005 (GAP-040, ADR-0079): every package the lock files resolve, transitive ones too, has a license the kit's
       # policy (tools/package-licenses.json) or the repo's .config/package-licenses.json allows, read from its .nuspec
       # in the global packages folder. With UI projects, which this job doesn't restore, the ui job runs it on Windows.
       - name: Package licenses
@@ -434,7 +467,9 @@ jobs:
       # (.config/dotnet-tools.json, which Dependabot keeps current). MSBuild evaluates every project to name the
       # shipped ones, so with UI projects the ui job writes the SBOM on Windows instead, with these same steps (ADR-0059).
       - name: Install CycloneDX
+        id: sbom-install
         if: steps.projects.outputs.count != '0' && steps.projects.outputs.ui == '0'
+        continue-on-error: true
         shell: pwsh
         env:
           KIT: ${{ steps.kit.outputs.path }}
@@ -447,7 +482,9 @@ jobs:
       # Directory.Build.props, and a benchmarks project goes by its name (ADR-0062). The locked restore above already
       # wrote the package graph.
       - name: Write the SBOM
+        id: sbom-write
         if: steps.projects.outputs.count != '0' && steps.projects.outputs.ui == '0'
+        continue-on-error: true
         shell: pwsh
         env:
           KIT: ${{ steps.kit.outputs.path }}
@@ -456,7 +493,9 @@ jobs:
           & "$env:RUNNER_TEMP/cyclonedx/dotnet-CycloneDX" $filter --disable-package-restore --output-format Json --output "$env:RUNNER_TEMP/sbom" --filename sbom.cdx.json
 
       - name: Upload the SBOM
+        id: sbom-upload
         if: steps.projects.outputs.count != '0' && steps.projects.outputs.ui == '0'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Unique within the run: the kit's CI runs this workflow for each fresh app too (ADR-0095).
@@ -464,6 +503,23 @@ jobs:
           path: ${{ runner.temp }}/sbom/sbom.cdx.json
           if-no-files-found: error
 
+      # ADR-0090 decision 13: SUP-009 is a should rule, so the three SBOM steps above continue on error, and this step
+      # reports their outcomes through its strength: a warning on the pull request while it's a should, a failure if it
+      # becomes a must.
+      - name: SBOM made (SUP-009)
+        if: steps.projects.outputs.count != '0' && steps.projects.outputs.ui == '0'
+        shell: pwsh
+        env:
+          KIT: ${{ steps.kit.outputs.path }}
+          INSTALL: ${{ steps.sbom-install.outcome }}
+          WRITE: ${{ steps.sbom-write.outcome }}
+          UPLOAD: ${{ steps.sbom-upload.outcome }}
+        run: |
+          Import-Module "$env:KIT/tools/KitRuleStrength.psm1"
+          $failed = @(@('Install CycloneDX', $env:INSTALL), @('Write the SBOM', $env:WRITE), @('Upload the SBOM', $env:UPLOAD) | Where-Object { $_[1] -ne 'success' })
+          if (-not $failed) { 'The SBOM was written and uploaded.'; exit 0 }
+          $message = "The SBOM wasn't made: $(($failed | ForEach-Object { "$($_[0]) ended with '$($_[1])'" }) -join '; ')."
+          if (Write-RuleFinding -Id 'SUP-009' -Message $message) { exit 1 }
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest

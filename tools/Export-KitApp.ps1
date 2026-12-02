@@ -36,6 +36,9 @@ $script:KitCopies = @(
     '.globalconfig', 'CodeMetricsConfig.txt', 'BannedSymbols.txt', 'BannedSymbols.Pure.txt',
     'CLAUDE.md', '.mcp.json', '.vscode/mcp.json', '.vscode/settings.json',
     '.claude/agents/reviewer.md', '.claude/skills/', 'docs/standards/', '.githooks/',
+    # The kit's proposals (ADR-0090 decision 17): the app's Build-AgentRules lists them in rule-strength.json, so a
+    # shared test that names one skips it with a notice instead of throwing on an unknown id.
+    'docs/proposals/',
     '.github/pull_request_template.md', 'docs/adr/0000-template.md', 'docs/database-guide.md', 'docs/code-review.md',
     # The kit's release policy, which every app releases by (ADR-0096).
     'release-please-config.json'
@@ -51,6 +54,10 @@ $script:KitOnlySkills = @('.claude/skills/new-app/', '.claude/skills/discover-gu
 $script:KitMoves = [ordered]@{
     # The test-project settings the kit's sample uses (xUnit v3, coverage); an app's tests live in tests/.
     'sample/Directory.Build.props' = 'tests/Directory.Build.props'
+    # The sample's ServiceDefaults project, the template an app makes its own src/<Name>.ServiceDefaults from (ADR-0037):
+    # the sync keeps the template current, and the project made from it is the app's.
+    'sample/src/Bookmarks.ServiceDefaults/Bookmarks.ServiceDefaults.csproj' = '.kit/templates/ServiceDefaults/ServiceDefaults.csproj'
+    'sample/src/Bookmarks.ServiceDefaults/ServiceDefaultsExtensions.cs' = '.kit/templates/ServiceDefaults/ServiceDefaultsExtensions.cs'
 }
 
 # The checking scripts an app's agents and hook run locally, kept under .kit/tools.
@@ -60,7 +67,7 @@ $script:KitTools = @(
     'KitFrontMatter.psm1', 'Set-AgentMode.ps1', 'Test-Runbook.ps1', 'Test-ArchitectureDiagram.ps1',
     'Test-EmptyProjects.ps1', 'Test-TestMatrix.ps1', 'Test-SafeMigrations.ps1', 'Get-UiProject.ps1', 'KitSolution.psm1',
     'Test-BenchmarkBudget.ps1', 'Test-LoadBudget.ps1', 'Test-CodeShape.ps1', 'Test-Duplication.ps1',
-    'Test-PackageLicenses.ps1', 'package-licenses.json', 'KitRuleStatus.psm1', 'rule-status.json', 'Invoke-CommandGuard.ps1',
+    'Test-PackageLicenses.ps1', 'package-licenses.json', 'KitRuleStrength.psm1', 'rule-strength.json', 'Invoke-CommandGuard.ps1',
     'KitCommandGuard.psm1'
 )
 
@@ -79,7 +86,7 @@ $script:KitToolSources = @('tools/CodeShape/src/', 'tools/AppTests/')
 $script:KitBuildRoot = @('Directory.Build.props', 'Directory.Packages.props', 'CodeMetricsConfig.txt', 'BannedSymbols.txt')
 
 # Templates the app owns from the start: the sync job never changes them. The app fills in its runbook (OPS-004) and
-# its architecture diagram (ARC-013), and
+# its architecture diagram (ARC-021), and
 # names its load test in performance.yml (ADR-0062); Dependabot still moves that file's kit pin. release-please writes
 # each release's version to .release-please-manifest.json (ADR-0096).
 $script:AppOwnedTemplates = @('README.md', 'App.slnx', 'docs/corrections-log.md', 'docs/runbook.md', 'docs/architecture/modules.md',
