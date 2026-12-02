@@ -868,7 +868,9 @@ conditions:
                 param([hashtable] $Override = @{}, [string[]] $Remove = @())
 
                 $words = [ordered]@{ part = 'Report done only with evidence'; by = 'agent'; words = 'Adopt'; approved = '2026-12-02, kit session' }
-                New-Rule -Override (@{ id = 'DOD-002'; basis = 'agent'; strength = 'must'; origin = @($words) } + $Override) -Remove $Remove
+                $fields = @{ id = 'DOD-002'; basis = 'agent'; strength = 'must'; origin = @($words) }
+                foreach ($key in $Override.Keys) { $fields[$key] = $Override[$key] }
+                New-Rule -Override $fields -Remove $Remove
             }
         }
 
@@ -876,6 +878,19 @@ conditions:
             New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule)
 
             Get-Problem | Should -BeNullOrEmpty
+        }
+
+        # The types stay apart (owner, 2026-11-30): an agent rule only in its own file, and nothing else there.
+        It 'reports <Case>' -ForEach @(
+            @{ Case = 'an agent rule in a topic file'; Name = 'definition-of-done'; Basis = 'agent'; Expected = "*basis 'agent'*only in agent-rules.md*" }
+            @{ Case = 'a kit default in agent-rules.md'; Name = 'agent-rules'; Basis = 'preference'; Expected = "*agent-rules.md holds only agent rules*basis 'preference'*" }
+        ) {
+            New-StandardsFile -Name $Name -Rules @(New-AgentRule -Override @{ basis = $Basis })
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike $Expected
         }
     }
 
