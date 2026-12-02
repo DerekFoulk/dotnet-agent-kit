@@ -892,6 +892,16 @@ conditions:
             $problems.Count | Should -Be 1
             $problems[0].Message | Should -BeLike $Expected
         }
+
+        # ADR-0103, from decision 17's test: an agent rule quotes its approver's adopting words, so ratified can't stand in.
+        It 'reports an agent rule with no origin, though ratified' {
+            New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule -Override @{ ratified = 'owner, 2026-10-26' } -Remove 'origin')
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike "*agent rule*origin*approver's*words*"
+        }
     }
 
     # ADR-0090 decision 17 (the owner, 2026-11-29): an agent's proposal isn't a rule. It lives in docs/proposals, keeps
