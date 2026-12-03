@@ -568,7 +568,7 @@
     "when": []
   },
   "BLZ-015": {
-    "strength": "should",
+    "strength": "retired",
     "scope": [
       "blazor"
     ],

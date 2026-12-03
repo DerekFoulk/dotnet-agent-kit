@@ -5,7 +5,7 @@ applyTo: '**/*.razor,**/*.razor.cs'
 
 # Blazor
 
-- BLZ-002 (must): Generally, avoid creating components that write directly to their own component parameters. Component parameters should be declared as auto properties, with no custom logic in their get or set accessors. Don't use the required modifier or an init accessor on component parameter properties.
+- BLZ-002 (must): Providing initial values for component parameters is supported, but don't create a component that writes to its own parameters after the component is rendered for the first time. Component parameters should be declared as auto properties, with no custom logic in their get or set accessors. Don't use the required modifier or an init accessor on component parameter properties.
 - BLZ-004 (should): Avoid thread-blocking calls in components. When a component must be updated from an external event, such as a timer or other notification, use InvokeAsync to dispatch the work to Blazor's synchronization context.
 - BLZ-005 (must): Always unsubscribe event handlers from .NET events, and always dispose objects a component creates on the .NET side to avoid leaking managed memory.
 - BLZ-007 (should): Avoid creating a single large class that represents the entire global application state; prefer granular classes cascaded separately, each with specific subscriptions, so only the components that use a portion of the state are affected when it changes.
