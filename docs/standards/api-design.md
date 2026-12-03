@@ -16,34 +16,31 @@ rules:
     scope: [web-api, blazor]
     paths: ["**/Program.cs", "**/*Endpoints*.cs", "**/*.proto", "**/*Hub*.cs"]
   - id: API-008
-    statement: "For new ASP.NET Core API projects, Minimal APIs are recommended; consider controller-based APIs if you need model binding extensibility, form binding support (including IFormFile), advanced validation features, application parts or the application model, or OData support. gRPC is well suited to microservices, point-to-point real-time communication, polyglot environments, network-constrained environments and inter-process communication; other frameworks are recommended over gRPC for browser-accessible APIs and for broadcast real-time communication, and SignalR is a useful framework for broadcasting."
-    why: "Each style fits different callers; Microsoft's pages name the scenarios each one suits, and the kit's choice among them (API-001) starts from these."
+    statement: "For new ASP.NET Core API projects, Minimal APIs are recommended; consider controller-based APIs if you need model binding extensibility, advanced validation features, application parts or the application model, or OData support. gRPC is well suited to microservices, point-to-point real-time communication, polyglot environments, network-constrained environments and inter-process communication; other frameworks are recommended over gRPC for browser-accessible APIs and for broadcast real-time communication, and SignalR is a useful framework for broadcasting."
+    why: "Each style fits different callers; Microsoft's pages name the scenarios each one suits, and the kit's choice among them (API-001) starts from these. On 2026-12-03 the APIs page no longer listed form binding (IFormFile) among the reasons to consider controllers, so the rule dropped it."
     layer: outside
     basis: authority
     status: accepted
     strength: should
-    sources: ["https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/grpc/comparison?view=aspnetcore-10.0, retrieved 2026-11-17"]
+    sources: ["https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0, retrieved 2026-12-03", "https://learn.microsoft.com/aspnet/core/grpc/comparison?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
         text: "For new projects, we recommend using Minimal APIs as they provide a simplified, high-performance approach for building APIs with minimal code and configuration."
       - source: "https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
         text: "Consider controller-based APIs if you need:"
       - source: "https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
         text: "Model binding extensibility (IModelBinderProvider, IModelBinder)"
       - source: "https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "Form binding support, including IFormFile"
-      - source: "https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
         text: "Advanced validation features (IModelValidator)"
       - source: "https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
         text: "Application parts or the application model"
       - source: "https://learn.microsoft.com/aspnet/core/fundamentals/apis?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
         text: "OData support"
       - source: "https://learn.microsoft.com/aspnet/core/grpc/comparison?view=aspnetcore-10.0"
         retrieved: "2026-11-17"
@@ -335,7 +332,7 @@ The reference is the sample's API, `sample/src/Bookmarks.Api`. Everything it use
 
 API-008 holds what Microsoft says, and API-001 is the owner's rule on top of it.
 
-- **What Microsoft says (API-008):** for new ASP.NET Core API projects, Minimal APIs are recommended. Consider controller-based APIs if you need model binding extensibility, form binding support (including `IFormFile`), advanced validation features, application parts or the application model, or OData support. gRPC is well suited to microservices, point-to-point real-time communication, polyglot environments, network-constrained environments and inter-process communication. Other frameworks are recommended over gRPC for browser-accessible APIs and for broadcast real-time communication, and SignalR is a useful framework for broadcasting. Only Minimal APIs and those other frameworks are recommended in so many words: the page suggests considering controllers and calls gRPC well suited.
+- **What Microsoft says (API-008):** for new ASP.NET Core API projects, Minimal APIs are recommended. Consider controller-based APIs if you need model binding extensibility, advanced validation features, application parts or the application model, or OData support. gRPC is well suited to microservices, point-to-point real-time communication, polyglot environments, network-constrained environments and inter-process communication. Other frameworks are recommended over gRPC for browser-accessible APIs and for broadcast real-time communication, and SignalR is a useful framework for broadcasting. Only Minimal APIs and those other frameworks are recommended in so many words: the page suggests considering controllers and calls gRPC well suited.
 - **What the owner decided (API-001, 2026-11-17):** an HTTP API with Minimal APIs is the default. gRPC, SignalR, controllers or GraphQL come only where a Microsoft page recommends that style for the app's scenario (API-008) or the owner asks for it by name, and the plan says which. GraphQL has no Microsoft recommendation in API-008, so it takes the owner's request.
 
 An app can mix styles, for example an HTTP API for its UI and SignalR for live updates, each one chosen as above.
