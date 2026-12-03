@@ -23,60 +23,6 @@ rules:
         in: [kit, app]
         how: "github: secret scanning and push protection, on in the kit and turned on by New-KitApp in a public app (tools/tests/New-KitApp.Tests.ps1), block a push that holds a known provider's secret; non-provider patterns are off, a repo setting that is the owner's call"
     paths: ["**"]
-  - id: SEC-003
-    statement: "Agents ask the owner before something destructive (deleting anything on GitHub or unmerged work, force-pushing or rewriting history), and before spending money or touching cloud resources, making anything public, changing main's protection (its ruleset, branch protection or merge settings), removing or weakening a secret scan, or installing software; a change to the hard limits (these asks, and how secrets and releases are guarded) merges only on the owner's yes for that PR; and agents never merge a release PR or publish a release: releases are the owner's."
-    why: "The owner asked agents to police their own commands and \"only ask me before something destructive and/or for releases\" (2026-11-11), and wishes \"to maintain control of releases\" (2026-11-08); on 2026-11-29 he picked, as a question of its own, that only changes touching the floor (secrets, main protection, releases, money, cloud, deletions, installs) need his yes, and then added making a repo public. The rest of the old list, the asks before creating an app repo, removing or weakening a required CI check, turning off Dependabot alerts or security updates, adding a connector, switching the working mode or doing anything else that can't be undone, and review mode's extra asks, were an agent's and moved to proposal SEC-026, retired 2026-11-29 by his policy (ADR-0090 decision 17); their prompts in .claude/settings.json went when the owner removed every permission rule and the command guard on 2026-11-30 (ADR-0102)."
-    layer: owner
-    basis: preference
-    status: accepted
-    strength: must
-    origin:
-      - part: "ask before something destructive: deleting anything on GitHub or unmerged work, force-pushing or rewriting history"
-        by: owner
-        words: "I'm gonna click \"Always allow\", but I'd prefer it if you'd police your own commands and only ask me before something destructive and/or for releases."
-        said: "2026-11-11, kit session 90a76337"
-      - part: "ask before spending money or touching cloud resources"
-        by: agent
-        words: "Yes only for the floor (Recommended)"
-        approved: "2026-11-29, kit session 90a76337, his pick, from three options, of the one whose floor (secrets, main protection, releases, money, cloud, deletions, installs) only he can loosen"
-      - part: "ask before making anything public, and a change to that ask needs his yes"
-        by: agent
-        words: "Yes, add it (Recommended)"
-        approved: "2026-11-29, kit session 90a76337, his answer to a question of its own: should changing the rules that ask before making a repo public also need his yes"
-      - part: "ask before changing main's protection: its ruleset, branch protection or merge settings"
-        by: agent
-        words: "Yes only for the floor (Recommended)"
-        approved: "2026-11-29, kit session 90a76337, the same pick, whose floor names main protection"
-      - part: "ask before removing or weakening a secret scan"
-        by: agent
-        words: "Yes only for the floor (Recommended)"
-        approved: "2026-11-29, kit session 90a76337, the same pick, whose floor names secrets"
-      - part: "ask before installing software"
-        by: agent
-        words: "Yes only for the floor (Recommended)"
-        approved: "2026-11-29, kit session 90a76337, the same pick, whose floor names installs, and his 'Yes, build 1-6 (Recommended)' to settings fixes under which every install still asks"
-      - part: "a change to these asks, or to how secrets or releases are guarded, merges only on the owner's yes for that PR"
-        by: agent
-        words: "Yes only for the floor (Recommended)"
-        approved: "2026-11-29, kit session 90a76337, the same pick ('Your yes only for changes that touch the floor'), with visibility added by his 'Yes, add it (Recommended)'"
-      - part: "agents never merge a release PR"
-        by: owner
-        words: "I do wish for you to not automatically complete/merge release PRs. I wish to maintain control of releases."
-        said: "2026-11-08, kit session 90a76337"
-      - part: "agents never publish a release: releases are the owner's"
-        by: owner
-        words: "I wish to maintain control of releases."
-        said: "2026-11-08, kit session 90a76337"
-    sources: ["owner, 2026-11-08", "owner, 2026-11-11", "owner, 2026-11-29", "ADR-0035", "ADR-0100"]
-    scope: core
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "github: the main protection ruleset, with no bypass, rejects force-pushing or deleting main, and the release tags ruleset, where it is on, rejects moving or deleting a v* tag (ADR-0026, ADR-0097); Claude Code's settings hold no permission rules since ADR-0102, so no prompt backs the other asks"
-      - kind: advisory
-        in: [kit, app]
-        how: "the rest: agents follow AGENTS.md's \"Always ask\" (ADR-0035, ADR-0102); review mode adds asks before merging, repo-settings edits, packages and build or CI edits, in .claude/settings.local.json through Set-AgentMode.ps1; finish-work refuses to merge a PR on a release-please-- branch"
-    paths: ["**"]
   - id: SEC-007
     statement: "Every ASP.NET Core app sets a fallback authorization policy that requires a signed-in user, so an endpoint needs one unless it opts out with AllowAnonymous; only endpoints that must be public opt out (health probes, the Development OpenAPI document), each with a comment saying why, and a test pins that list."
     why: "Authorization added endpoint by endpoint leaves public any endpoint that forgets it; the kit applies Microsoft's secure-by-default fallback policy (SEC-017) to every ASP.NET Core app, not only those where most endpoints need a sign-in, and keeps the list of public endpoints short, commented and tested (GAP-006). Retired 2026-11-18 (owner): Microsoft asks for the fallback policy only in a server-side app where most or all endpoints require authentication, and SEC-017 keeps that condition; its gates moved to SEC-017, and they skip in an app whose endpoints are mostly public."
@@ -608,4 +554,4 @@ The sample applies Microsoft's [Kestrel production security checklist](https://l
 
 ## Pending ratification
 
-SEC-007 to SEC-010 were added in auto mode (ADR-0035), and so were SEC-017 to SEC-020, the parts of them that Microsoft, OWASP and ASVS pages state; the kit's are `should` until you make one a `must`, and the pages' have their strength (ADR-0090), except SEC-007, which the owner retired on 2026-11-18: it asked for a fallback policy in every ASP.NET Core app, where Microsoft asks for one only where most or all endpoints require authentication (SEC-017). On 2026-11-29 the owner's policy (ADR-0090 decision 17) kept only the parts of SEC-001 to SEC-006 and SEC-011 to SEC-015 in his own words or adopted by his own answer: SEC-003 keeps them, SEC-001 he adopted on 2026-11-30, and SEC-002, SEC-004 to SEC-006 and SEC-011 to SEC-015 are agents' proposals in `docs/proposals/security.md`, with SEC-026 for the rest of SEC-003's old asks. Where they restated a page, the quoted rule holds it: SEC-021 to SEC-025, ASP-002 for secrets in files, CS-031 for DTDs, and SEC-027 to SEC-030, sourced that day from Microsoft's Enforce HTTPS page and the CA5394, CA5379 and CA5387 pages. The secret scans stay as configuration, which AGENTS.md's hard limits hold (the deny rules for secret files went with ADR-0102), and the license check still runs in CI and fails a disallowed license, though no rule in force holds it now.
+SEC-007 to SEC-010 were added in auto mode (ADR-0035), and so were SEC-017 to SEC-020, the parts of them that Microsoft, OWASP and ASVS pages state; the kit's are `should` until you make one a `must`, and the pages' have their strength (ADR-0090), except SEC-007, which the owner retired on 2026-11-18: it asked for a fallback policy in every ASP.NET Core app, where Microsoft asks for one only where most or all endpoints require authentication (SEC-017). On 2026-11-29 the owner's policy (ADR-0090 decision 17) kept only the parts of SEC-001 to SEC-006 and SEC-011 to SEC-015 in his own words or adopted by his own answer: SEC-003 keeps them, SEC-001 he adopted on 2026-11-30, and SEC-002, SEC-004 to SEC-006 and SEC-011 to SEC-015 are agents' proposals in `docs/proposals/security.md`; SEC-026 holds the rest of SEC-003's old asks, and both are agent rules in `docs/standards/agent-rules.md` since 2026-11-30 (ADR-0103). Where they restated a page, the quoted rule holds it: SEC-021 to SEC-025, ASP-002 for secrets in files, CS-031 for DTDs, and SEC-027 to SEC-030, sourced that day from Microsoft's Enforce HTTPS page and the CA5394, CA5379 and CA5387 pages. The secret scans stay as configuration, which AGENTS.md's hard limits hold (the deny rules for secret files went with ADR-0102), and the license check still runs in CI and fails a disallowed license, though no rule in force holds it now.

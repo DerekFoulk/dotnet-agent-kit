@@ -20,12 +20,13 @@ Describe 'Rules stated in several places agree' {
         }
 
         $agents = Read-Text 'AGENTS.md'
-        # The owner's policy of 2026-11-29: SEC-003 holds the asks in his words, and proposal SEC-026 the rest, so the
+        # The owner's policy of 2026-11-29: SEC-003 holds the asks in his words, and SEC-026 the rest (agent rules, both
+        # in agent-rules.md since ADR-0103), so the
         # two together are the copy "Always ask" agrees with.
-        $sec026 = Get-Between (Read-Text 'docs/proposals/security.md') 'id: SEC-026\s+statement:' '\r?\n'
+        $sec026 = Get-Between (Read-Text 'docs/standards/agent-rules.md') 'id: SEC-026\s+statement:' '\r?\n'
         $askCopies = [ordered]@{
             'AGENTS.md "Always ask"' = Get-Between $agents 'In both modes, ask the owner first before you:' '\r?\n\r?\n'
-            'SEC-003'                = (Get-Between (Read-Text 'docs/standards/security.md') 'id: SEC-003\s+statement:' '; and agents never') + ' ' + (Get-Between $sec026 '' '; and in review mode')
+            'SEC-003'                = (Get-Between (Read-Text 'docs/standards/agent-rules.md') 'id: SEC-003\s+statement:' '; and agents never') + ' ' + (Get-Between $sec026 '' '; and in review mode')
             'README "both modes"'    = Get-Between (Read-Text 'README.md') 'In both modes, the agent asks before:' '\r?\n\r?\n'
         }
         # The guardrails, as two lists in each copy: the hard limits, which wait for the owner's yes, then the others,
@@ -90,8 +91,8 @@ Describe 'Rules stated in several places agree' {
 
     It '<Name> says agents never merge a release PR' -ForEach @(
         @{ Name = 'AGENTS.md "Always ask"'; Path = 'AGENTS.md'; Start = '## Always ask'; End = '\r?\n## ' }
-        @{ Name = 'SEC-003'; Path = 'docs/standards/security.md'; Start = 'id: SEC-003\s+statement:'; End = '\r?\n' }
-        @{ Name = 'GIT-003'; Path = 'docs/standards/git.md'; Start = 'id: GIT-003\s+statement:'; End = '\r?\n' }
+        @{ Name = 'SEC-003'; Path = 'docs/standards/agent-rules.md'; Start = 'id: SEC-003\s+statement:'; End = '\r?\n' }
+        @{ Name = 'GIT-003'; Path = 'docs/standards/agent-rules.md'; Start = 'id: GIT-003\s+statement:'; End = '\r?\n' }
     ) {
         Get-Between (Read-Text $Path) $Start $End | Should -Match 'never (merge\w* )?a release PR' -Because "$Name should say never"
     }
@@ -100,13 +101,13 @@ Describe 'Rules stated in several places agree' {
     # (Copilot's review of PR 66: without this, dropping "or publish a release" passed).
     It '<Name> says agents never publish a release either' -ForEach @(
         @{ Name = 'AGENTS.md "Always ask"'; Path = 'AGENTS.md'; Start = '## Always ask'; End = '\r?\n## ' }
-        @{ Name = 'SEC-003'; Path = 'docs/standards/security.md'; Start = 'id: SEC-003\s+statement:'; End = '\r?\n' }
+        @{ Name = 'SEC-003'; Path = 'docs/standards/agent-rules.md'; Start = 'id: SEC-003\s+statement:'; End = '\r?\n' }
     ) {
         Get-Between (Read-Text $Path) $Start $End | Should -Match 'never merge\w* a release PR or publish\w* a release' -Because "$Name should ban publishing too"
     }
 
     # SEC-003 is one sentence, so this list is checked against it rather than generated (ADR-0065).
-    It 'AGENTS.md "Also ask in review mode" and proposal SEC-026''s review part both name <Item>' -ForEach @(
+    It 'AGENTS.md "Also ask in review mode" and SEC-026''s review part both name <Item>' -ForEach @(
         @{ Item = 'dependenc' }, @{ Item = '\bCI\b' }, @{ Item = 'repo settings' }, @{ Item = 'outside (this|the) repo' }
     ) {
         $agentsReview = Get-Between $agents 'In review mode, also ask the owner first before you:' '\r?\n\r?\n'

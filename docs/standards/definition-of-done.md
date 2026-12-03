@@ -3,7 +3,7 @@ topic: definition-of-done
 rules:
   - id: DOD-001
     statement: "Before a pull request is done, every build warning, including a should rule's finding that CI shows as a warning, is fixed or labelled where it lives as a reasoned exception, and nothing reaches main with a failing required check."
-    why: "A shared, checkable meaning of done stops premature done reports. The owner chose that the main protection ruleset require CI's checks once they ran green (2026-11-02), that warnings from outside any project fail CI too (2026-11-04), and that before a PR is done an agent fixes or labels each warning (2026-11-29); on 2026-11-30 he made it a kit default, a must. The rest moved: every CI gate beyond the required checks, docs and ADRs in the same PR, and a failed should-rule test fixed, never skipped, are proposal DOD-007, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
+    why: "A shared, checkable meaning of done stops premature done reports. The owner chose that the main protection ruleset require CI's checks once they ran green (2026-11-02), that warnings from outside any project fail CI too (2026-11-04), and that before a PR is done an agent fixes or labels each warning (2026-11-29); on 2026-11-30 he made it a kit default, a must. The rest moved: every CI gate beyond the required checks, and docs and ADRs in the same PR are DOD-007, and a failed should-rule test fixed, never skipped, is agent rule DOD-012 (both proposals until the owner adopted them on 2026-11-30, ADR-0103), retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -33,8 +33,8 @@ rules:
     scope: core
     paths: ["**"]
   - id: DOD-003
-    statement: "Before a branch's pull request opens, and again after each round of fixes, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews the branch against docs/code-review.md; the implementing agent answers each finding (DOD-005); reviews end at the first round with nothing blocking or should-fix, or after the third round, when the owner decides each finding still open."
-    why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops. When his Copilot credits ran out, the owner asked for a reviewer agent that has never seen the code to take over code review (2026-11-14, ADR-0067), chose the read-only reviewer agent working from docs/code-review.md before each PR opens and after each fix round (2026-11-15), the stopping rule (2026-11-10), and a cap of three rounds, after which he decides (2026-11-29, ADR-0100); answering each finding is his request (DOD-005). The rest moved: reviewing against the rule files too, reviewing a bot's PR before it merges, and ranking findings Blocking, Should fix or Consider are proposal DOD-008, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
+    statement: "Before a branch's pull request opens, and again after each round of fixes, an independent read-only reviewer agent that hasn't seen the work (.claude/agents/reviewer.md) reviews the branch against docs/code-review.md; the implementing agent answers each finding (DOD-005); reviews end at the first round with nothing blocking or should-fix, or after the third round, when the developer decides each finding still open."
+    why: "A reviewer with fresh eyes caught four blocking issues in one project, and reviewing every nit fix again turned PRs 32 and 33 into hours-long loops. When his Copilot credits ran out, the owner asked for a reviewer agent that has never seen the code to take over code review (2026-11-14, ADR-0067), chose the read-only reviewer agent working from docs/code-review.md before each PR opens and after each fix round (2026-11-15), the stopping rule (2026-11-10), and a cap of three rounds, after which he decides (2026-11-29, ADR-0100); answering each finding is his request (DOD-005). The rest moved: reviewing against the rule files too, reviewing a bot's PR before it merges, and ranking findings Blocking, Should fix or Consider are DOD-008 (a proposal until the owner adopted it on 2026-11-30, ADR-0103), retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
     layer: owner
     basis: preference
     status: accepted
@@ -68,12 +68,12 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "the reviewer agent exists, read-only and pointed at docs/code-review.md (tools/tests/AgentConfig.Tests.ps1), and Export-KitApp gives every app a copy (tools/tests/Export-KitApp.Tests.ps1); running it and ending the reviews are finish-work steps no tool enforces. Answered findings are DOD-005's"
+        how: "the reviewer agent exists, read-only and pointed at docs/code-review.md (tools/tests/AgentConfig.Tests.ps1), and Export-KitApp gives every app a copy (tools/tests/Export-KitApp.Tests.ps1); running it and ending the reviews are finish-work steps no tool enforces. Answered findings are DOD-005's and DOD-010's"
     scope: core
     paths: ["**"]
   - id: DOD-004
     statement: "A release PR is the owner's: agents never complete or merge one (GIT-003)."
-    why: "The owner wants to keep control of releases (2026-11-07 Pacific, 2026-11-08 UTC). Every PR using the PR template with its red-to-green evidence table, and a bot-described PR carrying the evidence comment, are proposal DOD-009. Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): its parts are GIT-003's, which states the same in his words (CRF-003)."
+    why: "The owner wants to keep control of releases (2026-11-07 Pacific, 2026-11-08 UTC). Every PR using the PR template with its red-to-green evidence table, and a bot-described PR carrying the evidence comment, are DOD-009 (a proposal until the owner adopted it on 2026-11-30, ADR-0103). Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): its parts are GIT-003's, which states the same in his words (CRF-003)."
     layer: owner
     basis: preference
     status: retired
@@ -84,47 +84,101 @@ rules:
         how: "none: retired; GIT-003 holds it"
     scope: core
     paths: ["**"]
-  - id: DOD-005
-    statement: "Every review finding on a PR is analyzed and addressed, and its conversation resolved with the right status: Addressed, Won't Fix or Incorrect."
-    why: "The owner asked agents to analyze and address each of Copilot's findings and resolve each conversation with its status, on every PR (2026-11-03), and to react to reviews on their own, now and in the future (2026-11-04); the kit applies it to every review. The rest moved: answering each finding with evidence, and won't fix by mode, are proposal DOD-010, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17)."
+  - id: DOD-006
+    statement: "Release PRs are the owner's: agents never complete or merge one (GIT-003)."
+    why: "The owner wants to keep control of releases (2026-11-07 Pacific, 2026-11-08 UTC). The evidence comment an agent posts on a PR whose description a bot writes, naming the head commit, is DOD-011 (a proposal until the owner adopted it on 2026-11-30, ADR-0103). Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): its parts are GIT-003's, which states the same in his words (CRF-003)."
+    layer: owner
+    basis: preference
+    status: retired
+    sources: ["owner, 2026-11-08", "owner, 2026-11-09"]
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "none: retired; GIT-003 holds it"
+    scope: core
+    paths: ["**"]
+  - id: DOD-007
+    statement: "Before a pull request is done, every CI gate passes, beyond the checks the ruleset requires, and docs and ADRs are updated in the same PR."
+    why: "Agents' additions to the definition of done the owner chose (DOD-001): the brief's every CI gate and docs in the same PR, accepted only in a blanket answer (2026-11-09), and never skipping a failed should-rule test, which his answer that such tests warn didn't present; under his policy (2026-11-29, ADR-0090 decision 17) they were a proposal until the owner adopted the first two as this kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103). Never skipping a failed should-rule test to hide it is agent rule DOD-012."
     layer: owner
     basis: preference
     status: accepted
     strength: must
     origin:
-      - part: "Every review finding on a PR is analyzed and addressed, and its conversation resolved as Addressed, Won't Fix or Incorrect, on every PR"
-        by: owner
-        words: "PR 5 has comments made by Copilot (\"Changes recommended\"). Please review them, analyze each of each of Copilot's findings. Address each one and (once you've either fixed or otherwise completed) resolve each conversation with the appropriate resolution status (Addressed, Won't Fix or Incorrect). I'd like you to do this with every PR"
-        said: "2026-11-03, kit session 90a76337"
-      - part: "Agents do it on their own, now and in the future"
-        by: owner
-        words: "I expected you to react to those automatically (like you've done before). You didn't. Please do (now and in the future)"
-        said: "2026-11-04, kit session 90a76337"
-    sources: ["owner, 2026-11-03", "owner, 2026-11-04"]
-    enforcement:
-      - kind: gate
-        in: [kit]
-        how: "ruleset: main protection requires review conversations resolved before merging (since 2026-11-09)"
-      - kind: gate
-        in: [app]
-        how: "ruleset: every app New-KitApp creates gets the same rule (on GitHub Free, available on public apps; enforcement there not yet verified, ADR-0033)"
-    scope: core
-    paths: ["**"]
-  - id: DOD-006
-    statement: "Release PRs are the owner's: agents never complete or merge one (GIT-003)."
-    why: "The owner wants to keep control of releases (2026-11-07 Pacific, 2026-11-08 UTC). The evidence comment an agent posts on a PR whose description a bot writes, naming the head commit, is proposal DOD-011. Retired 2026-11-29 (the owner's policy, ADR-0090 decision 17): its parts are GIT-003's, which states the same in his words (CRF-003)."
-    layer: owner
-    basis: preference
-    status: retired
-    sources: ["owner, 2026-11-08", "owner, 2026-11-09"]
+      - part: "Every CI gate passes, beyond the checks the ruleset requires"
+        by: agent
+        proposed: "2026-11-01, the kit brief (section 6.3 step 5, commit 091c16e0)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "Docs and ADRs are updated in the same PR"
+        by: agent
+        proposed: "2026-11-01, the kit brief (commit 091c16e0)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+    sources: ["ADR-0090", "owner, 2026-11-30", "owner, 2026-12-02", "ADR-0103"]
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "none: retired; GIT-003 holds it"
+        how: "the checks beyond the ruleset's required ones have no gate of their own (DOD-001's ruleset holds the required ones): finish-work step 5 waits for every check and run, required or not, and code review checks that docs and ADRs change in the same PR"
+    scope: core
+    paths: ["**"]
+  - id: DOD-008
+    statement: "The reviewer agent (DOD-003) reviews against the kit's rule files too, reviews a PR a bot opens before it merges, and ranks each finding Blocking, Should fix or Consider."
+    why: "Agents' additions to the review the owner chose (DOD-003): his pick named review against docs/code-review.md before a PR opens, and the stopping rule he chose names blocking and should-fix findings, but the rule files, a bot's PR and the three ranks were approved only with pull requests, so under his policy (2026-11-29, ADR-0090 decision 17) they were a proposal until the owner adopted them as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: should
+    origin:
+      - part: "Reviews against the kit's rule files too"
+        by: agent
+        proposed: "2026-11-12, kit session 90a76337"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "A PR a bot opens is reviewed before it merges"
+        by: agent
+        proposed: "2026-11-08, commit 9dc2caef (DOD-006)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "The reviewer ranks each finding Blocking, Should fix or Consider"
+        by: agent
+        proposed: "2026-11-14, commit 61eda5fb (PR 75)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+    sources: ["ADR-0067", "owner, 2026-11-30", "owner, 2026-12-02", "ADR-0103"]
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "the reviewer agent (.claude/agents/reviewer.md) reviews against docs/code-review.md and the rule files, and ranks each finding; finish-work step 2 runs it, and step 5 merges a PR, a bot's included, only once the latest reviewer round is on its head commit"
+    scope: core
+    paths: ["**"]
+  - id: DOD-009
+    statement: "Every PR uses the PR template (.github/pull_request_template.md), including the red-to-green evidence table; a PR whose description a bot writes carries the evidence as DOD-011 says."
+    why: "An agent designed the template's evidence table so the owner can review TDD evidence without digging through commits; he approved it only with PR 2 and a blanket answer. His own words, that a release PR is his, are DOD-004's. The owner adopted it as a kit default in the agent-rules sort on 2026-11-30 (\"Yes, apply it\"), and confirmed on 2026-12-02 that it counts (ADR-0103)."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: should
+    origin:
+      - part: "Every PR uses the PR template, including the red-to-green evidence table"
+        by: agent
+        proposed: "2026-11-01, the kit brief (section 6.3 step 7, commit 091c16e0)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+      - part: "A PR whose description a bot writes carries the evidence as DOD-011 says"
+        by: agent
+        proposed: "2026-11-08, commit 9dc2caef (DOD-006)"
+        words: "Yes, apply it"
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), the agent-rules sort (ADR-0103); on 2026-12-02 he confirmed it adopts each rule in it: \"Yes, it counts\""
+    sources: ["owner, 2026-11-30", "owner, 2026-12-02", "ADR-0103"]
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "finish-work step 4 opens the PR from .github/pull_request_template.md; code review checks the evidence table"
     scope: core
     paths: ["**"]
 ---
 
 # Definition of done
 
-Done means verified, with the evidence shown; reporting done with evidence (DOD-002) and the parts of this list the owner hasn't adopted are proposals, in `docs/proposals/definition-of-done.md`. The `finish-work` skill (`.claude/skills/finish-work/SKILL.md`) walks through this list before a PR is opened.
+Done means verified, with the evidence shown; reporting done with evidence (DOD-002), answering each finding (DOD-005, DOD-010), a bot's PR comment (DOD-011) and never hiding a should rule's failed test (DOD-012) are agent rules, in `docs/standards/agent-rules.md` (ADR-0103). The `finish-work` skill (`.claude/skills/finish-work/SKILL.md`) walks through this list before a PR is opened.

@@ -17,6 +17,8 @@
     quote, and a kit (preference) must needs ratified, the owner's move to must, or an origin (decision 17): each part
     the owner's own words, or an agent's part with when and where he approved it. Agents' proposals in docs/proposals
     are checked too: a strength from their wording, an origin, no enforcement, and an id no rule uses.
+    ADR-0103: an agent rule (basis 'agent', how an AI agent behaves) is checked like a kit default, sits only in
+    agent-rules.md, which holds nothing else, and always has an origin.
     Exit code: 0 when every rule is traceable, otherwise 1.
 
 .EXAMPLE
@@ -41,7 +43,8 @@ $script:RequiredFields = 'id', 'statement', 'layer', 'basis', 'status', 'sources
 $script:AllowedValues = [ordered]@{
     # ADR-0090 decision 16 (the owner, 2026-11-29): owner is the kit's defaults, outside the quoted authorities; no floor.
     layer  = 'owner', 'outside'
-    basis  = 'authority', 'preference'
+    # ADR-0103: an agent rule (how an AI agent behaves) is the owner's too, ranked with the kit defaults.
+    basis  = 'authority', 'preference', 'agent'
     # ADR-0090: strength replaces 'proposed'; a rule is in force (accepted) or retired.
     status = 'accepted', 'retired'
 }
@@ -105,8 +108,8 @@ function Get-BasisProblem {
             "basis 'authority' cites pages only, not '$source': split what the owner or ADR adds into a preference rule, or move the owner's acceptance to ratified (ADR-0082)"
         }
     }
-    if ($Basis -eq 'preference' -and -not ($sources -match '^(owner, |ADR-\d{4}$)')) {
-        return "basis 'preference' needs an 'owner, YYYY-MM-DD' or ADR source"
+    if ($Basis -in 'preference', 'agent' -and -not ($sources -match '^(owner, |ADR-\d{4}$)')) {
+        return "basis '$Basis' needs an 'owner, YYYY-MM-DD' or ADR source"
     }
 }
 
@@ -146,7 +149,9 @@ function Get-StrengthProblem {
 
 # ADR-0082: layer says whose rule it is. An authority's rule is the outside layer and a preference is the kit's default,
 # the owner layer (ADR-0090 decision 16).
-$script:LayersForBasis = @{ authority = @('outside'); preference = @('owner') }
+$script:LayersForBasis = @{ authority = @('outside'); preference = @('owner'); agent = @('owner') }
+# ADR-0103: the agent rules' own file, beside the topic files.
+$script:AgentRulesFile = 'agent-rules.md'
 
 # ADR-0090 decision 17: a kit default says where each of its parts came from. An owner part quotes his words and says
 # when and where ("YYYY-MM-DD, where"), on a day one of the rule's 'owner, YYYY-MM-DD' sources names (CRF-003); an agent
@@ -197,7 +202,7 @@ function Get-RatifiedProblem {
     if (-not $hasRatified -and $hasOrigin) { return }
     if (-not $hasRatified) {
         # ADR-0090: an agent can add a kit rule at should, and only the owner moves one to must.
-        if ("$($Rule['basis'])" -eq 'preference' -and "$($Rule['strength'])" -ceq 'must' -and "$($Rule['status'])" -ne 'retired') {
+        if ("$($Rule['basis'])" -in 'preference', 'agent' -and "$($Rule['strength'])" -ceq 'must' -and "$($Rule['status'])" -ne 'retired') {
             "a kit rule at strength must needs ratified: 'owner, YYYY-MM-DD' or 'ADR-NNNN', the owner's move to must, or an origin with his words or approval (ADR-0090 decision 17)"
         }
         return
@@ -566,6 +571,17 @@ function Get-RuleSourceProblem {
             if ($script:LayersForBasis.ContainsKey($basis) -and "$($rule['layer'])" -in $script:AllowedValues['layer'] -and
                 "$($rule['layer'])" -notin $script:LayersForBasis[$basis]) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message "basis '$basis' can't have layer '$($rule['layer'])': use $($script:LayersForBasis[$basis] -join ' or ') (ADR-0082)"
+            }
+            # ADR-0103: the types stay apart, so agent rules have their own file and nothing else goes in it.
+            $inAgentFile = $file.Name -eq $script:AgentRulesFile
+            if ($basis -eq 'agent' -and -not $inAgentFile) {
+                New-Problem -File $file.Name -RuleId $ruleId -Message "basis 'agent' goes only in $($script:AgentRulesFile), the agent rules' own file (ADR-0103)"
+            }
+            elseif ($inAgentFile -and $basis -ne 'agent') {
+                New-Problem -File $file.Name -RuleId $ruleId -Message "$($script:AgentRulesFile) holds only agent rules, not basis '$basis': move it to its topic's file (ADR-0103)"
+            }
+            if ($basis -eq 'agent' -and -not ($rule.Contains('origin') -and (Test-Present $rule['origin']))) {
+                New-Problem -File $file.Name -RuleId $ruleId -Message "an agent rule needs an origin quoting its approver's adopting words; ratified can't stand in for them (ADR-0103)"
             }
             foreach ($message in @(Get-ScopeProblem -Rule $rule -Known $appTypes.Ids)) {
                 New-Problem -File $file.Name -RuleId $ruleId -Message $message

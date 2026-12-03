@@ -6,6 +6,5 @@ applyTo: '**'
 # Security
 
 - SEC-001 (must): No secrets in any repo, whatever its type: no keys, tokens, passwords or connection strings with credentials, in any file or commit, the whole history included.
-- SEC-003 (must): Agents ask the owner before something destructive (deleting anything on GitHub or unmerged work, force-pushing or rewriting history), and before spending money or touching cloud resources, making anything public, changing main's protection (its ruleset, branch protection or merge settings), removing or weakening a secret scan, or installing software; a change to the hard limits (these asks, and how secrets and releases are guarded) merges only on the owner's yes for that PR; and agents never merge a release PR or publish a release: releases are the owner's.
 - SEC-016 (should): Keys that were exposed should undergo immediate revocation, and when secret scanning alerts on one, rotate the affected credential immediately; removing it from git history is time-intensive and often unnecessary once the credential is revoked. Consider detecting secrets before they're committed.
 - SEC-022 (should): Most applications should strive for OWASP ASVS Level 2; Level 1 contains the minimum requirements to consider when securing an application and is a critical starting point.

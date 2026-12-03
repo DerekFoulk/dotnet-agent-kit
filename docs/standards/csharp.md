@@ -383,7 +383,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks Try-style methods and other null contracts the nullable type can't express (STY-005 covers the nullable switch itself)"
+        how: "code review checks Try-style methods and other null contracts the nullable type can't express (STY-013 covers the nullable switch itself)"
     paths: ["**/*.cs"]
   - id: CS-020
     statement: "The recommended way to deal with the platform compatibility analyzer's diagnostics is to make sure you only call platform-specific APIs when running on an appropriate platform; suppressing the warning should be a last resort."

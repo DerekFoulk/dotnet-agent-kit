@@ -4,7 +4,6 @@
 
 - GIT-001 (must): Pull requests merge into main with a merge commit (no fast-forward); squash and rebase merges are disabled.
 - GIT-002 (must): Work in GitHub Flow: each change on a short-lived branch from main, merged into main through a pull request, never pushed to main directly.
-- GIT-003 (must): Agents merge a PR only as the working mode allows: in auto mode an agent merges its own once it is ready; in review mode, only when the owner says so for that PR. Agents never merge a release PR, and a change to the hard limits merges only on the owner's yes for that PR.
 - GIT-004 (must): Commit subjects and PR titles are Conventional Commits, with type feat, fix, docs, style, refactor, perf, test, build, ci, chore or revert; ! or BREAKING CHANGE marks a major change. git revert's own 'Revert "<subject>"' form is accepted when the reverted subject is.
 - GIT-005 (must): A test-first (red) commit carries the trailer 'TDD: red', and the commit that makes it pass carries 'TDD: green'.
 - GIT-006 (must): Nobody force-pushes main or deletes it.

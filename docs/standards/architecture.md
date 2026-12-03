@@ -105,8 +105,8 @@ rules:
     scope: [maui]
     paths: ["**/*.csproj"]
   - id: ARC-012
-    statement: "Recommend the industry-standard option for each tool, service and tier (the best or most popular, what Microsoft recommends where it does), without letting a license cost that might come later decide it; never drop an option that costs money: show the free and the paid options, each paid one with its estimated price."
-    why: "The owner's own words: pick the industry-standard, best, most popular option and don't worry about a license that might cost money later (2026-10-26); don't exclude options that cost money, and communicate which are free and which cost money (2026-11-11); default to the best option, what Microsoft recommends or the industry standard, and give an estimate for what requires payment (2026-11-12). The rest moved, retired 2026-11-29 by his policy (ADR-0090 decision 17): Well-Architected's 'Ensure design choices work within the allocated budget' to the quoted rule ARC-023, and the free-while-it's-free start, the new-app intake's monthly budget with $0 as its default, and the price's source and date to proposal ARC-024. Spending money stays SEC-003's."
+    statement: "Recommend the industry-standard option for each tool, service and tier (the best or most popular, what Microsoft recommends where it does), without letting a license cost that might come later decide it."
+    why: "The owner's own words: pick the industry-standard, best, most popular option and don't worry about a license that might cost money later (2026-10-26); default to the best option, what Microsoft recommends or the industry standard (2026-11-12). Never dropping a paid option, and showing its price, is agent rule ARC-025 (ADR-0103). The rest moved, retired 2026-11-29 by his policy (ADR-0090 decision 17): Well-Architected's 'Ensure design choices work within the allocated budget' to the quoted rule ARC-023, and the free-while-it's-free start, the new-app intake's monthly budget with $0 as its default, and the price's source and date to proposal ARC-024. Spending money stays SEC-003's."
     layer: owner
     basis: preference
     status: accepted
@@ -116,22 +116,15 @@ rules:
         by: owner
         words: "If the concern is me having to pay for a license if my site gets popular and I start making money off of it- then (at that point) we can either switch libraries OR pay for a commercial license. Don't worry about that- tell me which option is the \"industry standard\", best, most popular- whatever."
         said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
-      - part: "An option that costs money is always offered, never dropped, with the free and the paid options told apart"
-        by: owner
-        words: "How much money? I don't want to completely exclude options that cost money. We should still offer them as an option to a kit user. Just somehow communicate free options and options that cost money."
-        said: "2026-11-11, kit session 90a76337"
-      - part: "The plan defaults to the best option (what Microsoft recommends or the industry standard), and a paid option comes with its estimated price"
+      - part: "The plan defaults to the best option (what Microsoft recommends or the industry standard)"
         by: owner
         words: "Should we default to the \"best\" option (whatever you've established as being what Microsoft recommends and/or the industry-standard)? ... I'm wondering if we should go that route and just say if something requires payment of some kind (and provide an estimate). ... Offer a free and a paid version (and provide estimated costs?"
         said: "2026-11-12, kit session 90a76337"
-    sources: ["owner, 2026-10-26", "owner, 2026-11-11", "owner, 2026-11-12", "ADR-0058"]
+    sources: ["owner, 2026-10-26", "owner, 2026-11-12", "ADR-0058", "ADR-0103"]
     enforcement:
-      - kind: gate
-        in: [kit]
-        how: "check: tools/tests/KitIntake.Tests.ps1 (tagged TST-007 and ARC-012) fails when a tool or priced option in templates/app-intake.json has no Free, Free tier or Paid label, or a paid one has no price; the same test also checks each price's source and date and that every default is Free, which ARC-024 proposes"
       - kind: advisory
         in: [kit, app]
-        how: "recommending the industry-standard option, with the free and the paid options and each paid one's estimated price, is the plan's: the plan-checklist skill's Cost heading points here, and start-work's plan review checks it; spending stays the owner's call (SEC-003)"
+        how: "recommending the industry-standard option is the plan's: the plan-checklist skill's Cost heading points here, and start-work's plan review checks it; spending stays the developer's call (SEC-003)"
     scope: core
     paths: ["**"]
   - id: ARC-015

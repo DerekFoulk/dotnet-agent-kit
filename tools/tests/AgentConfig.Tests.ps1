@@ -289,7 +289,7 @@ Describe 'Agent configuration' {
             $merge | Should -Match 'a conflict resolved in a hard limit''s text needs a new yes'
             $merge | Should -Match 'Before you merge, run it again and compare: where a hard limit''s part differs, ask again\.'
             $files = [regex]::Match($merge, 'for the files that hold them \((.*?)\)\. Before you merge').Groups[1].Value
-            foreach ($file in '`AGENTS.md`', '`.gitleaksignore`', '`docs/standards/security.md`', '`docs/proposals/security.md`', '`docs/proposals/git.md`', 'secret scans') {
+            foreach ($file in '`AGENTS.md`', '`.gitleaksignore`', '`docs/standards/security.md`', '`docs/standards/agent-rules.md`', '`docs/proposals/security.md`', '`docs/proposals/git.md`', 'secret scans') {
                 $files | Should -Match ([regex]::Escape($file)) -Because "his yes is compared over $file"
             }
             $merge | Should -Match 'Guardrail change, merged in auto mode'
@@ -300,11 +300,14 @@ Describe 'Agent configuration' {
 
         It '<Id> holds only a change to the hard limits for the owner''s yes' -ForEach @(
             # The owner's policy of 2026-11-29: the parts he didn't adopt in his words (his yes holding while the change
-            # stays as he saw it, and the ask before weakening a required CI check) are proposals GIT-008 and SEC-026.
-            @{ Id = 'GIT-003'; File = 'git.md'; Holds = 'merges only on the owner''s yes for that PR' }
-            @{ Id = 'SEC-003'; File = 'security.md'; Holds = 'removing or weakening a secret scan' }
+            # stays as he saw it, and the ask before weakening a required CI check) were proposals GIT-008 and SEC-026, agent rules since ADR-0103.
+            # ADR-0103: both are agent rules, in their own file, and speak to whoever develops the app.
+            @{ Id = 'GIT-003'; File = 'agent-rules.md'; Holds = 'merges only on the developer''s yes for that PR' }
+            @{ Id = 'SEC-003'; File = 'agent-rules.md'; Holds = 'removing or weakening a secret scan' }
         ) {
-            $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)
+            $path = Join-Path $repoRoot 'docs' 'standards' $File
+            $path | Should -Exist
+            $frontMatter = Read-FrontMatter -Path $path
             $statement = "$((@($frontMatter['rules'] | Where-Object { $_['id'] -eq $Id })[0])['statement'])"
 
             $statement | Should -Match 'change to the hard limits'
@@ -377,9 +380,11 @@ Describe 'Agent configuration' {
 
         # A plan is posted in chat, before any code: no code review sees it, so the rules credit start-work's plan
         # review, which the reviewer agent runs (ADR-0067), never code review.
-        # ARC-006 and TST-002 are proposals since the owner's policy of 2026-11-29, which have no enforcement.
+        # ARC-006 is a proposal since the owner's policy of 2026-11-29, with no enforcement; TST-002, adopted in ADR-0103's
+        # sort, credits start-work's plan review.
         It 'aren''t said to check the plan in <Id>' -ForEach @(
             @{ Id = 'DAT-001'; File = 'data.md' }
+            @{ Id = 'TST-002'; File = 'testing.md' }
         ) {
             $frontMatter = Read-FrontMatter -Path (Join-Path $repoRoot 'docs' 'standards' $File)
             $rule = @($frontMatter['rules'] | Where-Object { $_['id'] -eq $Id })[0]

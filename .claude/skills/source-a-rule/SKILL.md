@@ -40,7 +40,7 @@ A rule labeled `basis: authority` states only what its page says (ADR-0082). The
    **Carry the page's conditions** (ADR-0090, decision 8). A quote that limits itself to some apps ("for a server-side app where...", "if your app...", "apps that...") needs a `when` with ids from `docs/standards/conditions.yml` (add one there if none fits: a yes/no fact about the app, with the intake card that answers it or where else it's recorded). A phrase that only describes ("when the app starts") gets `unconditional` with the reason instead. A condition about the code goes in the statement.
 
 4. **Split what the page doesn't say.** A kit tightening or an owner decision is its own rule:
-   - **The split-off rule:** `basis: preference` and `layer: owner`. It cites the owner's words and date (`owner, YYYY-MM-DD`) or the ADR, and takes the next free id in the file's prefix.
+   - **The split-off rule:** `basis: preference` and `layer: owner` (or `basis: agent`, in `docs/standards/agent-rules.md`, when it says how an agent behaves; ADR-0103). It cites the owner's words and date (`owner, YYYY-MM-DD`) or the ADR, and takes the next free id in the file's prefix.
    - **Ids:** the original id stays with the half that existing references and gates mean. Grep the repo for the id.
    - **Enforcement:** the parts move with the wording they check.
    - **Strength:** the authority half keeps its page's strength. The kit half starts at `should`, and only the owner makes it `must`, with `ratified: "owner, YYYY-MM-DD"`. Never set `ratified` yourself without his words.

@@ -860,6 +860,65 @@ conditions:
         }
     }
 
+    # ADR-0103: an agent rule says how an AI agent behaves. It's the owner's, ranked with the kit defaults, and lives
+    # in its own file, agent-rules.md, beside the topic files.
+    Context 'agent rules' {
+        BeforeAll {
+            function New-AgentRule {
+                param([hashtable] $Override = @{}, [string[]] $Remove = @())
+
+                $words = [ordered]@{ part = 'Report done only with evidence'; by = 'agent'; words = 'Adopt'; approved = '2026-12-02, kit session' }
+                $fields = @{ id = 'DOD-002'; basis = 'agent'; strength = 'must'; origin = @($words) }
+                foreach ($key in $Override.Keys) { $fields[$key] = $Override[$key] }
+                New-Rule -Override $fields -Remove $Remove
+            }
+        }
+
+        It 'accepts an agent rule in agent-rules.md' {
+            New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule)
+
+            Get-Problem | Should -BeNullOrEmpty
+        }
+
+        # The types stay apart (owner, 2026-11-30): an agent rule only in its own file, and nothing else there.
+        It 'reports <Case>' -ForEach @(
+            @{ Case = 'an agent rule in a topic file'; Name = 'definition-of-done'; Basis = 'agent'; Expected = "*basis 'agent'*only in agent-rules.md*" }
+            @{ Case = 'a kit default in agent-rules.md'; Name = 'agent-rules'; Basis = 'preference'; Expected = "*agent-rules.md holds only agent rules*basis 'preference'*" }
+        ) {
+            New-StandardsFile -Name $Name -Rules @(New-AgentRule -Override @{ basis = $Basis })
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike $Expected
+        }
+
+        # ADR-0103, from decision 17's test: an agent rule quotes its approver's adopting words, so ratified can't stand in.
+        It 'reports an agent rule with no origin, though ratified' {
+            New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule -Override @{ ratified = 'owner, 2026-10-26' } -Remove 'origin')
+
+            $problems = @(Get-Problem)
+
+            $problems.Count | Should -Be 1
+            $problems[0].Message | Should -BeLike "*agent rule*origin*approver's*words*"
+        }
+
+        # ADR-0103: an agent rule is the owner's, ranked with the kit defaults, so it sits in his layer and cites him.
+        It 'reports an agent rule in the outside layer' {
+            New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule -Override @{ layer = 'outside' })
+
+            (Get-Problem | ForEach-Object Message) | Should -BeLike "*basis 'agent' can't have layer 'outside'*"
+        }
+
+        It 'reports an agent rule that cites neither the owner nor an ADR' {
+            New-StandardsFile -Name 'agent-rules' -Rules @(New-AgentRule -Override @{
+                    sources = @('https://learn.microsoft.com/dotnet/fundamentals/code-analysis/overview, retrieved 2026-11-01')
+                })
+
+            (Get-Problem | ForEach-Object Message) | Should -BeLike "*basis 'agent'*owner*ADR*"
+        }
+    }
+
     # ADR-0090 decision 17 (the owner, 2026-11-29): an agent's proposal isn't a rule. It lives in docs/proposals, keeps
     # a strength from its own wording, and has no enforcement, until the owner adopts or drops it.
     Context 'proposals' {

@@ -9,7 +9,7 @@ areas:
     sources:
       - "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures, retrieved 2026-11-07"
       - "ADR-0008"
-    rules: [ARC-020, ARC-004, ARC-018, ARC-010, ARC-011, ARC-012, ARC-021, CRF-018, CRF-017, DAT-001, DAT-002, API-008, ARC-014, ARC-016, ARC-017, ASP-012, BLZ-001, BLZ-007, BLZ-024, BLZ-026, HST-005, MAU-015, MAU-001]
+    rules: [ARC-020, ARC-004, ARC-018, ARC-010, ARC-011, ARC-012, ARC-025, ARC-021, CRF-018, CRF-017, DAT-001, DAT-002, API-008, ARC-014, ARC-016, ARC-017, ASP-012, BLZ-001, BLZ-007, BLZ-024, BLZ-026, HST-005, MAU-015, MAU-001]
     gaps:
       - id: GAP-039
         gap: "ARC-008 says assemblies marked pure use no randomness, file or network access except through injected abstractions, but nothing says how an assembly is marked pure, and no ban list holds the APIs it may not call (Random, File, the network classes and the rest), so that part of the rule has no check. A BannedSymbols file that only pure assemblies add, proved by a fixture, would make it a gate (rules audit, 2026-11-12). The clock is done: BannedSymbols.txt bans reading it directly in every project (.NET best-practices pass, 2026-11-16). Closed by ADR-0080: a project sets PureAssembly in its .csproj, Directory.Build.props then adds BannedSymbols.Pure.txt (randomness, file, network, environment and process access), each family has a failing fixture in tools/tests/BuildConfig.Tests.ps1, and the sample's Bookmarks.Domain is marked pure."
@@ -40,7 +40,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-10"
       - "ADR-0043"
       - "ADR-0050"
-    rules: [CRF-001, CRF-002, CRF-003, CRF-015, CRF-004, CRF-005, CRF-016, CRF-018, CRF-017, CRF-010, CRF-019, CRF-011, CRF-012, CRF-020, CRF-014]
+    rules: [CRF-001, CRF-022, CRF-002, CRF-023, CRF-003, CRF-015, CRF-004, CRF-005, CRF-016, CRF-018, CRF-017, CRF-010, CRF-019, CRF-011, CRF-012, CRF-020, CRF-014]
     gaps:
       - id: GAP-019
         gap: "No tool checks nesting depth, statements per method, file length or class cohesion (LCOM4); CRF-008 leaves them to the reviewer agent. Closed by ADR-0050: tools/Test-CodeShape.ps1 runs the kit's Kit.CodeShape tool in dotnet-ci.reusable.yml, and CRF-011 (proposed) states them as limits; ADR-0071 adds members per type and public types per file."
@@ -73,7 +73,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2016, retrieved 2026-11-07"
       - "ADR-0009"
-    rules: [STY-002, STY-019, STY-004, STY-005, STY-013, STY-007, STY-018, STY-010, STY-017, STY-012, CRF-010, CRF-019, ASP-001, ASP-016, BLZ-002, BLZ-003, BLZ-006, CS-002, CS-003, CS-004, CS-005, CS-006, CS-007, CS-008, CS-009, CS-010, CS-011, CS-014, CS-015, CS-016, CS-017, CS-018, CS-019, CS-020, CS-021, CS-025, STY-022]
+    rules: [STY-002, STY-019, STY-004, STY-024, STY-005, STY-025, STY-013, STY-007, STY-018, STY-010, STY-017, STY-012, CRF-010, CRF-019, ASP-001, ASP-016, BLZ-002, BLZ-003, BLZ-006, CS-002, CS-003, CS-004, CS-005, CS-006, CS-007, CS-008, CS-009, CS-010, CS-011, CS-014, CS-015, CS-016, CS-017, CS-018, CS-019, CS-020, CS-021, CS-025, STY-022]
     gaps:
       - id: GAP-021
         gap: "CA1014 (mark assemblies CLS-compliant), a rule latest-all leaves off, is still off, though STY-003 says every rule is on. Declaring CLS compliance makes the compiler check it, and the sample then breaks it in 48 places; whether apps should declare it is a decision of its own. Microsoft's code analysis overview (https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview) says the eleven rules it lists as left off by latest-all, CA1014 among them, might be deprecated in a future version. Closed by ADR-0049, which found the 48 counted each diagnostic twice (24 places then, 32 by the time it was decided): CA1014 is on, and Directory.Build.props declares every assembly not CLS-compliant, as Microsoft's CA1014 page advises for an assembly that isn't meant to be; a library published for other .NET languages declares CLSCompliant(true) instead."
@@ -90,7 +90,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-07"
       - "ADR-0003"
       - "ADR-0018"
-    rules: [TST-001, TST-003, TST-004, TST-005, TST-007, TST-010, TST-013, GIT-005, DAT-005, DAT-012, DAT-024, TST-012]
+    rules: [TST-001, TST-002, TST-003, TST-004, TST-005, TST-007, TST-010, TST-013, GIT-005, DAT-005, DAT-012, DAT-024, TST-012]
     gaps:
       - id: GAP-003
         gap: "Mutation testing (Stryker, TST-004's 85% score) isn't run yet; it's planned as a nightly job after v0.1. Closed by ADR-0039: a shared nightly Stryker.NET workflow for the kit and every app, failing below 85%."
@@ -305,7 +305,7 @@ areas:
       - "ADR-0010"
       - "ADR-0026"
       - "owner, 2026-10-26"
-    rules: [GIT-001, GIT-002, GIT-003, GIT-004, GIT-005, GIT-006, COM-001, COM-007, DOD-003, DOD-005]
+    rules: [GIT-001, GIT-002, GIT-003, GIT-004, GIT-005, GIT-006, GIT-008, SEC-026, COM-001, COM-002, COM-003, COM-004, COM-005, COM-006, COM-007, COM-009, DOD-002, DOD-003, DOD-005, DOD-007, DOD-008, DOD-009, DOD-010, DOD-011, DOD-012]
     gaps:
       - id: GAP-044
         gap: "The asks in .claude/settings.json matched a command's text, so a quoted or escaped spelling, joined short options such as git push -qf, or a command inside ( ), @( ) or $( ) got past them (ADR-0075, Known limits). ADR-0077 closed it with the command guard, a PreToolUse hook that resolved each command before the asks saw it. Closed for good by the owner's decision of 2026-11-30 (ADR-0102): he removed the guard and every allow, ask and deny rule, so there are no asks left to get past. The asks are AGENTS.md's \"Always ask\", which agents follow; GitHub's rulesets still block force-pushing or deleting main and moving a release tag."
@@ -332,11 +332,11 @@ Each area in the front matter above has:
 <!-- scorecard-table:start -->
 | Area | Rules in force | Must | Should | Consider | Checked by a tool | Advisory | Open gaps |
 |---|---|---|---|---|---|---|---|
-| Architecture | 23 | 7 | 16 | 0 | 7 | 16 | 4 |
-| Craft | 15 | 8 | 7 | 0 | 7 | 8 | 0 |
+| Architecture | 24 | 8 | 16 | 0 | 7 | 17 | 4 |
+| Craft | 17 | 10 | 7 | 0 | 7 | 10 | 0 |
 | Proportion | 4 | 3 | 1 | 0 | 1 | 3 | 0 |
-| Code | 37 | 12 | 25 | 0 | 9 | 28 | 0 |
-| Tests | 12 | 6 | 6 | 0 | 6 | 6 | 2 |
+| Code | 39 | 13 | 26 | 0 | 10 | 29 | 0 |
+| Tests | 13 | 7 | 6 | 0 | 6 | 7 | 2 |
 | Security | 49 | 35 | 14 | 0 | 11 | 38 | 2 |
 | Reliability | 33 | 18 | 14 | 1 | 3 | 30 | 1 |
 | Observability | 2 | 2 | 0 | 0 | 1 | 1 | 1 |
@@ -346,16 +346,16 @@ Each area in the front matter above has:
 | Delivery | 9 | 6 | 3 | 0 | 1 | 8 | 3 |
 | Docs and decisions | 4 | 3 | 1 | 0 | 3 | 1 | 0 |
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
-| Process | 10 | 10 | 0 | 0 | 6 | 4 | 0 |
+| Process | 25 | 20 | 5 | 0 | 7 | 18 | 0 |
 
-**Overall:** 244 rules in force (125 must, 118 should, 1 consider), 67 checked by a tool and 177 advisory; 16 open gaps.
+**Overall:** 265 rules in force (140 must, 124 should, 1 consider), 69 checked by a tool and 196 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
-| Core (every app type) | 131 | 70 | 60 | 1 |
-| ASP.NET Core Web API | 192 | 100 | 91 | 1 |
-| Blazor Web App | 212 | 108 | 103 | 1 |
-| .NET MAUI | 155 | 79 | 75 | 1 |
+| Core (every app type) | 152 | 85 | 66 | 1 |
+| ASP.NET Core Web API | 213 | 115 | 97 | 1 |
+| Blazor Web App | 233 | 123 | 109 | 1 |
+| .NET MAUI | 176 | 94 | 81 | 1 |
 
 Open gaps:
 

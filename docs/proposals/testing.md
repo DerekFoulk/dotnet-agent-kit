@@ -1,18 +1,6 @@
 ---
 topic: testing
 proposals:
-  - id: TST-002
-    statement: "Every plan includes a test list; turn one item at a time into a failing test, never the whole list up front."
-    why: "Canon TDD: converting the whole list first locks in early design choices that later tests show were wrong. An agent took the test list from Kent Beck's Canon TDD, a practitioner's page, and made it a step of every plan (brief D18, ADR-0018); the owner approved the brief, which isn't adopting a rule, and no words of his name a test list, so under his policy (2026-11-29, ADR-0090 decision 17) it's a proposal until he adopts or drops it. His own practice is TST-001."
-    strength: must
-    sources: ["ADR-0018"]
-    origin:
-      - part: "Every plan includes a test list"
-        by: agent
-        proposed: "2026-11-01, the kit brief (D18, commit 091c16e0)"
-      - part: "Turn one item of the test list at a time into a failing test, never the whole list up front (Kent Beck's Canon TDD)"
-        by: agent
-        proposed: "2026-11-01, the kit brief (D18, commit 091c16e0)"
   - id: TST-006
     statement: "Every kit script and check has Pester tests, written first."
     why: "Scripts are code. An agent applied the owner's test-first rule (TST-001) to the kit's own scripts and checks (ADR-0011); the owner approved the brief, which isn't adopting a rule, and no words of his name Pester or tests for the kit's scripts, so under his policy (2026-11-29, ADR-0090 decision 17) it's a proposal until he adopts or drops it."

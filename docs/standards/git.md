@@ -55,41 +55,6 @@ rules:
         how: "ruleset: main protection requires a pull request"
     scope: core
     paths: ["**"]
-  - id: GIT-003
-    statement: "Agents merge a PR only as the working mode allows: in auto mode an agent merges its own once it is ready; in review mode, only when the owner says so for that PR. Agents never merge a release PR, and a change to the hard limits merges only on the owner's yes for that PR."
-    why: "The owner asked for auto mode by default, where the agent merges its own PRs, with an easy way back to review mode, and kept releases his (ADR-0035); he then chose to keep his yes only for changes to the hard limits (\"Yes only for the floor (Recommended)\", 2026-11-29), and to count the asks before making a repo public among them (\"Yes, add it (Recommended)\"). That nobody force-pushes or deletes main is GIT-006, which he adopted on 2026-11-30, and that his yes holds while the PR's own change to the hard limits stays as he saw it (ADR-0100) is proposal GIT-008, both moved out of this rule on 2026-11-29 by his policy (ADR-0090 decision 17)."
-    layer: owner
-    basis: preference
-    status: accepted
-    strength: must
-    origin:
-      - part: "Agents merge PRs by working mode: in auto mode, the agent merges its own"
-        by: owner
-        words: "Can default to a mode where you just keep doing what needs to be done- so I don't have to approve things and I don't have to merge PRs- you do it all?"
-        said: "2026-11-08, kit session 90a76337"
-      - part: "In review mode, an agent merges only when the owner says so for that PR"
-        by: owner
-        words: "Make it easy for me to switch back to whatever \"mode\" you want to call what we've been doing recently"
-        said: "2026-11-08, kit session 90a76337"
-      - part: "Never a release PR"
-        by: owner
-        words: "I do wish for you to not automatically complete/merge release PRs. I wish to maintain control of releases."
-        said: "2026-11-08, kit session 90a76337"
-      - part: "Agents never merge the release PR"
-        by: owner
-        words: "DO NOT MERGE THE RELEASE PR"
-        said: "2026-11-09, kit session 90a76337"
-      - part: "A change to the hard limits merges only on the owner's yes for that PR"
-        by: agent
-        words: "Yes only for the floor (Recommended)"
-        approved: "2026-11-29, kit session 90a76337"
-    sources: ["owner, 2026-11-08", "owner, 2026-11-09", "owner, 2026-11-29", "ADR-0007", "ADR-0010", "ADR-0035", "ADR-0100"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "merging by mode, backed in review mode by the gh pr merge ask rule Set-AgentMode.ps1 adds to .claude/settings.local.json; finish-work step 5 checks that a PR isn't a release PR (its branch doesn't start with release-please--) before any merge, and no CI check stops an agent's merge. The main protection ruleset, which blocks force-pushes and deletion of main (GIT-006), stays as configuration under the hard limits"
-    scope: core
-    paths: ["**"]
   - id: GIT-004
     statement: "Commit subjects and PR titles are Conventional Commits, with type feat, fix, docs, style, refactor, perf, test, build, ci, chore or revert; ! or BREAKING CHANGE marks a major change. git revert's own 'Revert \"<subject>\"' form is accepted when the reverted subject is."
     why: "Commit types drive automatic versions (ADR-0019), and the merge commit message is the PR title (ADR-0022). Agents wrote the rule; the owner adopted it as his own on 2026-11-29."

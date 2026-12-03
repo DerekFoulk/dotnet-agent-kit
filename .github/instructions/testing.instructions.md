@@ -6,3 +6,4 @@ applyTo: '**'
 # Testing
 
 - TST-001 (must): Write the tests first, before the code they exercise: they fail at first, then write the code under test until they pass.
+- TST-002 (must): Every plan includes a test list; turn one item at a time into a failing test, never the whole list up front.
