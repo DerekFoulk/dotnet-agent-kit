@@ -88,6 +88,19 @@ Describe 'Dependabot configuration' {
         @($nuget[0]['groups'][$Group]['patterns']) | Should -Be $Patterns
     }
 
+    # The CodeQL action fails a workflow whose steps use it at different versions, so Dependabot's separate PRs for
+    # init, analyze and upload-sarif each failed CI (PRs 173, 174 and 175). One group moves them in one PR.
+    It 'moves every github/codeql-action step together, in <Path>''s GitHub Actions updates' -ForEach @(
+        @{ Path = '.github/dependabot.yml' }, @{ Path = 'templates/app/.github/dependabot.yml' }
+    ) {
+        $actions = @(Get-Update $Path | Where-Object { $_['package-ecosystem'] -eq 'github-actions' })
+
+        $actions.Count | Should -Be 1
+        $actions[0].ContainsKey('groups') | Should -BeTrue -Because 'the CodeQL action steps need a group'
+        $codeql = @($actions[0]['groups'].Values | Where-Object { @($_['patterns']) -contains 'github/codeql-action*' })
+        $codeql.Count | Should -Be 1 -Because 'one group names github/codeql-action*'
+    }
+
     # GAP-022: an app's .kit holds a copy of the kit's Directory.Packages.props and the code shape tool's project, which
     # the kit manages and the sync replaces. A Dependabot PR there would edit a kit-managed file, so the app's NuGet
     # updates leave .kit out; the kit's own release moves those versions.
