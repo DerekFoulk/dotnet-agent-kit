@@ -4,7 +4,7 @@ A versioned engineering method for .NET apps built with coding agents. It gives 
 
 Work in progress (v0.1, not yet released).
 
-This repo is public so its CI, and the CI of any public app that uses it, runs free (ADR-0031). It isn't licensed for reuse: all rights reserved. A few files are based on the .NET projects' MIT-licensed work; their notices are in `THIRD-PARTY-NOTICES.md`.
+This repo is public so its CI, and the CI of any public app that uses it, runs free (ADR-0031). It isn't licensed for reuse: all rights reserved. A few files are based on the .NET projects' MIT-licensed work, and the rules quote short passages from Microsoft Learn, the W3C, OWASP and others; their notices, with each quoted work's title, author, source and license, are in `THIRD-PARTY-NOTICES.md` (ADR-0094).
 
 **On this page:** [What it is](#what-it-is) · [Who it's for](#who-its-for) · [Why use it](#why-use-it) · [How a task flows](#how-a-task-flows) · [Where mistakes are caught](#where-mistakes-are-caught) · [Whose rules win](#whose-rules-win) · [Three sources of a recommendation](#three-sources-of-a-recommendation) · [Learn more](#learn-more) · then the reference, from [Set up a machine](#set-up-a-machine) on.
 
@@ -45,7 +45,7 @@ It also creates app repos: `New-KitApp` makes a GitHub repo with the kit's build
 ## Who it's for
 
 - **A .NET developer who works with a coding agent**, and wants the agent's work held to the bar they'd hold their own: test-first, zero warnings, reviewed, with every choice traceable.
-- **Apps built as one deployable app**: a web API, a Blazor app, a MAUI or desktop app, with modules that can become services later (ARC-001).
+- **Apps built as one deployable app**: a web API, a Blazor app, a MAUI or desktop app, with modules that can become services later (proposal ARC-001).
 - **On GitHub, with PowerShell 7.6 and the .NET SDK**: the checks are PowerShell scripts and GitHub Actions workflows, and the merge rules are a GitHub ruleset.
 
 It started as its owner's own method, and its rules still carry his choices: see [Three sources of a recommendation](#three-sources-of-a-recommendation) for how that is changing. Until it has a license, you may read it but not reuse it.
@@ -65,7 +65,7 @@ Every task runs through the same steps, in order (`AGENTS.md`, "How to work"). T
 ```mermaid
 flowchart TD
     accTitle: How one task flows
-    accDescr: The agent plans the task with a test list, and the reviewer agent reviews a non-trivial plan. In review mode the owner approves a non-trivial plan. Then for each item on the test list the agent commits a failing test, marked red, and the change that makes every test pass, marked green, and refactors. When the list is empty it runs every check, the reviewer agent reviews the branch until a round finds nothing blocking or should-fix, and it opens a pull request. CI runs, and the ruleset holds the merge until CI passes. In auto mode the agent merges; in review mode the owner does. A change to the guardrails needs the owner's yes, and release pull requests are always the owner's.
+    accDescr: The agent plans the task with a test list, and the reviewer agent reviews a non-trivial plan. In review mode the owner approves a non-trivial plan. Then for each item on the test list the agent commits a failing test, marked red, and the change that makes every test pass, marked green, and refactors. When the list is empty it runs every check, the reviewer agent reviews the branch until a round finds nothing blocking or should-fix, or for three rounds, after which the owner decides what's still open, and it opens a pull request. CI runs, and the ruleset holds the merge until CI passes; the agent doesn't wait for mutation testing. In auto mode the agent merges; in review mode the owner does. A change to the hard limits needs the owner's yes, another guardrail change merges with its undo posted on the pull request, and release pull requests are always the owner's.
     P["Plan: goal, files, test list,<br/>the five Well-Architected pillars"] --> PR{"Non-trivial?"}
     PR -- yes --> RV1["Reviewer agent reviews the plan"]
     PR -- no --> RED
@@ -82,18 +82,20 @@ flowchart TD
     RV2 -- "blocking or should-fix" --> FIX["Fix test-first, or answer with a reason"]
     FIX --> CHK
     RV2 -- "clean round" --> OPEN["Open the PR from the template"]
+    RV2 -- "third round" --> OWN["The owner decides what's still open"]
+    OWN --> OPEN
     OPEN --> CI["CI: required checks"]
     CI -- red --> FIX
     CI -- "green: the ruleset lets it merge" --> WHO{"Who merges"}
     WHO -- "auto mode" --> AM["The agent, with a merge commit"]
-    WHO -- "review mode, or a guardrail change" --> OM["The owner, or the agent on his yes for that commit"]
+    WHO -- "review mode, or a change to the hard limits" --> OM["The owner, or the agent on his yes"]
     WHO -- "a release PR" --> REL["Only the owner"]
 ```
 
 - **Plan.** The goal, the files it touches and a **test list**: the behaviors to cover. The plan covers the five pillars of the [Azure Well-Architected Framework](https://learn.microsoft.com/azure/well-architected/) (reliability, security, cost, operational excellence, performance), plus accessibility, data and docs.
 - **Red, green, refactor.** One item from the test list becomes a failing test, committed with `TDD: red` as a trailer (a `Key: value` line at the end of the commit message, which git can read back); the change that makes the whole suite pass is committed with `TDD: green`. CI checks the order.
-- **Review.** A read-only reviewer agent (`.claude/agents/reviewer.md`, ADR-0067) that hasn't seen the work reviews the branch against `docs/code-review.md`. Reviews end at the first round with nothing blocking or should-fix.
-- **Merge.** GitHub's ruleset on `main` holds the merge until the required checks pass, and allows merge commits only. Who merges depends on the **working mode** (ADR-0035): in **auto**, the default, the agent merges its own PR once CI passes and the review is clean; in **review**, the owner approves plans and merges. A change to the **guardrails**, the files and settings that hold these limits (such as the working modes, the permission rules, the review instructions, a ruleset or a weakened check; `AGENTS.md`, "Working modes", has the full list), needs the owner's yes in either mode, and releases are always the owner's. See [Working modes](#working-modes).
+- **Review.** A read-only reviewer agent (`.claude/agents/reviewer.md`, ADR-0067) that hasn't seen the work reviews the branch against `docs/code-review.md`. Reviews end at the first round with nothing blocking or should-fix, or after the third round, when the owner decides what's still open.
+- **Merge.** GitHub's ruleset on `main` holds the merge until the required checks pass, and allows merge commits only. Who merges depends on the **working mode** (ADR-0035): in **auto**, the default, the agent merges its own PR once CI passes (mutation testing aside) and the review is clean; in **review**, the owner approves plans and merges. A change to the **guardrails**, the files and settings that hold these limits (such as the working modes, the permission rules, the review instructions or a weakened check), merges in auto mode with its undo posted on the PR. A change to **the hard limits** (secrets, main's protection, releases, money and cloud, deletions, installs, making a repo public, and what enforces them; `AGENTS.md`, "Working modes", has the full list) needs the owner's yes in either mode, and releases are always the owner's. See [Working modes](#working-modes).
 
 ## Where mistakes are caught
 
@@ -102,7 +104,7 @@ Each kind of mistake has a place where a tool stops it, as early as it can be se
 ```mermaid
 flowchart TB
     accTitle: Where mistakes are caught
-    accDescr: While writing, the build treats every warning as an error and runs the analyzers. At commit, a git hook rejects a subject that isn't a Conventional Commit. Before the pull request, the agent runs every check and the reviewer agent reviews the branch. On the pull request, CI runs the build, tests, coverage, secret scan, CodeQL and the kit's checks as required checks, and mutation and performance runs that aren't required but are answered before merging. At merge, the ruleset requires the required checks, resolved review threads and clean code scanning. After merge, the nightly mutation and performance runs, OpenSSF Scorecard and Dependabot keep watching.
+    accDescr: While writing, the build treats every warning as an error and runs the analyzers. At commit, a git hook rejects a subject that isn't a Conventional Commit. Before the pull request, the agent runs every check and the reviewer agent reviews the branch. On the pull request, CI runs the build, tests, coverage, secret scan, CodeQL and the kit's checks as required checks, and performance runs that aren't required but are answered before merging, and mutation runs that don't hold a merge: a red one becomes a fix. At merge, the ruleset requires the required checks, resolved review threads and clean code scanning. After merge, the nightly mutation and performance runs, OpenSSF Scorecard and Dependabot keep watching.
     W["While writing<br/>warnings are errors,<br/>analyzers, banned APIs"] --> C["At commit<br/>git hook:<br/>Conventional Commits"]
     C --> B["Before the PR<br/>every check locally,<br/>reviewer agent"]
     B --> PRC["On the PR<br/>required: build, tests, coverage,<br/>secret scan, CodeQL, kit checks<br/>not required: mutation, performance"]
@@ -117,7 +119,7 @@ flowchart TB
 
 | Who | Does | Example |
 |---|---|---|
-| **The owner** (the developer who owns the repo: the kit's owner, for the kit; you, for your app) | Decides: accepts ADRs and rules, picks the working mode, says yes to guardrail changes and spending, merges releases. Signs in; no agent handles credentials | Approves an ADR choosing the database |
+| **The owner** (the developer who owns the repo: the kit's owner, for the kit; you, for your app) | Decides: accepts ADRs and rules, picks the working mode, says yes to changes to the hard limits and to spending, merges releases. Signs in; no agent handles credentials | Approves an ADR choosing the database |
 | **The agent** | Plans, writes each test first, runs the checks, opens the PR, answers each review finding with evidence, and merges its own PR in auto mode | Commits a failing test for "reject an empty title", then the fix |
 | **The reviewer agent** | Reviews each non-trivial plan, and each branch before its PR opens, read-only, against `docs/code-review.md`; ranks each finding Blocking, Should fix or Consider | Finds a test that would pass even if the code were wrong |
 | **Your machine** | The build (warnings as errors, analyzers), the commit hook, and every check script, run before pushing | Rejects the commit subject "fixed stuff" |
@@ -126,18 +128,20 @@ flowchart TB
 
 ## Whose rules win
 
-When two rules disagree, the higher layer wins. This is a summary; `AGENTS.md`, "Whose rules win", is the source. Each rule's `layer` field says which layer it belongs to.
+When two rules disagree, the higher layer wins. This is a summary; `AGENTS.md`, "Whose rules win", is the source. A rule's `layer` field says which of the kit's two layers it belongs to: `owner` for the kit defaults, `outside` for the quoted authorities. A developer's own preferences live in their own file, outside the kit (`docs/preferences.md`).
 
 ```mermaid
 flowchart TB
     accTitle: Whose rules win
-    accDescr: Three layers, from strongest to weakest. First the floor, legal, safety, security, privacy and license compliance, which is never overridden. Second the owner, what the owner stated or ratified, including accepted ADRs. Third outside authorities such as Microsoft Learn, the Azure Well-Architected Framework and OWASP, where the more specific source wins and a real conflict goes to an ADR.
-    F["1 · Floor<br/>legal, safety, security, privacy, licenses<br/>never overridden"]
-    O["2 · Owner<br/>what the owner stated or ratified,<br/>including accepted ADRs"]
-    A["3 · Outside authorities<br/>Microsoft Learn, Well-Architected, OWASP, W3C<br/>the more specific wins; a real conflict gets an ADR"]
-    F -- "outranks" --> O
-    O -- "outranks" --> A
+    accDescr: Three layers, from strongest to weakest. First a developer's own preferences, personal or team, which can make any rule below stricter or looser, with a reason for loosening. Second the kit defaults, the rules the owner adopted, each with its origin: his own words, or an agent's text he approved. Third outside authorities such as Microsoft Learn, the Azure Well-Architected Framework and OWASP, quoted word for word at their own strength, where the more specific source wins and a real conflict goes to an ADR.
+    P["1 · A developer's own preferences<br/>personal or team; stricter or looser,<br/>with a reason for looser"]
+    K["2 · Kit defaults<br/>what the owner adopted, each with its origin:<br/>his words, or an agent's text he approved"]
+    A["3 · Outside authorities<br/>Microsoft Learn, Well-Architected, OWASP, W3C, quoted<br/>the more specific wins; a real conflict gets an ADR"]
+    P -- "outranks" --> K
+    K -- "outranks" --> A
 ```
+
+Whatever the layer, the hard limits and "Always ask" in `AGENTS.md` still bind every agent. An agent's proposal isn't a rule: proposals live in [`docs/proposals/`](docs/proposals/), with no checks, until the owner adopts one.
 
 A rule's `basis` says why it exists, which is a separate question from its layer:
 
@@ -149,7 +153,7 @@ A rule's `basis` says why it exists, which is a separate question from its layer
 Who counts as an authority is ADR-0063's call: Microsoft, standards bodies (the W3C, OWASP, OpenSSF, the IETF) and the vendors of the tools the kit uses. A person's book or blog (Martin Fowler, Robert C. Martin) can back the owner's choice, but a rule resting on one alone is a preference. Two checks hold the form of this in CI:
 
 - `tools/Test-RuleSources.ps1` fails a rule with no source, an `authority` rule that cites no URL, and a `preference` rule that cites neither the owner nor an ADR (ADR-0063).
-- `tools/Build-AuthoritiesPage.ps1 -Check` fails a cited page whose publisher isn't classed, an `authority` rule that cites no page from an authority or a tool's own vendor (ADR-0073), and a stale [`docs/authorities.md`](docs/authorities.md), the generated list of every source the rules cite, by publisher.
+- `tools/Build-AuthoritiesPage.ps1 -Check` fails a cited page whose publisher isn't classed, an `authority` rule that cites no page from an authority or a tool's own vendor (ADR-0073), and a stale [`docs/authorities.md`](docs/authorities.md), the generated list of every source the rules cite, by publisher. It also fails a stored quote whose work has no license in `docs/authorities.yml`, and a stale quotes block in `THIRD-PARTY-NOTICES.md`, which credits each quoted work (ADR-0094).
 
 Whether a rule says only what its source says is still a reviewer's question: no tool reads the pages.
 
@@ -165,7 +169,7 @@ When an agent recommends something, such as a database, a test library or a host
 | **Your own preference** | Whatever you've chosen for your own work | "Your preference", from your own preferences file. It's yours alone, kept out of the kit's rules, so it never reaches another developer as if it were guidance |
 | **The agent** | Its own judgment, when neither of the others decides | "The agent's", with its reason. It stays proposed until you accept it |
 
-Among the options a rule allows, the default comes from your preference first, then the authority's, then the agent's. An authority's pick that's Paid is shown but not made the default. ARC-012 still sets the limits: the industry-standard option while it's free for the app, within the app's monthly budget ($0 unless the intake set one), and spending money needs the owner's OK. Prices and free-tier limits are facts with a source (a URL and a date), separate from all three.
+Among the options a rule allows, the default comes from your preference first, then the authority's, then the agent's. An authority's pick that's Paid is shown but not made the default. ARC-012 still sets the limits: the industry-standard option while it's free for the app, within the app's monthly budget ($0 unless the intake set one), and spending money needs the owner's OK. ARC-025 keeps every paid option listed with its estimated price. Prices and free-tier limits are facts with a source (a URL and a date), separate from all three.
 
 ```mermaid
 flowchart TD
@@ -246,7 +250,7 @@ The exit code is 0 when every required tool is ready and 1 otherwise, so agents 
 
 ## Standards and decisions
 
-- **`docs/standards/`**: one file per topic. Each rule sits in the file's YAML front matter with its `id`, `statement`, `why`, `layer` (floor, owner or outside), `basis` (authority: an outside source sets it, cited by URL; or preference: the owner's own choice), `status` (proposed, accepted or retired), `sources` and `enforcement`: a list of parts, each a `gate` (a tool fails the change) or `advisory` (a person, an agent or code review checks it), in the kit, in apps or both (ADR-0063). A `proposed` rule isn't in force until the owner accepts it.
+- **`docs/standards/`**: one file per topic. Each rule sits in the file's YAML front matter with its `id`, `statement`, `why`, `layer` (owner, the kit defaults, or outside, the quoted authorities), `basis` (authority: an outside source sets it, cited by URL; or preference: a kit default the owner adopted, with an `origin` that says where each part came from: his own words, or an agent's text he approved; or agent: how an AI agent behaves, the owner's too and ranked with the kit defaults, only in `docs/standards/agent-rules.md`, always with an `origin`; ADR-0103), `status` (accepted or retired), `strength` (must, should or consider, from the source's own words; ADR-0090), `when` (the conditions about the app it holds under, from `conditions.yml`), `sources` and `enforcement`: a list of parts, each a `gate` (a tool fails the change) or `advisory` (a person, an agent or code review checks it), in the kit, in apps or both (ADR-0063). An authority rule is in force at its page's strength; a rule the kit adds starts at `should`, and only the owner makes one a `must`, which `ratified` or his words in its `origin` record (ADR-0090 decision 17). An agent's proposal isn't a rule: it lives in `docs/proposals/`, with no checks, until the owner adopts it. A check script that judges an app's code (`Test-CodeShape`, `Test-EmptyProjects`, `Test-TestMatrix`, `Test-SafeMigrations`, `Test-Runbook`, and `Get-UiProject`'s reference check) reports a `should` rule's findings as warnings on the pull request and passes, fails on a `must` rule's, and skips a rule the app's profile rules out, with no code change when a strength moves. The other gates of `should` rules warn too, the kit's own included (ADR-0090 decision 13): a build diagnostic whose deciding rule is a `should` rule that lists it in `diagnostics` stays a warning (a kit rule decides over an authority's), through a generated block in `Directory.Build.props`; a failed test whose `Rule` traits or Pester tags name only `should` rules is a warning, through `Test-TestReport.ps1` and `Invoke-KitTests.ps1`; and so is a failed SBOM step. A diagnostic or test that a `must` rule enforces too still fails, and before a pull request is done every warning is fixed or labelled (DOD-001).
 - **`docs/adr/`**: Architecture Decision Records. ADR numbers match the brief's decision numbers (D8 is ADR-0008). New ones start from `docs/adr/0000-template.md`.
 - **`docs/quality/scorecard.md`**: the quality scorecard. It says what a "perfect" .NET app looks like, area by area (architecture, tests, security, API design and the rest), which rules cover each area, how many of them a tool checks, and the open gaps, each with an id a later PR can close (ADR-0034).
 - **`docs/authorities.md`** lists every source the rules cite, by publisher; it's generated from the rules and `docs/authorities.yml` (ADR-0073). **`docs/sources.md`** lists practitioner sources. **`docs/corrections-log.md`** records owner corrections and what each became.
@@ -255,7 +259,7 @@ Four checks keep these honest. Each exits 0 when clean and 1 otherwise:
 
 ```powershell
 ./tools/Test-RuleSources.ps1          # every rule has a valid source (owner + date, ADR, or URL + retrieval date) and an enforcement
-./tools/Build-AuthoritiesPage.ps1 -Check  # every cited page's publisher is classed, and docs/authorities.md is current (ADR-0073)
+./tools/Build-AuthoritiesPage.ps1 -Check  # every cited page's publisher is classed, every quoted work has its license, and both generated blocks are current (ADR-0073, ADR-0094)
 ./tools/Test-Scorecard.ps1            # every rule in force has a quality area, and the scorecard's table matches the rules
 ./tools/Test-AdrSections.ps1          # every ADR has its required sections and at least two options with trade-offs
 ```
@@ -274,7 +278,7 @@ After changing a rule or a scorecard area, run `./tools/Test-Scorecard.ps1 -Upda
 | `.claude/skills/*/SKILL.md` | Claude Code, Visual Studio, VS Code | Hand; the curated .NET skills are copied unchanged from dotnet/skills by `Update-DotnetSkills.ps1` (`docs/dotnet-skills.md`) |
 | `.claude/agents/reviewer.md` | Claude Code: the independent reviewer (DOD-003, ADR-0067) | Hand |
 | `docs/code-review.md` | The reviewer agent; Copilot code review too, when the owner asks for one, through the generated `.github/instructions/code-review.instructions.md` | Hand |
-| `.claude/settings.json` | Claude Code: permissions | Hand, owner-approved |
+| `.claude/settings.json` | Claude Code: only its `$schema`, since the owner removed every permission rule and the command guard (ADR-0102); allows come back as needed, after testing | Hand, owner-approved |
 | `.agent-mode`, `.claude/settings.local.json` (gitignored) | Every agent; Claude Code | `Set-AgentMode.ps1` ("Working modes") |
 | `.mcp.json`, `.vscode/mcp.json` | Claude Code and Visual Studio; VS Code | Hand |
 
@@ -287,7 +291,7 @@ The generated files carry only **accepted** rules. After editing a standard or `
 
 Two things need a one-time step per user:
 - **Visual Studio:** it loads the instruction files only when an option is ticked. Microsoft's docs place it under Tools > Options > All Settings > GitHub > Copilot > Copilot Chat: "Enable custom instructions to be loaded from .github/copilot-instructions.md files and added to requests".
-- **Claude Code:** it asks once before connecting to the Microsoft Learn server in `.mcp.json`. Its permission allow rules apply only after you trust the folder.
+- **Claude Code:** it asks once before connecting to the Microsoft Learn server in `.mcp.json`. The kit's `.claude/settings.json` holds no permission rules (ADR-0102), so what Claude Code prompts for is your permission mode's call.
 
 ### Working modes
 
@@ -297,8 +301,8 @@ Agents work in **auto** mode unless you switch to **review** (ADR-0035):
 |---|---|---|
 | Plans | The agent posts its plan and builds it | You approve each non-trivial plan first |
 | Packages | The agent adds one when the kit's sources name it, and says so in the PR | The agent asks you first |
-| CI and repo settings | The agent goes ahead, except for removing or weakening a check, changing a ruleset, branch protection or the merge settings, or turning off Dependabot alerts or security updates | The agent asks you first |
-| Merging | The agent merges its own PR once CI passes and the reviewer agent's findings are answered, and Dependabot's patch and minor updates of NuGet packages, .NET tools and the SDK (ADR-0041). A PR that changes the guardrails merges on your yes, given in the chat for its head commit; a major, a 0.x package or Actions bump, and a release PR are yours | You merge, or tell the agent to for that PR |
+| CI and repo settings | The agent goes ahead, except for removing or weakening a required check or a secret scan, changing a ruleset, branch protection or the merge settings, or turning off Dependabot alerts or security updates | The agent asks you first |
+| Merging | The agent merges its own PR once CI passes (mutation testing aside) and the reviewer agent's findings are answered, and Dependabot's patch and minor updates of NuGet packages, .NET tools and the SDK (ADR-0041). A PR that changes the hard limits (secrets, main's protection, releases, money and cloud, deletions, installs, making a repo public, and what enforces them) merges on your yes, given in the chat; another guardrail change merges with its undo on the PR; a major, a 0.x package or Actions bump, and a release PR are yours | You merge, or tell the agent to for that PR |
 | "Won't fix" on a review finding | The agent decides, and gives the reason | You decide |
 
 In both modes, the agent asks before:
@@ -306,11 +310,11 @@ In both modes, the agent asks before:
 - deleting or rewriting anything;
 - creating an app repo, or making something public;
 - adding a connector, or installing software;
-- changing a ruleset, branch protection or merge settings, turning off Dependabot alerts or security updates, or removing or weakening a CI check;
+- changing a ruleset, branch protection or merge settings, turning off Dependabot alerts or security updates, or removing or weakening a required CI check or a secret scan;
 - switching the mode;
 - anything else that can't be undone.
 
-It never merges a release PR or publishes a release: releases are yours. Secrets and sign-in stay yours. Claude Code prompts for the common forms of these, and the rest rests on the agent's instructions (`AGENTS.md`, "Always ask").
+It never merges a release PR or publishes a release: releases are yours. Secrets and sign-in stay yours. No Claude Code permission rule prompts for these (ADR-0102): GitHub's rulesets block force-pushing or deleting `main` and moving or deleting a release tag, and the rest rests on the agent's instructions (`AGENTS.md`, "Always ask").
 
 This is the kit's own "auto mode", not Claude Code's permission mode of the same name, which you set in Claude Code itself.
 
@@ -328,18 +332,18 @@ The mode is yours alone. Review mode writes `review` to `.agent-mode`, which eve
 
 | Workflow | What it checks |
 |---|---|
-| `dotnet-ci.reusable.yml` | Locked restore with NuGet audit, a zero-warning build (`-warnaserror`), a format check, tests with coverage (browser and accessibility tests too: for a project that uses Playwright, its Chromium is installed first, ADR-0061), the coverage gate (TST-004), deprecated packages, empty projects (ARC-009), package licenses (each locked package's license against `tools/package-licenses.json` and the repo's `.config/package-licenses.json`, which also marks a repo commercial; SEC-005, ADR-0079), the code shape check (CRF-011) and the duplicate code check (CRF-003, which downloads PMD and needs the runner's Java), then uploads an SBOM (software bill of materials: every package the build ships, with its version and licence) as the `sbom` artifact, in CycloneDX JSON, with test and benchmarks projects left out and build-only packages marked `excluded` (SUP-009, ADR-0055, ADR-0062). An app with MAUI or desktop (UI) projects also builds them on Windows and macOS, and its code shape, duplicate code and SBOM steps run on the Windows leg, since Linux can't evaluate those projects; the tests stay on Linux (ARC-010, ADR-0059). Windows and macOS runners are free on a public repo; a private one pays for them, macOS at a multiple of the Linux rate. It also runs a gitleaks secret scan of every commit HEAD reaches: on a pull request, main's history and the PR's commits (ADR-0024) |
+| `dotnet-ci.reusable.yml` | Locked restore with NuGet audit, a zero-warning build (`-warnaserror`), a format check, tests with coverage (browser and accessibility tests too: for a project that uses Playwright, its Chromium is installed first, ADR-0061), the coverage gate (TST-004), deprecated packages, empty projects (ARC-009), package licenses (each locked package's license against `tools/package-licenses.json` and the repo's `.config/package-licenses.json`, which also marks a repo commercial; proposal SEC-005, ADR-0079), the code shape check (CRF-011) and the duplicate code check (CRF-003, which downloads PMD and needs the runner's Java), then uploads an SBOM (software bill of materials: every package the build ships, with its version and licence) as the `sbom` artifact, in CycloneDX JSON, with test and benchmarks projects left out and build-only packages marked `excluded` (SUP-009, ADR-0055, ADR-0062). An app with MAUI or desktop (UI) projects also builds them on Windows and macOS, and its code shape, duplicate code and SBOM steps run on the Windows leg, since Linux can't evaluate those projects; the tests stay on Linux (ARC-010, ADR-0059). Windows and macOS runners are free on a public repo; a private one pays for them, macOS at a multiple of the Linux rate. It also runs a gitleaks secret scan of every commit HEAD reaches: on a pull request, main's history and the PR's commits (ADR-0024) |
 | `codeql.reusable.yml` | CodeQL code scanning of the GitHub Actions workflows, and of the C# once there is some, with no build (ADR-0036). Results go to the repo's Security tab. In the kit, the ruleset's code scanning rule blocks a merge on its results (see "GitHub settings on this repo"), and every public app `New-KitApp` creates gets the same rule |
-| `kit-checks.reusable.yml` | All Pester tests, rule sources, the quality scorecard, ADR sections, the architecture diagram (`docs/architecture/modules.md`, ARC-013), generated-file drift, the authorities page (`docs/authorities.md`), and on pull requests the commit subjects and red→green order (the branch's own commits) |
+| `kit-checks.reusable.yml` | All Pester tests, rule sources, the quality scorecard, ADR sections, the architecture diagram (`docs/architecture/modules.md`, ARC-021), generated-file drift, the authorities page (`docs/authorities.md`), and on pull requests the commit subjects and red→green order (the branch's own commits) |
 | `pr-title.yml` | The PR title is a Conventional Commit. It also runs when the PR is edited, because the title becomes the merge commit's subject |
 
 Three more workflows act rather than check:
 
 | Workflow | What it does |
 |---|---|
-| `release.yml` | On every push to `main`, release-please keeps a release PR open with the next version and its notes; merging that PR tags `vX.Y.Z` (ADR-0022) |
-| `dependabot-lockfiles.yml` | On Dependabot's NuGet PRs, refreshes every lock file (Dependabot misses the ones that get a package through a project reference) and pushes them as a `chore(deps)` commit. On its PMD PRs, downloads the new release zip and its signature, checks the signature with gpg against PMD's release key pinned in `.config/pmd`, and pins the zip's SHA-256, which must equal GitHub's digest for it, the same way (ADR-0060) |
-| `nuget-trust.yml` | Daily, compares the nuget.org certificates `nuget.config` trusts with the ones nuget.org's service index announces (`tools/Test-NuGetTrustedSigners.ps1`), and opens an issue when they differ, so the kit runs `dotnet nuget trust sync nuget.org` before a restore fails (SUP-012, ADR-0066). On a pull request that changes it or `nuget.config` it only runs the check |
+| `release.yml` | On every push to `main`, release-please, through `release-please.reusable.yml`, keeps a release PR open with the next version and its notes; merging that PR tags `vX.Y.Z` (ADR-0022). Each release takes the Semantic Versioning number its Conventional Commits earn: before 1.0.0, a `feat` or a breaking change bumps the minor, and any other commit, `fix`, `chore` or `docs`, the patch; from 1.0.0 on, a breaking change bumps the major. 1.0.0 itself is the owner's call: a commit with a `Release-As: 1.0.0` footer, never `release-as` in the config, which every app shares (ADR-0096). Every app runs the same job |
+| `dependabot-lockfiles.yml` | On Dependabot's NuGet PRs, refreshes every lock file (Dependabot misses the ones that get a package through a project reference) and pushes them as a `chore(deps)` commit, through `dependabot-lockfiles.reusable.yml`, which every app's copy calls too (ADR-0032). On its PMD PRs, downloads the new release zip and its signature, checks the signature with gpg against PMD's release key pinned in `.config/pmd`, and pins the zip's SHA-256, which must equal GitHub's digest for it, the same way (ADR-0060) |
+| `nuget-trust.yml` | Daily, compares the nuget.org certificates `nuget.config` trusts with the ones nuget.org's service index announces (`tools/Test-NuGetTrustedSigners.ps1`), and opens an issue when they differ, so the kit runs `dotnet nuget trust sync nuget.org` before a restore fails (proposal SUP-012, ADR-0066). On a pull request that changes it or `nuget.config` it only runs the check |
 
 `performance.yml` runs the sample's BenchmarkDotNet benchmarks and its Locust load test through `performance.reusable.yml`, each against the budget beside it, nightly, on demand and on every pull request (TST-009, ADR-0062). Shared runners vary, so it isn't a required check; a red run is a finding to answer before merging, and its `benchmark-results` and `load-test-results` artifacts hold the measured numbers. An app runs the same workflow nightly from `templates/app/.github/workflows/performance.yml`.
 
@@ -405,8 +409,12 @@ jobs:
 | `codeql.reusable.yml` | CodeQL code scanning of the workflows, and the C# once there is some. Skipped on a private app |
 | `secret-scan.reusable.yml` | Not a required check: from the app's `secret-scan.yml`, the gitleaks scan of every push to a branch other than `main` and every tag push (ADR-0024). On a private app each run uses about a minute of the account's Actions allowance ($0.006 a minute beyond it, ADR-0024). An app made before `secret-scan.yml` joined the template adds it by hand ("WorkflowByHand") |
 | `scorecard.reusable.yml` | Not a pull request check: OpenSSF Scorecard on `main` and weekly, from the app's `scorecard.yml`, publishing the score. Skipped on a private app, where the action publishes nothing and code scanning needs a paid licence. An app made before `scorecard.yml` joined the template adds it by hand ("WorkflowByHand") |
-| `app-checks.reusable.yml` | On pull requests: the PR title, the commit subjects and red→green order. Always: ADR sections, when the app has `docs/adr`, the runbook, `docs/runbook.md` (OPS-004), which fails when it's missing, the architecture diagram, `docs/architecture/modules.md` (ARC-013), which fails when it's missing or empty, and every EF Core migration's `Up`, which mustn't drop or rename what the running version uses without a reason (DAT-003). Called from any other event, it fails rather than pass having checked nothing |
+| `app-checks.reusable.yml` | On pull requests: the PR title, the commit subjects and red→green order. Always: ADR sections, when the app has `docs/adr`, the runbook, `docs/runbook.md` (OPS-004), which fails when it's missing, the architecture diagram, `docs/architecture/modules.md` (ARC-021), which fails when it's missing or empty, and every EF Core migration's `Up`, which mustn't drop or rename what the running version uses without a reason (DAT-003). Called from any other event, it fails rather than pass having checked nothing |
+| `release-please.reusable.yml` | Not a check: from the app's `release.yml`, on every push to `main`, release-please keeps the app's release PR open, with the next version its Conventional Commits earn and its notes, and approves that PR's waiting CI runs; merging it tags `vX.Y.Z`, which MinVer builds take their version from. It reads the app's `release-please-config.json` (the kit's, which the sync keeps current) and `.release-please-manifest.json` (the app's own, from `0.0.0`, so the first release is `0.1.0`). An app made before `release.yml` joined the template adds it by hand ("WorkflowByHand"), and turns on "Allow GitHub Actions to create and approve pull requests" in its repo settings (Actions › General › Workflow permissions), which `New-KitApp` sets for new apps; without it, release-please can't open the release PR. On a private app, each push to `main` uses about two minutes of the account's Actions allowance ($0.006 a minute beyond it, ADR-0031) (ADR-0096) |
 | `kit-sync.reusable.yml` | Not a check: on Dependabot's kit-pin PR, brings the release's other kit-managed files into it (see "Keep an app current"). Called from anything but Dependabot's own GitHub Actions PR, it fails |
+| `dependabot-lockfiles.reusable.yml` | Not a check: from the app's `dependabot-lockfiles.yml`, on Dependabot's NuGet PRs, refreshes every lock file Dependabot missed (the ones that get a package through a project reference) and pushes them to the PR, then approves that commit's waiting CI runs (ADR-0032). `solution` is required. On Linux it restores the whole solution, so an app with MAUI or desktop projects can't use it yet (GAP-026). An app made before `dependabot-lockfiles.yml` joined the template adds it by hand ("WorkflowByHand") |
+
+`dotnet-ci.reusable.yml` and `app-checks.reusable.yml` also take an `app-bundle` input, which only the kit's own CI passes: its fresh-app jobs run these workflows on a freshly exported web-api app and blazor app, so a kit change that would break an app's required checks fails the kit first (ADR-0095). An app leaves it out.
 
 The gates assume the app has the kit's build files: `global.json` (SDK pin and the Microsoft Testing Platform runner), `Directory.Build.props` (warnings as errors, analyzers, lock files, NuGet audit), `Directory.Packages.props`, `.editorconfig` (with `THIRD-PARTY-NOTICES.md`, which carries its MIT notices), `.globalconfig`, `CodeMetricsConfig.txt` and `BannedSymbols.txt` (the craft checks, ADR-0043; without them the metric limits and bans do nothing), and a committed `packages.lock.json` per project. Without them, "locked restore" has no lock files to enforce. `New-KitApp` (PR D2) creates them, and the kit sync keeps them current (see "Keep an app current" below).
 
@@ -419,8 +427,9 @@ The gates assume the app has the kit's build files: `global.json` (SDK pin and t
 ```
 
 - The files come from a clean checkout of `-KitRef` (a temporary git worktree), never from your working tree, so an uncommitted edit can't reach an app.
-- The app gets the kit's build files, agent files, skills (except the kit-only `new-app` skill), code-review instructions, standards and commit hook unchanged, except that its `.claude/settings.json` leaves out the rules for kit scripts it doesn't get (such as `New-KitApp`); the checking scripts in `.kit/tools/`; the database guide, `docs/database-guide.md`; and its own `AGENTS.md`, `THIRD-PARTY-NOTICES.md`, `README.md`, `<Name>.slnx` (no projects yet), CI callers pinned to the kit commit, a Draft runbook (`docs/runbook.md`) to fill in before its first deployment, and a `.github/dependabot.yml` for its NuGet packages and the kit pin, rendered from `templates/app/`. Its agent rule files are generated during the export.
-- `Directory.Packages.props` keeps the kit's build and test packages and drops the ones in the `ItemGroup` labelled `Sample app`.
+- The app gets the kit's build files, agent files, skills (except the kit-only `new-app` skill), code-review instructions, standards and commit hook unchanged, except that its `.claude/settings.json` leaves out any rules for kit scripts it doesn't get (such as `New-KitApp`), and since ADR-0102 the kit's has none, so the app's holds only its `$schema`; the checking scripts in `.kit/tools/`; the database guide, `docs/database-guide.md`; and its own `AGENTS.md`, `THIRD-PARTY-NOTICES.md`, `README.md`, `<Name>.slnx` (no projects yet), CI and release callers pinned to the kit commit, the kit's `release-please-config.json` and a `.release-please-manifest.json` of its own at `0.0.0` (ADR-0096), a Draft runbook (`docs/runbook.md`) to fill in before its first deployment, and a `.github/dependabot.yml` for its NuGet packages and the kit pin, rendered from `templates/app/`. Its agent rule files are generated during the export.
+- `Directory.Packages.props` keeps the kit's build and test packages and the `Service defaults` group, and drops the ones in the `ItemGroup` labelled `Sample app`.
+- `.kit/templates/ServiceDefaults` holds the sample's ServiceDefaults project, which an app with a web project makes its own `src/<Name>.ServiceDefaults` from (ADR-0037). The sync keeps the template current; the app's copy is its own.
 - `.kit/manifest.json` records the kit version (the release tag on the commit, or `unreleased`) and commit, and the SHA-256 of every file the kit manages, taken over the text with LF line endings so it's the same on every checkout. The kit sync uses it to know what it may replace, and `appName` to export the app again. In `AGENTS.md` and `THIRD-PARTY-NOTICES.md`, only the block between `kit:begin` and `kit:end` is the kit's.
 - It refuses a folder that isn't empty, a name that isn't a dotted .NET name (or contains a Windows device name such as `Con`), and a ref that isn't a commit or tag, before writing anything. If it fails partway, it removes what it wrote.
 
@@ -439,7 +448,7 @@ Ask an agent in the chat for a new app. Its `new-app` skill asks you the intake 
 |---|---|
 | `-Intake` | Required: the intake answers, a JSON file the `new-app` skill writes, checked against `templates/app-intake.json` at `-KitRef`. No release has that file yet, so until one does, pass a `-KitRef` from after it was added |
 | `-RepoName` | The app name. Set it for a repo name a .NET namespace can't have, such as `contoso-orders` (GitHub allows letters, digits, `-`, `_` and `.`) |
-| `-KitRef` | The kit's newest release tag (`vX.Y.Z`). Until one exists, pass a kit commit or tag |
+| `-KitRef` | The kit's newest release tag (`vX.Y.Z`) in this clone, so run `git fetch origin` first to have the latest. Until one exists, pass a kit commit or tag |
 | `-Destination` | A folder named after the repo, next to the kit's folder |
 | `-Private` | Off: the repo is public, so its CI runs free on GitHub's standard runners (ADR-0033). Anyone can read a public app's code, history and PRs; with no license, nobody may reuse them. On GitHub Free, rulesets work only on public repos, so a private repo's ruleset may not hold; and whether a public app's holds isn't verified either, since it's added while the repo is still private. `New-KitApp` may then report success while `main` is unprotected, so on a new account, try a direct push to `main` in its first app (ADR-0033) |
 
@@ -451,14 +460,16 @@ It checks first, before changing anything: the app and repo names, an empty fold
 2. Writes the intake answers to `docs/app-profile.md`, which the app owns: the kit sync never changes it.
 3. Makes the first commit, `chore: start from dotnet-agent-kit <version>`, with the commit hook stored as executable for Linux and macOS.
 4. Creates the repo, private for now, with the kit's merge settings (`templates/github/repo.json`): merge commits only, titled with the PR title and an empty body, branches deleted after merging, no wiki.
-5. Pushes `main`.
-6. Adds the "main protection" ruleset (`templates/github/main-protection.json`), after the push so it doesn't reject it. It requires `dotnet / Build, test and package checks`, `dotnet / Secret scan (gitleaks)` and `app / App checks`, and every review thread resolved. It doesn't request Copilot code review: the reviewer agent reviews instead (ADR-0067).
-7. Turns on Dependabot alerts and security updates, so a known vulnerability gets its fix PR without waiting for the cooldown (ADR-0041). Turning alerts on also turns on the dependency graph, private repos included.
-8. Requires every GitHub Action in a workflow to be pinned to a full commit SHA (`templates/github/actions.json`, SUP-008).
-9. Unless `-Private` is set: makes it public only now, so a failure before this leaves a private repo, then turns on secret scanning and push protection, requires approval before any fork's PR runs (`templates/github/public.json`), and adds a "code scanning" ruleset that blocks a merge on a CodeQL error or a high security alert (`templates/github/code-scanning.json`, SEC-006). A private app doesn't run CodeQL, and a rule requiring it would block every merge, so it doesn't get that ruleset. Set "only collaborators can open issues" yourself in the repo's settings; GitHub has no API for it.
-10. Turns the commit hook on in the local copy.
+5. Lets GitHub Actions create and approve pull requests, so release-please can open the app's release PR with the workflow's own token, and keeps workflow tokens read-only by default (`templates/github/workflow-permissions.json`, ADR-0096). It comes before the push, which starts the first `release.yml` run. The setting is one checkbox, "Allow GitHub Actions to create and approve pull requests" (Settings › Actions › General › Workflow permissions), off by default on a new personal repo. Nothing approves or merges the release PR itself: what the release job approves is that PR's waiting CI runs, a different permission, and the release PR is the owner's to merge. Turning the setting off means giving release-please a GitHub App or personal access token instead, and the shared release job takes no token yet, so it also means changing `release.yml`; until then, no release PR opens. Turn it off before adding required approving reviews, since a workflow could otherwise approve a pull request to meet them. ADR-0096 ("Update (2026-11-27)") says what changes and which files.
+6. Pushes `main`.
+7. Adds the "main protection" ruleset (`templates/github/main-protection.json`), after the push so it doesn't reject it. It requires `dotnet / Build, test and package checks`, `dotnet / Secret scan (gitleaks)` and `app / App checks`, and every review thread resolved. It doesn't request Copilot code review: the reviewer agent reviews instead (ADR-0067).
+8. Adds the "release tags" ruleset (`templates/github/release-tags.json`): nobody may move or delete a `v*` tag, so a release keeps meaning one commit; creating one stays open, so release-please tags each release with the workflow's own token (ADR-0097).
+9. Turns on Dependabot alerts and security updates, so a known vulnerability gets its fix PR without waiting for the cooldown (ADR-0041). Turning alerts on also turns on the dependency graph, private repos included.
+10. Requires every GitHub Action in a workflow to be pinned to a full commit SHA (`templates/github/actions.json`, SUP-008).
+11. Unless `-Private` is set: makes it public only now, so a failure before this leaves a private repo, then turns on secret scanning and push protection, requires approval before any fork's PR runs (`templates/github/public.json`), and adds a "code scanning" ruleset that blocks a merge on a CodeQL error or a high security alert (`templates/github/code-scanning.json`, proposal SEC-006). A private app doesn't run CodeQL, and a rule requiring it would block every merge, so it doesn't get that ruleset. Set "only collaborators can open issues" yourself in the repo's settings; GitHub has no API for it.
+12. Turns the commit hook on in the local copy.
 
-If a step fails, it stops and says what's done and what's left, and whether the repo or the folder is kept. It never deletes a repo. Claude Code asks before running it.
+If a step fails, it stops and says what's done and what's left, and whether the repo or the folder is kept. It never deletes a repo. Creating one is the owner's call (AGENTS.md, "Always ask"), so agents ask him before running it.
 
 ### Keep an app current
 
@@ -511,15 +522,43 @@ Applied 2026-11-09 with the owner's OK:
 | Setting | Value | Why |
 |---|---|---|
 | Actions: require actions pinned to a full-length commit SHA | On | Enforces SUP-008. The shared workflows' `$/.github/actions/kit-tools` resolves to a full SHA, so it passes |
-| "main protection" ruleset: require code scanning results | CodeQL; blocks on an alert of severity error, or a security alert high or higher, on lines the pull request changes, or while CodeQL's analysis is in progress or missing | Enforces SEC-006 at merge time; CodeQL runs on every pull request |
-| "main protection" ruleset: require conversation resolution | On | Every review thread is resolved before merging; that each one was answered with evidence (DOD-005) is still the agents' job |
+| "main protection" ruleset: require code scanning results | CodeQL; blocks on an alert of severity error, or a security alert high or higher, on lines the pull request changes, or while CodeQL's analysis is in progress or missing | Enforces proposal SEC-006 at merge time; CodeQL runs on every pull request |
+| "main protection" ruleset: require conversation resolution | On | Every review thread is resolved before merging; that each one was answered with evidence (DOD-010) is still the agents' job |
 | Dependabot alerts and security updates | On | A known vulnerability gets its fix PR at once, without the 7- and 14-day wait version updates have (ADR-0041); New-KitApp turns both on for every app |
+
+Set for release-please with the owner's OK (ADR-0022), read 2026-11-25, and kept on by the owner 2026-11-27:
+
+| Setting | Value | Why |
+|---|---|---|
+| Actions › General › Workflow permissions | Workflow tokens read-only by default (`default_workflow_permissions: read`); "Allow GitHub Actions to create and approve pull requests" on | release-please opens the release PR with the workflow's own token. What the release job approves is that PR's waiting CI runs (`actions: write`, not this setting); nothing approves or merges the PR itself. New-KitApp sets the same on every app. To turn it off, and before adding required approving reviews, see ADR-0096 ("Update (2026-11-27)") |
 
 Applied 2026-11-12 with the owner's OK, and removed 2026-11-14 on his yes:
 
 | Setting | Value | Why |
 |---|---|---|
 | "main protection" ruleset: automatically request Copilot code review | Off: the rule is removed | From 2026-11-12 it asked Copilot for a review of each PR and each push to it (ADR-0064). Each used the owner's GitHub AI credits, and they ran out; the reviewer agent reviews instead (ADR-0067) |
+
+Prepared 2026-11-25, not applied: applying a ruleset is the owner's step (ADR-0097):
+
+| Setting | Value | Why |
+|---|---|---|
+| "release tags" ruleset (`templates/github/release-tags.json`) | Tags matching `refs/tags/v*`: restrict updates and deletions, no bypass; creations not restricted | A release tag can't be moved or deleted, so a version and an app's kit pin keep meaning one commit (ADR-0031); release-please still creates each new tag. Every app `New-KitApp` creates gets the same ruleset |
+
+To apply it, from a kit checkout on `main`: check it isn't there yet (this prints nothing), post it, then check it's on (this prints `active`):
+
+```powershell
+gh api repos/DerekFoulk/dotnet-agent-kit/rulesets --jq '.[] | select(.name == "release tags") | .enforcement'
+```
+
+```powershell
+gh api --method POST repos/DerekFoulk/dotnet-agent-kit/rulesets --input templates/github/release-tags.json
+```
+
+```powershell
+gh api repos/DerekFoulk/dotnet-agent-kit/rulesets --jq '.[] | select(.name == "release tags") | .enforcement'
+```
+
+Then move its row to an "Applied" table with the date. Applied before release PR 10 merges, that release proves release-please can still create its tag; if it can't, ADR-0097 says how to recover.
 
 ## Run the tests
 
@@ -529,4 +568,4 @@ Applied 2026-11-12 with the owner's OK, and removed 2026-11-14 on his yes:
 
 `tools/Invoke-KitTests.ps1` runs Pester in a child `pwsh -NoProfile` process, from the repo root, with `$ErrorActionPreference` set to `Stop` as in CI, and returns the counts; `-Path` and `-FullNameFilter` narrow the run. Don't run `Invoke-Pester` in a session you keep using: a Pester run can change that session's variables (ADR-0092).
 
-`tools/tests/BuildConfig.Tests.ps1` copies the root build config (`global.json`, `Directory.*.props`, `.editorconfig`, `nuget.config`, `.globalconfig`, `CodeMetricsConfig.txt`, `BannedSymbols.txt`, `BannedSymbols.Pure.txt`) into isolated workspaces and builds small fixture projects against it. It proves that clean code builds with a MinVer version and a lock file, and that `var`, nullable violations, `latest-all` analyzer findings, the rules `latest-all` leaves off, the metric limits and the banned APIs fail the build, while code at each metric limit builds (ADR-0043). It also checks that every banned symbol exists and that CRF-008 states the limits `CodeMetricsConfig.txt` sets.
+`tools/tests/BuildConfig.Tests.ps1` copies the root build config (`global.json`, `Directory.*.props`, `.editorconfig`, `nuget.config`, `.globalconfig`, `CodeMetricsConfig.txt`, `BannedSymbols.txt`, `BannedSymbols.Pure.txt`) into isolated workspaces and builds small fixture projects against it. It proves that clean code builds with a MinVer version and a lock file, and that `var`, nullable violations, `latest-all` analyzer findings, the rules `latest-all` leaves off, the metric limits and the banned APIs fail the build, while code at each metric limit builds (ADR-0043). It also checks that every banned symbol exists and that proposal CRF-008 states the limits `CodeMetricsConfig.txt` sets.

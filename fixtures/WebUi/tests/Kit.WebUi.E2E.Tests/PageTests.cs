@@ -9,6 +9,7 @@ public sealed class PageTests
     [InlineData("/")]
     [InlineData("checks")]
     [InlineData("interactive")]
+    [Trait("Rule", "UI-003")]
     public async Task PageHasNoWcagFailureAxeCanFind(string path)
     {
         await using AppUnderTest app = await AppUnderTest.StartAsync();

@@ -1,7 +1,7 @@
 #Requires -Version 7.6
 <#
 .SYNOPSIS
-    Fails when a package the solution's lock files resolve has a license the license policy doesn't allow (SEC-005,
+    Fails when a package the solution's lock files resolve has a license the license policy doesn't allow (proposal SEC-005,
     ADR-0004, ADR-0079).
 
 .DESCRIPTION
@@ -153,7 +153,7 @@ function Get-LicenseProblem([object] $Package, [object] $Policy, [string] $Packa
     if ($license.Expression -and (Test-LicenseExpression -Expression $license.Expression -Allowed $Policy.Licenses)) { return }
     $changed = if ($entries.Count -gt 0) { "; the policy pins $(($entries | ForEach-Object { $_['license'] }) -join ' or ') for it, so its license changed: read the new one before you pin it" } else { '' }
     $instead = if ($swap) { ", or use $swap instead" } else { '' }
-    "$name`: $($license.Identity) isn't allowed$changed. If it's free for commercial use, add it to .config/package-licenses.json with the reason (SEC-005)$instead."
+    "$name`: $($license.Identity) isn't allowed$changed. If it's free for commercial use, add it to .config/package-licenses.json with the reason (proposal SEC-005)$instead."
 }
 
 # NuGet's global packages folder, as `dotnet nuget locals` reports it from the solution's folder (its nuget.config
@@ -185,7 +185,7 @@ function Invoke-PackageLicenseCheck {
     foreach ($project in Get-SolutionProject -Solution $Solution) {
         $lockFile = Join-Path (Split-Path -Parent $project.FullPath) 'packages.lock.json'
         if (-not (Test-Path -LiteralPath $lockFile -PathType Leaf)) {
-            $problems.Add("$($project.Path) has no packages.lock.json beside it; restore with lock files on (SUP-001).")
+            $problems.Add("$($project.Path) has no packages.lock.json beside it; restore with lock files on (proposal SUP-001).")
             continue
         }
         $lockFiles++
@@ -203,7 +203,7 @@ function Invoke-PackageLicenseCheck {
 
     foreach ($problem in $problems) { Write-Host "  $problem" -ForegroundColor Red }
     if ($problems.Count -gt 0) {
-        Write-Host "`n$($problems.Count) license problem(s). Every package needs a license free for commercial use, or a reasoned entry in .config/package-licenses.json (SEC-005, ADR-0079)." -ForegroundColor Red
+        Write-Host "`n$($problems.Count) license problem(s). Every package needs a license free for commercial use, or a reasoned entry in .config/package-licenses.json (proposal SEC-005, ADR-0079)." -ForegroundColor Red
         return 1
     }
     Write-Host "$($packages.Count) package(s) in $lockFiles lock file(s): every license is allowed." -ForegroundColor Green

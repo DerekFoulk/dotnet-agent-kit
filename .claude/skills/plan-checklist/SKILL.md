@@ -13,12 +13,12 @@ Answer each heading in the plan. Where a heading doesn't apply, write "n/a" with
 
 ## Security
 - Does it touch data, sign-in, secrets or a trust boundary? If so, write a short threat model: what could an attacker do, and what stops them?
-- Name the OWASP ASVS 5.0 level the app targets (Level 1, or Level 2 when it holds personal data) and the ASVS chapters the change touches, such as V8 Authorization or V2 Validation (SEC-012).
+- Name the OWASP ASVS 5.0 level the app targets (Level 1, or Level 2 when it holds personal data) and the ASVS chapters the change touches, such as V8 Authorization or V2 Validation (proposal SEC-012; SEC-022 holds OWASP's levels).
 - Are inputs validated and bounded (SEC-010)? Do any secrets stay out of the repo and the logs?
-- Does a new endpoint need a signed-in user (the fallback policy, SEC-007), and does it reach only the caller's own data (SEC-009)? If it must be public, say why.
+- Does a new endpoint need a signed-in user (the fallback policy, SEC-017, in an app where most or all endpoints need one), and does it reach only the caller's own data (SEC-009)? If it must be public, say why.
 
 ## Cost optimization
-- Does it pick a tool, service or tier? Start on the industry-standard option while it's free; within the app's budget (`docs/app-profile.md`, $0 unless the owner set one), pick the option that fits best, and list any paid one with its estimated price, source and date (ARC-012).
+- Does it pick a tool, service or tier? Start on the industry-standard option while it's free; within the app's budget (`docs/app-profile.md`, $0 unless the owner set one), pick the option that fits best, and list any paid one with its estimated price, source and date (ARC-012; ARC-025 keeps the paid one listed).
 - Does it add a paid service or cloud resources? Each needs the owner's OK, in both modes. A new dependency needs it in review mode; in auto mode, name the source that recommends it (`AGENTS.md`, "Working modes").
 
 ## Operational excellence

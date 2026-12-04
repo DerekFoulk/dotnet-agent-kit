@@ -1,5 +1,5 @@
 # This repo's mutation testing (GAP-003, TST-004, ADR-0039): nightly, on demand, and on every pull request that
-# changes a file the run could read, so such a change is proved before it merges. It isn't a required check.
+# changes a file the run could read. It isn't a required check, and a merge doesn't wait for it: a red run becomes a fix (ADR-0100).
 # The filter lists what can't matter, not what does: a list of inputs falls behind silently, while a gap here
 # only costs one extra run. MutationCi.Tests.ps1 fails if an ignored path holds a file the run reads.
 name: Mutation testing

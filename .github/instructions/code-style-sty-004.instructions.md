@@ -5,4 +5,4 @@ applyTo: 'Directory.Build.props'
 
 # Code style
 
-- STY-004: Zero warnings: warnings are errors in every build.
+- STY-004 (must): Warnings are errors in every build, CI's included, except a diagnostic only should rules list, which stays a warning so CI shows it without failing; DOD-001 holds fixing or labelling each such warning before a pull request is done.

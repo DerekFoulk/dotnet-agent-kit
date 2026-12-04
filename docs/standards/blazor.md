@@ -6,7 +6,8 @@ rules:
     why: "A component that assumes where it runs breaks when an app picks a different render mode, and a library component that sets a render mode takes the choice from the app developer."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/render-modes?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/components/class-libraries-and-static-server-side-rendering?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/render-modes?view=aspnetcore-10.0"
@@ -26,21 +27,22 @@ rules:
     paths: ["**/*.razor"]
 
   - id: BLZ-002
-    statement: "Generally, avoid creating components that write directly to their own component parameters. Component parameters should be declared as auto properties, with no custom logic in their get or set accessors. Don't use the required modifier or an init accessor on component parameter properties."
-    why: "A parameter is a channel from parent to child: a value the component writes to its own parameter is overwritten when the parent rerenders."
+    statement: "Providing initial values for component parameters is supported, but don't create a component that writes to its own parameters after the component is rendered for the first time. Component parameters should be declared as auto properties, with no custom logic in their get or set accessors. Don't use the required modifier or an init accessor on component parameter properties."
+    why: "A parameter is a channel from parent to child: a value the component writes to its own parameter is overwritten when the parent rerenders. On 2026-12-03 the data binding page's \"Generally, avoid\" sentence was gone, and the components page's \"don't\" sentence replaced it (owner, 2026-12-03: \"Yes, apply all three\")."
     layer: outside
     basis: authority
-    status: proposed
-    sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/data-binding?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0, retrieved 2026-11-17"]
+    status: accepted
+    strength: must
+    sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0, retrieved 2026-12-03"]
     quotes:
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/components/data-binding?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "Generally, avoid creating components that write directly to their own component parameters."
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
+        text: "Providing initial values for component parameters is supported, but don't create a component that writes to its own parameters after the component is rendered for the first time."
+      - source: "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0"
+        retrieved: "2026-12-03"
         text: "Component parameters should be declared as automatically-implemented properties (auto properties), meaning that they shouldn't contain custom logic in their get or set accessors."
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
         text: "Don't use the required modifier or init accessor on component parameter properties."
     scope: [blazor]
     enforcement:
@@ -54,7 +56,8 @@ rules:
     why: "The modifiers run a component's own logic when a bound value changes without a hand-written property setter, and Blazor provides built-in support to render values in the current culture."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/data-binding?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/globalization-localization?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/data-binding?view=aspnetcore-10.0"
@@ -78,7 +81,8 @@ rules:
     why: "Components run on a synchronization context; blocking it stalls rendering, and updating state outside it is not safe."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/synchronization-context?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/synchronization-context?view=aspnetcore-10.0"
@@ -99,7 +103,8 @@ rules:
     why: "A component that stays subscribed or holds undisposed objects after it is removed leaks memory."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/component-disposal?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/component-disposal?view=aspnetcore-10.0"
@@ -120,7 +125,8 @@ rules:
     why: "Hand-written render tree logic must be correct in ways the compiler otherwise guarantees."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/advanced-scenarios?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/fundamentals/handle-errors?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/advanced-scenarios?view=aspnetcore-10.0"
@@ -141,7 +147,8 @@ rules:
     why: "Every change to one large cascaded object affects every component that subscribes to it."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/cascading-values-and-parameters?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/cascading-values-and-parameters?view=aspnetcore-10.0"
@@ -162,7 +169,8 @@ rules:
     why: "Rendering cost grows with how many components render and how often they rerender."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/performance/rendering?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/performance/rendering?view=aspnetcore-10.0"
@@ -192,7 +200,8 @@ rules:
     why: "Script kept in modules beside its component is easier to load and maintain than inline script, each interop call has its own overhead, and a JS call made during disposal can fail once the connection or the DOM is gone."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/javascript-interoperability/?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/javascript-interoperability/location-of-javascript?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/javascript-interoperability/call-dotnet-from-javascript?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/fundamentals/navigation?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/performance/javascript-interoperability?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/javascript-interoperability/?view=aspnetcore-10.0"
@@ -228,7 +237,9 @@ rules:
     why: "Interop calls from an interactive server component travel over the network connection."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
+    when: [has-server-interactivity]
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/javascript-interoperability/?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/javascript-interoperability/call-dotnet-from-javascript?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/javascript-interoperability/call-javascript-from-dotnet?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/javascript-interoperability/?view=aspnetcore-10.0"
@@ -252,7 +263,9 @@ rules:
     why: "Blazor apps don't have the request and connection time-outs that guard a regular web app, and a client controls its circuit's events and JS interop calls."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
+    when: [has-server-interactivity]
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0"
@@ -285,7 +298,8 @@ rules:
     why: "Each of these lets user input reach the page as markup or a navigation target, which is cross-site scripting or open redirect."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/hybrid/security/security-considerations?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0"
@@ -315,7 +329,8 @@ rules:
     why: "A CSP limits what script and framing a page allows, which reduces cross-site scripting and clickjacking risk."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/security/content-security-policy?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/security/content-security-policy?view=aspnetcore-10.0"
@@ -336,7 +351,8 @@ rules:
     why: "Client-side code can be modified or read by the user, so it can't enforce rules or hold secrets."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/security/webassembly/?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0"
@@ -357,26 +373,17 @@ rules:
 
   - id: BLZ-015
     statement: "ASP.NET Core apps that use ASP.NET Core Identity for user management should use Razor Pages instead of Razor components for Identity-related UI, such as user registration, login, logout and other user management tasks. Building Razor components that directly handle Identity tasks isn't recommended or supported by Microsoft."
-    why: "Identity is designed for HTTP request and response communication, which generally isn't how a Blazor app's client and server talk. The kit's note: the Blazor Web App template's Individual Accounts option generates its account pages as Razor components, so an app that keeps them should check them against this rule (ADR-0087)."
+    why: "Retired on 2026-12-03 (owner: \"Yes, apply all three\"): the Blazor security page no longer says it, and now documents the Blazor Web App template's Blazor-based Identity UI instead, so the guidance is reversed."
     layer: outside
     basis: authority
-    status: proposed
-    sources: ["https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0, retrieved 2026-11-17"]
-    quotes:
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "ASP.NET Core Identity is designed to work in the context of HTTP request and response communication, which generally isn't the Blazor app client-server communication model."
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "ASP.NET Core apps that use ASP.NET Core Identity for user management should use Razor Pages instead of Razor components for Identity-related UI, such as user registration, login, logout, and other user management tasks."
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "Building Razor components that directly handle Identity tasks is possible for several scenarios but isn't recommended or supported by Microsoft."
+    status: retired
+    when: [uses-aspnet-core-identity]
+    sources: ["https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0, retrieved 2026-12-03"]
     scope: [blazor]
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks where Identity UI lives"
+        how: "none: retired; Learn's Blazor security page no longer gives this guidance"
     paths: ["**/Components/Account/**", "**/Areas/Identity/**"]
 
   - id: BLZ-016
@@ -384,7 +391,9 @@ rules:
     why: "An in-memory token cache is lost on restart and not shared across instances."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
+    when: [has-sign-in]
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/call-web-api?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/call-web-api?view=aspnetcore-10.0"
@@ -405,7 +414,8 @@ rules:
     why: "A component in the Auto or WebAssembly render mode runs in either place, so it can't assume one."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/call-web-api?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/call-web-api?view=aspnetcore-10.0"
@@ -426,7 +436,8 @@ rules:
     why: "A scoped service in a component lives as long as the circuit (or the app, on the client), not as long as the component."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/fundamentals/dependency-injection?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/fundamentals/dependency-injection?view=aspnetcore-10.0"
@@ -444,7 +455,8 @@ rules:
     why: "Error detail shown to users can reveal how the app works; a narrow boundary keeps one failure from replacing the whole page."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/fundamentals/handle-errors?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/fundamentals/handle-errors?view=aspnetcore-10.0"
@@ -465,7 +477,8 @@ rules:
     why: "Persisted prerendered state is sent to the browser; a long-running load delays the whole prerendered response."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/state-management/prerendered-state-persistence?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/components/lifecycle?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/state-management/prerendered-state-persistence?view=aspnetcore-10.0"
@@ -486,7 +499,8 @@ rules:
     why: "A form needs a unique name to bind to its handler, and binding straight to an entity lets a client set fields the form doesn't show."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/forms/?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/forms/?view=aspnetcore-10.0"
@@ -507,7 +521,8 @@ rules:
     why: "A whole-file read lets a large upload exhaust the server's memory, and an unchecked file offered for download can carry malware to other users."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/file-uploads?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/file-downloads?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/file-uploads?view=aspnetcore-10.0"
@@ -528,7 +543,8 @@ rules:
     why: "The trimmer removes types that only reflection reaches; disabling integrity checks hides a real delivery problem instead of fixing it."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/host-and-deploy/configure-trimmer?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/host-and-deploy/webassembly/bundle-caching-and-integrity-check-failures?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/host-and-deploy/configure-trimmer?view=aspnetcore-10.0"
@@ -545,22 +561,17 @@ rules:
     paths: ["**/*.Client/**", "**/*.csproj"]
 
   - id: BLZ-024
-    statement: "A Blazor Web App is recommended for all new Blazor development in .NET 8 or later. For interactive server-side rendering, WebSockets is the recommended transport protocol, and selecting a proxy or gateway that supports WebSockets is recommended. Server-side Blazor Web Apps hosted in a web farm or cluster of machines must adopt session affinity to maintain Blazor circuits."
-    why: "Interactive server rendering keeps a user's state in a circuit on one server, which the user's connection must keep reaching."
+    statement: "A Blazor Web App is recommended for new Blazor development. Server-side Blazor Web Apps hosted in a web farm or cluster of machines must adopt session affinity to maintain Blazor circuits."
+    why: "Interactive server rendering keeps a user's state in a circuit on one server, which the user's connection must keep reaching. On 2026-12-03 the WebSockets transport and proxy recommendations were gone from Learn and were dropped, and the tooling page's sentence lost \"all\" and \"in .NET 8 or later\" (owner, 2026-12-03: \"Yes, apply all three\")."
     layer: outside
     basis: authority
-    status: proposed
-    sources: ["https://learn.microsoft.com/aspnet/core/blazor/tooling?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc?view=aspnetcore-10.0, retrieved 2026-11-17"]
+    status: accepted
+    strength: must
+    sources: ["https://learn.microsoft.com/aspnet/core/blazor/tooling?view=aspnetcore-10.0, retrieved 2026-12-03", "https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/tooling?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "However, we recommend a Blazor Web App for all new Blazor development in .NET 8 or later."
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "Although Long Polling is supported for Blazor apps, WebSockets is the recommended transport protocol."
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "We recommend selecting a proxy/gateway that supports WebSockets."
+        retrieved: "2026-12-03"
+        text: "We recommend a Blazor Web App for new Blazor development."
       - source: "https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc?view=aspnetcore-10.0"
         retrieved: "2026-11-17"
         text: "Server-side Blazor Web Apps hosted in a web farm or cluster of machines must adopt session affinity to maintain Blazor circuits for users of the app."
@@ -576,7 +587,9 @@ rules:
     why: "A cookie lets the WebSocket connection carry the culture, which a culture kept in the URL path or query string might not."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
+    when: [localizes-by-user-culture]
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/globalization-localization?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/globalization-localization?view=aspnetcore-10.0"
@@ -600,7 +613,8 @@ rules:
     why: "A host-agnostic library works across Blazor Server, WebAssembly, Hybrid and static server-side rendering."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/aspnet/core/blazor/hybrid/class-libraries-best-practices?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/hybrid/class-libraries-best-practices?view=aspnetcore-10.0"
@@ -628,4 +642,4 @@ rules:
 
 Rules from Microsoft's ASP.NET Core Blazor documentation (aspnetcore-10.0): component design, rendering, JavaScript interop, state, forms, security and hosting for Blazor Web Apps, and for Razor components in Blazor Hybrid apps. Each rule states what its cited page says, at the page's strength, and stores the sentences that say it. Accessibility is in `ui.md` (UI-); general security is in `security.md` (SEC-).
 
-All rules here are `status: proposed` until the owner accepts them.
+Every rule here has its page's strength (ADR-0090).

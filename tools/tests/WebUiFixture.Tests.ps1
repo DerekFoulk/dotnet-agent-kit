@@ -10,7 +10,7 @@ Describe 'The web UI fixture''s accessibility check' {
         Import-Module (Join-Path $root 'tools' 'KitFrontMatter.psm1') -Force
     }
 
-    It 'runs exactly the WCAG tags UI-002 names' {
+    It 'runs exactly the WCAG tags UI-002 names' -Tag 'UI-002' {
         $rules = (Read-FrontMatter -Path (Join-Path $root 'docs' 'standards' 'ui.md'))['rules']
         $statement = @($rules | Where-Object { $_['id'] -eq 'UI-002' })[0]['statement']
         $named = @([regex]::Matches($statement, '\bwcag\w+') | ForEach-Object Value)

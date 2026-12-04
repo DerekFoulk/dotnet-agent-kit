@@ -1,0 +1,30 @@
+# {{Name}}'s lock files on Dependabot's NuGet PRs (the kit's ADR-0032). Dependabot updates the lock file of the
+# project that references a package, but not those of projects that get it through a project reference, such as
+# the test projects; CI restores in locked mode, so their stale lock files would fail it. The kit's shared
+# workflow refreshes every lock file and pushes them to the PR; its header says how the write token is kept apart
+# from the PR's code. Pinned like ci.yml, and Dependabot moves this pin too.
+name: dependabot lock files
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer Dependabot run for the same PR (Dependabot rebased) replaces an older one. The actor is in the group so
+# the pushed commit's own runs (actor github-actions[bot]) never cancel this one.
+concurrency:
+  group: dependabot-lockfiles-${{ github.head_ref }}-${{ github.actor }}
+  cancel-in-progress: true
+
+jobs:
+  dependabot:
+    # Dependabot's own NuGet PR, from a branch in this repo (not a fork), triggered by Dependabot.
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'dependabot/nuget/')
+    # The most the shared workflow's push job needs; its other jobs narrow this to read.
+    permissions:
+      contents: write
+      actions: write
+    uses: DerekFoulk/dotnet-agent-kit/.github/workflows/dependabot-lockfiles.reusable.yml@{{KitCommit}} # {{KitVersion}}
+    with:
+      solution: {{Name}}.slnx
