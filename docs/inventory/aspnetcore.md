@@ -82,7 +82,7 @@ The page list for this set, with every page's guidance-wording score, is in `doc
 | https://learn.microsoft.com/aspnet/core/security/authentication/configure-jwt-bearer-authentication | 2026-11-17 | covered by SEC-008 |
 | https://learn.microsoft.com/aspnet/core/security/authentication/configure-oidc-web-authentication | 2026-11-17 | new rule ASP-021 |
 | https://learn.microsoft.com/aspnet/core/security/authentication/passkeys/ | 2026-11-17 | out of scope: optional feature; registration limits advice is niche |
-| https://learn.microsoft.com/aspnet/core/security/authentication/scaffold-identity | 2026-11-17 | covered by BLZ-015 (ASP-022 was removed as its duplicate) |
+| https://learn.microsoft.com/aspnet/core/security/authentication/scaffold-identity | 2026-11-17 | was covered by BLZ-015 (ASP-022 was removed as its duplicate); BLZ-015 retired 2026-12-03, when Learn dropped the guidance |
 | https://learn.microsoft.com/aspnet/core/security/authorization/custom-authorization-policy-providers | 2026-11-17 | no guidance (niche API) |
 | https://learn.microsoft.com/aspnet/core/security/data-protection/configuration/overview | 2026-11-17 | new rule ASP-023 |
 | https://learn.microsoft.com/aspnet/core/security/data-protection/consumer-apis/purpose-strings | 2026-11-17 | new rule ASP-023 |
@@ -105,7 +105,7 @@ The page list for this set, with every page's guidance-wording score, is in `doc
 | https://learn.microsoft.com/aspnet/core/blazor/components/class-libraries-and-static-server-side-rendering | 2026-11-17 | BLZ-001 |
 | https://learn.microsoft.com/aspnet/core/blazor/components/component-disposal | 2026-11-17 | BLZ-005 |
 | https://learn.microsoft.com/aspnet/core/blazor/components/css-isolation | 2026-11-17 | no guidance |
-| https://learn.microsoft.com/aspnet/core/blazor/components/data-binding | 2026-11-17 | BLZ-002, BLZ-003 |
+| https://learn.microsoft.com/aspnet/core/blazor/components/data-binding | 2026-11-17 | BLZ-003 (BLZ-002 moved to the components page 2026-12-03) |
 | https://learn.microsoft.com/aspnet/core/blazor/components/event-handling | 2026-11-17 | covered by BLZ-008 (loop-variable lambda sentence; other sentences mangled); no separate rule |
 | https://learn.microsoft.com/aspnet/core/blazor/components/integration | 2026-11-17 | covered by BLZ-020 (prerender state) |
 | https://learn.microsoft.com/aspnet/core/blazor/components/integration-hosted-webassembly | 2026-11-17 | out of scope (hosted WASM, deprecated model); prerender point covered by BLZ-020 |
@@ -148,12 +148,12 @@ The page list for this set, with every page's guidance-wording score, is in `doc
 | https://learn.microsoft.com/aspnet/core/blazor/performance/javascript-interoperability | 2026-11-17 | BLZ-009 |
 | https://learn.microsoft.com/aspnet/core/blazor/performance/rendering | 2026-11-17 | BLZ-008 |
 | https://learn.microsoft.com/aspnet/core/blazor/progressive-web-app/push-notifications | 2026-11-17 | out of scope (PWA push) |
-| https://learn.microsoft.com/aspnet/core/blazor/security/ | 2026-11-17 | BLZ-014, BLZ-015 |
+| https://learn.microsoft.com/aspnet/core/blazor/security/ | 2026-11-17 | BLZ-014 (BLZ-015 retired 2026-12-03) |
 | https://learn.microsoft.com/aspnet/core/blazor/security/account-confirmation-and-password-recovery | 2026-11-17 | out of scope (email service/Azure); secrets advice not kit-wide here |
 | https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-entra | 2026-11-17 | BLZ-016, BLZ-024 (session affinity); rest Entra-specific, out of scope |
 | https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc | 2026-11-17 | BLZ-024 (session affinity); rest IdP-specific, out of scope |
 | https://learn.microsoft.com/aspnet/core/blazor/security/content-security-policy | 2026-11-17 | BLZ-013 |
-| https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering | 2026-11-17 | BLZ-011, BLZ-012, BLZ-024 |
+| https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering | 2026-11-17 | BLZ-011, BLZ-012 (BLZ-024's WebSockets parts dropped 2026-12-03) |
 | https://learn.microsoft.com/aspnet/core/blazor/security/webassembly/ | 2026-11-17 | BLZ-014 |
 | https://learn.microsoft.com/aspnet/core/blazor/security/webassembly/additional-scenarios | 2026-11-17 | out of scope (token-handling API detail) |
 | https://learn.microsoft.com/aspnet/core/blazor/security/webassembly/graph-api | 2026-11-17 | out of scope (Microsoft Graph specific) |

@@ -27,22 +27,22 @@ rules:
     paths: ["**/*.razor"]
 
   - id: BLZ-002
-    statement: "Generally, avoid creating components that write directly to their own component parameters. Component parameters should be declared as auto properties, with no custom logic in their get or set accessors. Don't use the required modifier or an init accessor on component parameter properties."
-    why: "A parameter is a channel from parent to child: a value the component writes to its own parameter is overwritten when the parent rerenders."
+    statement: "Providing initial values for component parameters is supported, but don't create a component that writes to its own parameters after the component is rendered for the first time. Component parameters should be declared as auto properties, with no custom logic in their get or set accessors. Don't use the required modifier or an init accessor on component parameter properties."
+    why: "A parameter is a channel from parent to child: a value the component writes to its own parameter is overwritten when the parent rerenders. On 2026-12-03 the data binding page's \"Generally, avoid\" sentence was gone, and the components page's \"don't\" sentence replaced it (owner, 2026-12-03: \"Yes, apply all three\")."
     layer: outside
     basis: authority
     status: accepted
     strength: must
-    sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/data-binding?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0, retrieved 2026-11-17"]
+    sources: ["https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0, retrieved 2026-12-03"]
     quotes:
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/components/data-binding?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "Generally, avoid creating components that write directly to their own component parameters."
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
+        text: "Providing initial values for component parameters is supported, but don't create a component that writes to its own parameters after the component is rendered for the first time."
+      - source: "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0"
+        retrieved: "2026-12-03"
         text: "Component parameters should be declared as automatically-implemented properties (auto properties), meaning that they shouldn't contain custom logic in their get or set accessors."
       - source: "https://learn.microsoft.com/aspnet/core/blazor/components/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
+        retrieved: "2026-12-03"
         text: "Don't use the required modifier or init accessor on component parameter properties."
     scope: [blazor]
     enforcement:
@@ -373,28 +373,17 @@ rules:
 
   - id: BLZ-015
     statement: "ASP.NET Core apps that use ASP.NET Core Identity for user management should use Razor Pages instead of Razor components for Identity-related UI, such as user registration, login, logout and other user management tasks. Building Razor components that directly handle Identity tasks isn't recommended or supported by Microsoft."
-    why: "Identity is designed for HTTP request and response communication, which generally isn't how a Blazor app's client and server talk. The kit's note: the Blazor Web App template's Individual Accounts option generates its account pages as Razor components, so an app that keeps them should check them against this rule (ADR-0087)."
+    why: "Retired on 2026-12-03 (owner: \"Yes, apply all three\"): the Blazor security page no longer says it, and now documents the Blazor Web App template's Blazor-based Identity UI instead, so the guidance is reversed."
     layer: outside
     basis: authority
-    status: accepted
-    strength: should
+    status: retired
     when: [uses-aspnet-core-identity]
-    sources: ["https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0, retrieved 2026-11-17"]
-    quotes:
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "ASP.NET Core Identity is designed to work in the context of HTTP request and response communication, which generally isn't the Blazor app client-server communication model."
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "ASP.NET Core apps that use ASP.NET Core Identity for user management should use Razor Pages instead of Razor components for Identity-related UI, such as user registration, login, logout, and other user management tasks."
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "Building Razor components that directly handle Identity tasks is possible for several scenarios but isn't recommended or supported by Microsoft."
+    sources: ["https://learn.microsoft.com/aspnet/core/blazor/security/?view=aspnetcore-10.0, retrieved 2026-12-03"]
     scope: [blazor]
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks where Identity UI lives"
+        how: "none: retired; Learn's Blazor security page no longer gives this guidance"
     paths: ["**/Components/Account/**", "**/Areas/Identity/**"]
 
   - id: BLZ-016
@@ -572,23 +561,17 @@ rules:
     paths: ["**/*.Client/**", "**/*.csproj"]
 
   - id: BLZ-024
-    statement: "A Blazor Web App is recommended for all new Blazor development in .NET 8 or later. For interactive server-side rendering, WebSockets is the recommended transport protocol, and selecting a proxy or gateway that supports WebSockets is recommended. Server-side Blazor Web Apps hosted in a web farm or cluster of machines must adopt session affinity to maintain Blazor circuits."
-    why: "Interactive server rendering keeps a user's state in a circuit on one server, which the user's connection must keep reaching."
+    statement: "A Blazor Web App is recommended for new Blazor development. Server-side Blazor Web Apps hosted in a web farm or cluster of machines must adopt session affinity to maintain Blazor circuits."
+    why: "Interactive server rendering keeps a user's state in a circuit on one server, which the user's connection must keep reaching. On 2026-12-03 the WebSockets transport and proxy recommendations were gone from Learn and were dropped, and the tooling page's sentence lost \"all\" and \"in .NET 8 or later\" (owner, 2026-12-03: \"Yes, apply all three\")."
     layer: outside
     basis: authority
     status: accepted
     strength: must
-    sources: ["https://learn.microsoft.com/aspnet/core/blazor/tooling?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc?view=aspnetcore-10.0, retrieved 2026-11-17"]
+    sources: ["https://learn.microsoft.com/aspnet/core/blazor/tooling?view=aspnetcore-10.0, retrieved 2026-12-03", "https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/aspnet/core/blazor/tooling?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "However, we recommend a Blazor Web App for all new Blazor development in .NET 8 or later."
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "Although Long Polling is supported for Blazor apps, WebSockets is the recommended transport protocol."
-      - source: "https://learn.microsoft.com/aspnet/core/blazor/security/interactive-server-side-rendering?view=aspnetcore-10.0"
-        retrieved: "2026-11-17"
-        text: "We recommend selecting a proxy/gateway that supports WebSockets."
+        retrieved: "2026-12-03"
+        text: "We recommend a Blazor Web App for new Blazor development."
       - source: "https://learn.microsoft.com/aspnet/core/blazor/security/blazor-web-app-with-oidc?view=aspnetcore-10.0"
         retrieved: "2026-11-17"
         text: "Server-side Blazor Web Apps hosted in a web farm or cluster of machines must adopt session affinity to maintain Blazor circuits for users of the app."
