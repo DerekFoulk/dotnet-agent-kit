@@ -5,4 +5,4 @@ applyTo: '.github/**'
 
 # Supply chain
 
-- SUP-008: GitHub Actions are pinned to a full commit SHA, and Dependabot keeps actions and packages current, waiting 7 days before proposing a version and 14 for a NuGet or SDK major.
+- SUP-008 (must): Dependabot keeps every dependency current, GitHub Actions, packages and the tools CI downloads (such as PMD and the gitleaks image) alike, so no tool is an outlier, waiting 7 days before proposing a version and 14 for a major.

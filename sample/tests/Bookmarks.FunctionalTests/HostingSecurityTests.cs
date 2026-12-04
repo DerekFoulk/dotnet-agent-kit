@@ -17,6 +17,8 @@ public sealed class HostingSecurityTests : IDisposable
     public void Dispose() => _host.Dispose();
 
     [Fact]
+    [Trait("Rule", "SEC-021")]
+    [Trait("Rule", "SEC-011")]
     public async Task AFloodFromOneCallerIsAnsweredWithTooManyRequests()
     {
         // A burst of 5 and 1 more a second: 20 requests at once go over it, however slow the machine.
@@ -39,6 +41,8 @@ public sealed class HostingSecurityTests : IDisposable
     [Theory]
     [InlineData(null)]
     [InlineData("not-a-token")]
+    [Trait("Rule", "SEC-021")]
+    [Trait("Rule", "SEC-011")]
     public async Task AFloodWithoutAValidTokenIsAnsweredWithTooManyRequests(string? token)
     {
         using ApiHost host = SlowLimit();
@@ -50,6 +54,9 @@ public sealed class HostingSecurityTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "SEC-021")]
+    [Trait("Rule", "SEC-011")]
+    [Trait("Rule", "API-002")]
     public async Task ARejectedRequestSaysWhenToRetryInProblemDetails()
     {
         using ApiHost host = SlowLimit();
@@ -64,6 +71,9 @@ public sealed class HostingSecurityTests : IDisposable
     [Theory]
     [InlineData("RateLimiting:BurstLimit", "BurstLimit")]
     [InlineData("RateLimiting:RequestsPerSecond", "RequestsPerSecond")]
+    [Trait("Rule", "SEC-021")]
+    [Trait("Rule", "SEC-011")]
+    [Trait("Rule", "OPS-006")]
     public void ARateLimitBelowOneStopsTheAppFromStarting(string setting, string property)
     {
         using ExceptionLog log = new();
@@ -82,6 +92,8 @@ public sealed class HostingSecurityTests : IDisposable
     [Theory]
     [InlineData("/alive")]
     [InlineData("/health")]
+    [Trait("Rule", "SEC-021")]
+    [Trait("Rule", "SEC-011")]
     public async Task TheHealthProbesAreNotRateLimited(string path)
     {
         using ApiHost host = SlowLimit();

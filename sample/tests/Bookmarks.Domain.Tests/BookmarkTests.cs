@@ -50,6 +50,8 @@ public sealed class BookmarkTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
+    [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "SEC-019")]
     public void CreateRejectsAMissingOwner(string? owner)
     {
         // SEC-009: every bookmark belongs to someone, or no query could tell whose it is.
@@ -59,6 +61,9 @@ public sealed class BookmarkTests
     }
 
     [Fact]
+    [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     public void CreateKeepsATitleAndAUrlAtTheirLongest()
     {
         // SEC-010: the limits are inclusive. The title is measured after trimming.
@@ -72,6 +77,9 @@ public sealed class BookmarkTests
     }
 
     [Fact]
+    [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     public void CreateRejectsATitleOrAUrlPastItsLimit()
     {
         // SEC-010: a bookmark never holds more than the database column and the API promise.
@@ -124,9 +132,14 @@ public sealed class BookmarkTests
     }
 
     [Fact]
+    [Trait("Rule", "SEC-009")]
+    [Trait("Rule", "SEC-019")]
+    [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     public void CreateKeepsAnOwnerIdAtItsLongestAndRejectsOnePast()
     {
-        // Review 1: the owner limit lives with the others, so the column and the rule share it (CRF-003).
+        // Review 1: the owner limit lives with the others, so the column and the rule share one source of it.
         string longest = new('o', Bookmark.MaxOwnerIdLength);
 
         Bookmark bookmark = Bookmark.Create(s_id, longest, new Uri("https://example.com/"), "Title", s_now);
@@ -167,6 +180,9 @@ public sealed class BookmarkTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
+    [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     public void CreateRejectsABlankTitle(string blankTitle)
     {
         Action create = () => Bookmark.Create(s_id, Owner, new Uri("https://example.com/"), blankTitle, s_now);

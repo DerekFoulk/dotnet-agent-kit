@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
     Fails when nuget.config's trusted certificates for nuget.org differ from the ones nuget.org's service index
-    announces (SUP-012, ADR-0066, GAP-038).
+    announces (proposal SUP-012, ADR-0066, GAP-038).
 
 .DESCRIPTION
     nuget.config requires every package to carry nuget.org's repository signature, by one of the certificates it lists.
@@ -61,7 +61,7 @@ function Invoke-TrustedSignerCheck {
     $trusted = Get-TrustedCertificate -ConfigPath $ConfigPath
     $announced = @(if ($trusted) { Get-AnnouncedCertificate -ServiceIndex $trusted.ServiceIndex })
     if (-not $trusted) {
-        $problems.Add("$ConfigPath has no trusted repository named '$script:Source' in its trustedSigners section (SUP-012).")
+        $problems.Add("$ConfigPath has no trusted repository named '$script:Source' in its trustedSigners section (proposal SUP-012).")
     }
     elseif ($announced.Count -eq 0) {
         $problems.Add("$($trusted.ServiceIndex) announces no RepositorySignatures resource with certificates, so nothing could be compared.")
