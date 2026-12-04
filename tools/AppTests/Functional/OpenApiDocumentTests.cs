@@ -1,9 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace Kit.AppTests.Functional;
@@ -36,6 +34,7 @@ public sealed partial class OpenApiDocumentTests
 
     [Theory]
     [EachHost]
+    // No Rule trait, as for TokenTests: the owner ruled that SEC-008's and SEC-017's shared checks keep failing.
     public async Task TheDocumentSaysEveryProtectedOperationNeedsABearerTokenAndMayAnswer401Or403(string host)
     {
         HostUnderTest described = AppHost.Named(host);
@@ -69,9 +68,7 @@ public sealed partial class OpenApiDocumentTests
         }
 
         using IAppUnderTest app = host.Start(Environments.Development);
-        List<RouteEndpoint> authorized = [.. app.Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null && RequiresAuthorization(endpoint.Metadata))];
+        IReadOnlyList<RouteEndpoint> authorized = EndpointAuthorization.Protected(app.Services);
 
         // An endpoint without HTTP method metadata answers every method.
         HashSet<string> keys = [.. authorized.SelectMany(endpoint =>
@@ -79,14 +76,6 @@ public sealed partial class OpenApiDocumentTests
                 .Select(method => Key(method, endpoint.RoutePattern.RawText ?? string.Empty)))];
         return (method, path) => keys.Contains(Key(method, path)) || keys.Contains(Key("*", path));
     }
-
-    // The endpoint metadata the authorization middleware builds a policy from: [Authorize] or RequireAuthorization, a
-    // policy, or requirements of their own (IAuthorizationRequirementData, such as an app's own attribute). MVC's
-    // global AuthorizeFilter isn't endpoint metadata, so this doesn't see it; code review does.
-    private static bool RequiresAuthorization(EndpointMetadataCollection metadata) =>
-        metadata.GetMetadata<IAuthorizeData>() is not null
-        || metadata.GetMetadata<AuthorizationPolicy>() is not null
-        || metadata.GetMetadata<IAuthorizationRequirementData>() is not null;
 
     // An operation's method and path, as both the document and an endpoint can name it.
     private static string Key(string method, string route) => $"{method.ToUpperInvariant()} {Route(route)}";

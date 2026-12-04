@@ -1,146 +1,42 @@
 ---
 topic: architecture
 rules:
-  - id: ARC-001
-    statement: "Web apps use Clean Architecture in one deployable app; each distinct business area is a module with Domain, Application, Infrastructure, Presentation and Contracts projects, and Application code is grouped by feature; a project can deviate by ADR."
-    why: "Compiler-enforced boundaries keep change local, and a well-bounded module can later become its own service. Microsoft's reference application, eShopOnWeb, uses the Clean Architecture approach in three projects (Application Core, Infrastructure and UI); the five projects per module, the modules and the grouping by feature are the kit's refinement (ADR-0008). ARC-016 holds what Microsoft says about Clean Architecture itself."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0008", "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures, retrieved 2026-11-17"]
-    quotes:
-      - source: "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures"
-        retrieved: "2026-11-17"
-        text: "The eShopOnWeb reference application uses the Clean Architecture approach in organizing its code into projects."
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): LayerTests fails when a domain, contracts, application or infrastructure assembly references one in a layer outside it; an app without that project isn't checked until TST-003's check (GAP-027)"
-      - kind: advisory
-        in: [kit, app]
-        how: "the module's project set and grouping by feature, checked by code review"
-    scope: [web-api, blazor]
-    paths: ["src/**", "sample/**"]
-  - id: ARC-002
-    statement: "Modules talk to each other only through their Contracts projects; a module never reads or writes another module's tables, and an app never shares its database with another app."
-    why: "It keeps modules independent and separable. Microsoft's microservices guidance says the data each microservice owns is private to it and should only be accessed through its API endpoints or by messaging, so that schema changes don't need coordinating across services; the kit applies that to modules (rules audit, owner 2026-11-12)."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0008", "owner, 2026-11-12", "https://learn.microsoft.com/dotnet/architecture/microservices/architect-microservice-container-applications/data-sovereignty-per-microservice, retrieved 2026-11-17"]
-    quotes:
-      - source: "https://learn.microsoft.com/dotnet/architecture/microservices/architect-microservice-container-applications/data-sovereignty-per-microservice"
-        retrieved: "2026-11-17"
-        text: "Even when using ACID transactions within a microservice or Bounded Context, it is crucial to consider that the data owned by each microservice is private to that microservice and should only be accessed either synchronously through its API endpoints(REST, gRPC, SOAP, etc) or asynchronously via messaging(AMQP or similar)."
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "the sample has one module, so there's nothing to check yet; an ArchUnitNET test comes with the first app that has two, and code review checks that no module's Infrastructure maps another module's tables and that an app's connection strings name a database of its own"
-    scope: [web-api, blazor]
-    paths: ["src/**", "sample/**"]
-  - id: ARC-003
-    statement: "Shared libraries (Domain, Application, Contracts, API client, validation, UI-independent presentation logic) reference no UI or platform package."
-    why: "Web and MAUI apps reuse the same libraries; a UI reference would break that. No Microsoft page says it in these words, so it is the kit's own (ADR-0008); ARC-017 holds what Microsoft's MVVM page says about view models and views."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0008"]
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): SharedLibraryTests fails when a domain, contracts or application assembly references an ASP.NET Core, EF Core, MAUI or WPF assembly; an app without that project isn't checked until TST-003's check (GAP-027)"
-    scope: core
-    paths: ["src/**", "sample/**"]
   - id: ARC-004
-    statement: "Microservices, Blazor Hybrid for MAUI, and a non-LTS .NET target each need an ADR."
-    why: "Each is a deliberate exception to the defaults in ADR-0005 and ADR-0008; Well-Architected says microservices aren't the best option for every application because they can introduce complexity, overhead, and dependency issues."
+    statement: "Mobile apps use .NET MAUI, not Blazor Hybrid, by default."
+    why: "The owner's own preference, from his list of preferred tools (2026-10-26), stated as a default since he also wants the kit to serve Blazor Hybrid apps. It stays a must while he checks it (2026-11-29). The rest moved to proposal ARC-022: a latest stable LTS target, and an ADR for a non-LTS target, for Blazor Hybrid and for microservices, retired 2026-11-29 by his policy (ADR-0090 decision 17). His own words on the target, the latest stable version, are SUP-005's; ARC-015 asks for a decision record for architectural decisions, and ARC-019 for a business requirement behind every design decision."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["ADR-0005", "ADR-0008", "https://learn.microsoft.com/azure/well-architected/reliability/simplify, retrieved 2026-11-17"]
-    quotes:
-      - source: "https://learn.microsoft.com/azure/well-architected/reliability/simplify"
-        retrieved: "2026-11-17"
-        text: "For example, microservices aren't the best option for every application because they can introduce complexity, overhead, and dependency issues."
+    strength: must
+    origin:
+      - part: "Mobile apps are native .NET MAUI, not Blazor Hybrid"
+        by: owner
+        words: "Some other preferred tools of mine include ... and MAUI (not Blazor Hybrid (MAUI) for the mobile applications)."
+        said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
+      - part: "It's a kit default, a must"
+        by: agent
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-10-26", "owner, 2026-11-29", "ADR-0008"]
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "an architecture choice; code review checks for the ADR"
+        how: "an architecture choice; code review checks that a mobile app is native .NET MAUI"
     scope: core
     paths: ["**"]
-  - id: ARC-005
-    statement: "Record significant technical decisions as ADRs in docs/adr from the template, with options, trade-offs, a recommendation and the pillars affected."
-    why: "The Well-Architected Framework asks for decisions with their context, tradeoffs and rejected options (ARC-015); the template, the options, the recommendation and the pillars affected are the kit's own (ADR-0016), and Test-AdrSections checks the sections."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0016"]
-    enforcement:
-      - kind: gate
-        in: [kit]
-        how: "ci: kit-checks.reusable.yml runs tools/Test-AdrSections.ps1"
-      - kind: gate
-        in: [app]
-        how: "ci: app-checks.reusable.yml runs tools/Test-AdrSections.ps1"
-    scope: core
-    paths: ["docs/adr/**"]
-  - id: ARC-006
-    statement: "Plans cover the five Well-Architected pillars (reliability, security with a short threat model where data or sign-in is touched, cost, operational excellence including observability, performance), plus accessibility, data and docs."
-    why: "Two plans were rejected for missing health checks and telemetry."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0016"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "the plan-checklist skill lists the pillars, and start-work's plan review holds each plan against it before any code; no tool can judge a plan"
-    scope: core
-    paths: ["**"]
-  - id: ARC-007
-    statement: "Proofs of concept live in spikes/ and are never merged into production code as-is."
-    why: "A spike answers a question; production code is rewritten test-first."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0016"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "spikes/ holds only write-ups so far, nothing code can reference; a CI path check comes when a spike keeps code"
-    scope: core
-    paths: ["spikes/**"]
-  - id: ARC-008
-    statement: "No code reads the clock directly: the time comes from an injected TimeProvider, and TimeProvider.System appears only where the app registers it, or where code must agree with a clock it can't inject, such as a test token the app checks against the system clock. Assemblies marked pure (core business logic, such as a module's Domain project, marked by setting the PureAssembly property to true in its .csproj) also use no randomness, file, network, environment or process access except through values, streams, readers and writers their callers pass in, or abstractions of their own that are injected (never an HttpClient, even one passed in), and BannedSymbols.Pure.txt lists the APIs they may not call."
-    why: "Pure logic gives deterministic tests; opt-in per project. The clock is read everywhere, so it's injected everywhere: Microsoft's world-ready apps page says you should use TimeProvider or a similar type when retrieving the time (ARC-018), and the sample does: its one test helper that read DateTime.UtcNow reads TimeProvider.System, the clock the API checks a token's lifetime against (.NET best-practices pass, owner 2026-11-16: \"Yes, accept them\"). The environment and other processes are outside state the same way, so the pure list bans them too, and the mark is a property Directory.Build.props reads (ADR-0080, GAP-039)."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-01", "owner, 2026-11-09", "owner, 2026-11-16", "ADR-0080", "https://learn.microsoft.com/dotnet/core/extensions/best-practices-for-developing-world-ready-apps, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/standard/datetime/choosing-between-datetime, retrieved 2026-11-15", "https://learn.microsoft.com/visualstudio/msbuild/build-process-overview#evaluation-phase, retrieved 2026-11-16"]
-    quotes:
-      - source: "https://learn.microsoft.com/dotnet/core/extensions/best-practices-for-developing-world-ready-apps"
-        retrieved: "2026-11-17"
-        text: "You should also use TimeProvider or a similar type when retrieving the time."
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "build: BannedSymbols.txt bans DateTime.Now, UtcNow and Today and DateTimeOffset.Now and UtcNow in every project (RS0030), and the compiler rejects the obsolete TimeZone (CS0618, an error under STY-004); in a project that sets PureAssembly, Directory.Build.props adds BannedSymbols.Pure.txt, which bans randomness (Random, RandomNumberGenerator, Guid.NewGuid and CreateVersion7), file access (File, Directory, FileStream, path-opening stream constructors, zip and tar files, folder listings, an assembly's own location and the rest), network access (HttpClient, Socket, Dns and the rest), environment variables, the console, Stopwatch, the local time zone and the conversions that read it, pipes and processes (RS0030); tools/tests/BuildConfig.Tests.ps1 has a failing fixture row for each clock ban and for each pure family, rows showing what a pure assembly keeps (Path's string work, a stream passed in, Environment.NewLine), a clean fixture for an unmarked project, a check that every pure ID resolves, and a test that the sample's Domain project gets the pure list"
-      - kind: advisory
-        in: [kit, app]
-        how: "code review checks what the bans can't see: TimeProvider.System outside the places the statement allows, Stopwatch or Environment.TickCount64 used as a clock outside a pure assembly, Task.Delay or a Timer with no TimeProvider where a test should control the wait, a project of core business logic that isn't marked pure, and, in a pure assembly, a path or URL reached through a general-purpose overload the list can't ban, such as XDocument.Load(string), or the machine's time zone reached the same way, such as TimeZoneInfo.ConvertTime(DateTime, TimeZoneInfo) or a DateTimeOffset made from a local DateTime"
-    scope: core
-    paths: ["**/*.cs", "**/*.csproj", "BannedSymbols.txt", "BannedSymbols.Pure.txt"]
   - id: ARC-009
     statement: "Give an app only the structure today's requirements need: a web app starts with one ARC-001 module and gets another only for a second distinct business area (its own language, data and rules), never one per entity or feature; a console tool, a standalone worker or a library is one project and its tests, its concerns kept apart by namespace, until code another app must share or a boundary the compiler must enforce needs a second project (ARC-010 settles MAUI and desktop apps); every project, each of a module's five included, is created with its first real type, never before; and inside a module, aggregates, value objects, domain events, CQRS, a mediator, a generic repository or an interface that inverts no dependency come only with the requirement the plan names for each."
     why: "Microsoft's pages say not to use CQRS and DDD patterns everywhere and to justify every design decision with a business requirement (ARC-019); the sizes the kit gives, down to when a module or a project may exist, are its own (ADR-0052). An agent following ARC-001 to the letter can still build every layer and pattern for a tiny app (GAP-002)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: must
+    ratified: "owner, 2026-11-25"
     sources: ["ADR-0052", "ADR-0008"]
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: dotnet-ci.reusable.yml runs tools/Test-EmptyProjects.ps1, which fails on a C# project in the solution with no source of its own (C#, Razor or .proto files) or with the class library template's empty Class1 left in it; while this rule is proposed, each finding is a warning on the pull request instead of a failure (ADR-0089)"
+        how: "ci: dotnet-ci.reusable.yml runs tools/Test-EmptyProjects.ps1, which fails on a C# project in the solution with no source of its own (C#, Razor or .proto files) or with the class library template's empty Class1 left in it; it's a must (owner, 2026-11-25), so each finding fails the check, and an app whose profile rules the rule out skips it (ADR-0089, ADR-0090)"
       - kind: advisory
         in: [kit, app]
         how: "the number of modules and the patterns inside them: the plan-checklist skill asks, and code review checks"
@@ -151,12 +47,13 @@ rules:
     why: "No plain test project can load a UI project, and Linux CI can't build one; with the logic in libraries it's tested and covered like any other code, and the UI project has nothing left to cover."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["ADR-0008", "ADR-0059", "https://learn.microsoft.com/dotnet/architecture/maui/mvvm, retrieved 2026-11-17"]
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: tools/Get-UiProject.ps1 fails when a project references a UI project (tools/tests/Get-UiProject.Tests.ps1), dotnet-ci.reusable.yml builds and tests every other project on Linux, and tools/Test-CoverageGate.ps1 exempts UI projects; while this rule is proposed, each finding is a warning on the pull request instead of a failure (ADR-0089)"
+        how: "ci: tools/Get-UiProject.ps1 fails when a project references a UI project (tools/tests/Get-UiProject.Tests.ps1), dotnet-ci.reusable.yml builds and tests every other project on Linux, and tools/Test-CoverageGate.ps1 exempts UI projects; while this rule is a should, each finding is a warning on the pull request instead of a failure (ADR-0089, ADR-0090)"
       - kind: advisory
         in: [kit, app]
         how: "that a UI project holds no logic, checked by code review"
@@ -167,7 +64,8 @@ rules:
     why: "One UI stack across phone and desktop shares the most code and the kit's CI and rules. The kit supports three app types, web-api, blazor and maui (docs/standards/app-types.yml, ADR-0084); WinUI 3, WPF and Windows Forms aren't among them yet. ARC-014 holds what Microsoft recommends for a new Windows desktop app. The kit says \"WinUI 3\", never just \"WinUI\" (owner, 2026-11-17), because WinUI 2 is a different library, for UWP apps."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["ADR-0008", "ADR-0059", "owner, 2026-11-17"]
     enforcement:
       - kind: advisory
@@ -180,7 +78,9 @@ rules:
     why: "The UI framework is the hardest choice to undo in a desktop app: asked whether a WinUI 3 app can later integrate .NET MAUI for cross-platform scenarios, Microsoft's FAQ answers \"Not at this time.\" ARC-011 holds the kit's own rule, which keeps desktop apps on .NET MAUI while WinUI 3 isn't a supported app type."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
+    unconditional: "'native apps that target the Windows desktop' describes what WinUI 3 builds; the statement carries its own condition, a new general-purpose Windows desktop app"
     sources: ["https://learn.microsoft.com/windows/apps/get-started/windows-developer-faq, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/maui/what-is-maui?view=net-maui-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/windows/apps/get-started/windows-developer-faq"
@@ -205,51 +105,35 @@ rules:
     scope: [maui]
     paths: ["**/*.csproj"]
   - id: ARC-012
-    statement: "Every tool, service and tier an app uses starts on the industry-standard option while it's free for the app's use; the new-app intake asks for a monthly budget, $0 when unanswered, and within that budget a plan picks the option that fits best; a paid option is always listed with its estimated price, the price's source and the date checked, never dropped; and spending money still needs the owner's OK (SEC-003)."
-    why: "One cost policy in place of the parts TST-007, DAT-001 and DAT-006 each stated (rules audit C3, CRF-003). The owner's default is full rigor with free industry-standard tools, wants paid options shown with their price rather than dropped (owner, 2026-11-11), and sets the budget; Well-Architected asks to estimate realistic budgets and to ensure design choices work within the allocated budget."
+    statement: "Recommend the industry-standard option for each tool, service and tier (the best or most popular, what Microsoft recommends where it does), without letting a license cost that might come later decide it."
+    why: "The owner's own words: pick the industry-standard, best, most popular option and don't worry about a license that might cost money later (2026-10-26); default to the best option, what Microsoft recommends or the industry standard (2026-11-12). Never dropping a paid option, and showing its price, is agent rule ARC-025 (ADR-0103). The rest moved, retired 2026-11-29 by his policy (ADR-0090 decision 17): Well-Architected's 'Ensure design choices work within the allocated budget' to the quoted rule ARC-023, and the free-while-it's-free start, the new-app intake's monthly budget with $0 as its default, and the price's source and date to proposal ARC-024. Spending money stays SEC-003's."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["owner, 2026-11-11", "owner, 2026-11-12", "ADR-0058", "https://learn.microsoft.com/azure/well-architected/cost-optimization/principles, retrieved 2026-11-17"]
-    quotes:
-      - source: "https://learn.microsoft.com/azure/well-architected/cost-optimization/principles"
-        retrieved: "2026-11-17"
-        text: "Ensure design choices work within the allocated budget to meet the functional and nonfunctional requirements."
+    strength: must
+    origin:
+      - part: "Every tool, service and tier starts on the industry-standard (best, most popular) option, whatever a later license would cost"
+        by: owner
+        words: "If the concern is me having to pay for a license if my site gets popular and I start making money off of it- then (at that point) we can either switch libraries OR pay for a commercial license. Don't worry about that- tell me which option is the \"industry standard\", best, most popular- whatever."
+        said: "2026-10-26, StarCitizenCcuTool session 7d44c7a2"
+      - part: "The plan defaults to the best option (what Microsoft recommends or the industry standard)"
+        by: owner
+        words: "Should we default to the \"best\" option (whatever you've established as being what Microsoft recommends and/or the industry-standard)? ... I'm wondering if we should go that route and just say if something requires payment of some kind (and provide an estimate). ... Offer a free and a paid version (and provide estimated costs?"
+        said: "2026-11-12, kit session 90a76337"
+    sources: ["owner, 2026-10-26", "owner, 2026-11-12", "ADR-0058", "ADR-0103"]
     enforcement:
-      - kind: gate
-        in: [kit]
-        how: "check: tools/tests/KitIntake.Tests.ps1 fails when templates/app-intake.json has no budget card with $0 first and as its default, when an unanswered budget doesn't resolve to $0, and (TST-007) when a priced option has no label, price, source or date"
       - kind: advisory
         in: [kit, app]
-        how: "picking the best option within the budget is the plan's: the plan-checklist skill's Cost heading points here and to the app profile's budget, and start-work's plan review checks it; spending stays the owner's call (SEC-003)"
-    scope: core
-    paths: ["**"]
-  - id: ARC-013
-    statement: "Every repo keeps a Mermaid diagram of its modules and the dependencies between them in docs/architecture/modules.md, updated in the same PR as a change that adds a module, a project or a dependency."
-    why: "A diagram as code is reviewed and versioned with the code it describes; the Well-Architected architect role lists creating architecture design diagrams among an architect's responsibilities, and ADR-0016 promised docs/architecture/ before any repo had one (rules audit, owner 2026-11-12)."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-12", "ADR-0016", "https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals, retrieved 2026-11-17"]
-    quotes:
-      - source: "https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals"
-        retrieved: "2026-11-17"
-        text: "Create architecture design diagrams that illustrate all system design aspects, from a broad overview to detailed dimensions like network and identity."
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "ci: tools/Test-ArchitectureDiagram.ps1 fails when docs/architecture/modules.md is missing or has no non-empty ```mermaid block (kit-checks and app-checks); an app gets a starter page from templates/app"
-      - kind: advisory
-        in: [kit, app]
-        how: "code review checks the diagram matches the change: a new module, project or dependency is on it"
+        how: "recommending the industry-standard option is the plan's: the plan-checklist skill's Cost heading points here, and start-work's plan review checks it; spending stays the developer's call (SEC-003)"
     scope: core
     paths: ["**"]
   - id: ARC-015
     statement: "Maintain an architecture decision record (ADR) that captures the context, consequences, and justifications for architectural decisions, and document tradeoffs and rejected options."
-    why: "Microsoft lists maintaining an ADR among the solution architect's responsibilities. Split from ARC-005, which adds the kit's template, sections and recommendation."
+    why: "Microsoft lists maintaining an ADR among the solution architect's responsibilities. ARC-005, a proposal since 2026-11-29, adds the kit's folder, template, recommendation and pillars affected."
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "ADR-0016"
     sources: ["https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals, retrieved 2026-11-17"]
     quotes:
@@ -257,17 +141,24 @@ rules:
         retrieved: "2026-11-17"
         text: "Maintain an architecture decision record (ADR) that captures the context, consequences, and justifications for architectural decisions. Document tradeoffs and rejected options."
     enforcement:
+      - kind: gate
+        in: [kit]
+        how: "ci: kit-checks.reusable.yml runs tools/Test-AdrSections.ps1"
+      - kind: gate
+        in: [app]
+        how: "ci: app-checks.reusable.yml runs tools/Test-AdrSections.ps1"
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that a significant decision has its ADR; ARC-005's check covers the sections"
+        how: "code review checks that a significant decision has its ADR"
     scope: core
     paths: ["docs/adr/**"]
   - id: ARC-016
     statement: "ASP.NET Core's built-in use of and support for dependency injection makes Clean Architecture the most appropriate way to structure non-trivial monolithic applications. In it, the Application Core holds the business model, including the interfaces for operations performed using Infrastructure; Infrastructure's services should implement interfaces defined in the Application Core; and the UI project should reference the Application Core project, and its types should interact with infrastructure strictly through interfaces defined in Application Core."
-    why: "Microsoft's modern web apps guide says so, for monolithic applications built on ASP.NET Core's dependency injection. ARC-001 is the kit's own shape for it."
+    why: "Microsoft's modern web apps guide says so, for monolithic applications built on ASP.NET Core's dependency injection. ARC-001, a proposal since 2026-11-29, is an agent's module shape for it."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures"
@@ -283,9 +174,12 @@ rules:
         retrieved: "2026-11-17"
         text: "The user interface layer in an ASP.NET Core MVC application is the entry point for the application. This project should reference the Application Core project, and its types should interact with infrastructure strictly through interfaces defined in Application Core."
     enforcement:
+      - kind: gate
+        in: [kit, app]
+        how: "ci: the kit's shared architecture tests (tools/AppTests/Architecture), which tests/Directory.Build.props compiles into every *.Architecture.Tests project, the sample's and an app's, which names its assemblies by layer in its own part of AppLayers (ADR-0081): LayerTests fails when a domain, contracts, application or infrastructure assembly references one in a layer outside it"
       - kind: advisory
         in: [kit, app]
-        how: "code review checks the shape; ARC-001's architecture tests gate the layer references"
+        how: "code review checks the shape"
     scope: [web-api, blazor]
     paths: ["src/**", "sample/**"]
   - id: ARC-017
@@ -293,7 +187,8 @@ rules:
     why: "Microsoft's MVVM page gives these as tips, so view models are tested in isolation."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/dotnet/architecture/maui/mvvm, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/dotnet/architecture/maui/mvvm"
@@ -316,10 +211,11 @@ rules:
     paths: ["**/*ViewModel*.cs", "**/*.xaml.cs"]
   - id: ARC-018
     statement: "You should use TimeProvider or a similar type when retrieving the time."
-    why: "Microsoft's world-ready apps page says so, to make dependencies explicit and testing easier. Split from ARC-008, which bans reading the clock directly and adds the pure-assembly rules."
+    why: "Microsoft's world-ready apps page says so, to make dependencies explicit and testing easier. ARC-008, a proposal since 2026-11-29, adds an injected TimeProvider and the pure-assembly rules."
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "owner, 2026-11-16"
     sources: ["https://learn.microsoft.com/dotnet/core/extensions/best-practices-for-developing-world-ready-apps, retrieved 2026-11-17"]
     quotes:
@@ -327,17 +223,21 @@ rules:
         retrieved: "2026-11-17"
         text: "You should also use TimeProvider or a similar type when retrieving the time."
     enforcement:
+      - kind: gate
+        in: [kit, app]
+        how: "build: BannedSymbols.txt bans DateTime.Now, UtcNow and Today and DateTimeOffset.Now and UtcNow in every project (RS0030), and the compiler rejects the obsolete TimeZone (CS0618); tools/tests/BuildConfig.Tests.ps1 has a failing fixture row for each clock ban"
       - kind: advisory
         in: [kit, app]
-        how: "code review checks it; ARC-008's bans gate DateTime.Now and the like"
+        how: "code review checks what the bans can't see: Stopwatch or Environment.TickCount64 used as a clock, and Task.Delay or a Timer with no TimeProvider where a test should control the wait"
     scope: core
-    paths: ["**/*.cs"]
+    paths: ["**/*.cs", "BannedSymbols.txt"]
   - id: ARC-019
     statement: "Justify every design decision with a business requirement, and avoid over-engineering as well as under-engineering. Don't use CQRS and DDD patterns everywhere."
     why: "Microsoft's Well-Architected simplicity page and its microservices guide say so; the guide adds that many subsystems are simpler and can be implemented more easily using simple CRUD services or another approach. Split from ARC-009, which gives the kit's own sizes (modules, projects, patterns) and gates empty projects."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/azure/well-architected/reliability/simplify, retrieved 2026-11-17", "https://learn.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/eshoponcontainers-cqrs-ddd-microservice, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/azure/well-architected/reliability/simplify"
@@ -355,19 +255,80 @@ rules:
         how: "the plan-checklist skill asks for the requirement behind each component, and code review checks"
     scope: core
     paths: ["**"]
+  - id: ARC-020
+    statement: "Each bounded context should have exclusive access to its own persistence store, and at a minimum, individual web applications should strive to be their own bounded context, with their own persistence store for their business model, rather than sharing a database with other applications."
+    why: "Microsoft's architectural principles give it under bounded contexts, which can then evolve independently. ARC-002, a proposal since 2026-11-29, adds that modules talk only through their Contracts projects."
+    layer: outside
+    basis: authority
+    status: accepted
+    strength: should
+    unconditional: "'individual web applications' are the app types the scope names, and 'each bounded context' is about how the code is divided, not a fact about which apps the rule holds for"
+    sources: ["https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-29"]
+    quotes:
+      - source: "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles"
+        retrieved: "2026-11-29"
+        text: "Each bounded context should ideally be free to choose its own names for concepts within it, and should have exclusive access to its own persistence store."
+      - source: "https://learn.microsoft.com/dotnet/architecture/modern-web-apps-azure/architectural-principles"
+        retrieved: "2026-11-29"
+        text: "At a minimum, individual web applications should strive to be their own bounded context, with their own persistence store for their business model, rather than sharing a database with other applications."
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "code review checks that no module's Infrastructure maps another module's tables and that an app's connection strings name a database of its own; the sample has one module, so an ArchUnitNET test comes with the first app that has two"
+    scope: [web-api, blazor]
+    paths: ["src/**", "sample/**"]
+  - id: ARC-021
+    statement: "Create architecture design diagrams that illustrate all system design aspects, from a broad overview to detailed dimensions like network and identity."
+    why: "Microsoft lists it among the solution architect's deliverables in the Well-Architected Framework. ARC-013, a proposal since 2026-11-29, adds the kit's own diagram: Mermaid, in docs/architecture/modules.md, updated with each change that adds a module, a project or a dependency."
+    layer: outside
+    basis: authority
+    status: accepted
+    strength: should
+    sources: ["https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals, retrieved 2026-11-29"]
+    quotes:
+      - source: "https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals"
+        retrieved: "2026-11-29"
+        text: "Create architecture design diagrams that illustrate all system design aspects, from a broad overview to detailed dimensions like network and identity."
+    enforcement:
+      - kind: gate
+        in: [kit, app]
+        how: "ci: tools/Test-ArchitectureDiagram.ps1 fails when docs/architecture/modules.md is missing or has no non-empty ```mermaid block (kit-checks and app-checks); an app gets a starter page from templates/app"
+      - kind: advisory
+        in: [kit, app]
+        how: "code review"
+    scope: core
+    paths: ["**"]
+  - id: ARC-023
+    statement: "Ensure design choices work within the allocated budget to meet the functional and nonfunctional requirements."
+    why: "The Well-Architected Framework's cost optimization principles give it as an approach to designing with a cost-efficiency mindset: cost estimates forecast expenses against the budget and reveal hidden costs. Split from ARC-012 on 2026-11-29 under the owner's policy for carried-over rules (ADR-0090 decision 17); ARC-024 proposes the new-app intake's monthly budget, $0 when unanswered."
+    layer: outside
+    basis: authority
+    status: accepted
+    strength: should
+    sources: ["https://learn.microsoft.com/azure/well-architected/cost-optimization/principles, retrieved 2026-11-29"]
+    quotes:
+      - source: "https://learn.microsoft.com/azure/well-architected/cost-optimization/principles"
+        retrieved: "2026-11-29"
+        text: "Ensure design choices work within the allocated budget to meet the functional and nonfunctional requirements."
+    enforcement:
+      - kind: advisory
+        in: [kit, app]
+        how: "a plan's choices against the app's budget: the plan-checklist skill's Cost heading asks, and start-work's plan review checks"
+    scope: core
+    paths: ["**"]
 ---
 
 # Architecture
 
-The defaults are Clean Architecture for web apps, and native MAUI with the MVVM Toolkit and Shell for mobile (ADR-0008). Architecture practice follows the Azure Well-Architected Framework (ADR-0016). Diagrams live as Mermaid in `docs/architecture/`, starting with `modules.md` (ARC-013), and are updated in the same PR as the change they describe.
+The defaults are Clean Architecture for web apps (ARC-016), and native MAUI with the MVVM Toolkit and Shell for mobile (ADR-0008, ARC-004). Architecture practice follows the Azure Well-Architected Framework (ADR-0016). Diagrams live as Mermaid in `docs/architecture/`, starting with `modules.md` (ARC-021's check; ARC-013 proposes keeping it current in the same PR as the change it describes).
 
 ## How much structure (ARC-009)
 
-ARC-001 sets the shape of a web app; ARC-009 sets how much of it to build, in four steps (ADR-0052):
+ARC-001, an agent's proposal since 2026-11-29 (`docs/proposals/architecture.md`), describes the module shape of a web app; ARC-009 sets how much of it to build, in four steps (ADR-0052):
 
 1. **Modules.** A web app starts with one ARC-001 module. It gets a second only for a second distinct business area, one with its own language, data and rules (a bounded context, in domain-driven design's terms), never one per entity or feature.
 2. **Projects outside ARC-001.** A console tool, a standalone worker or a library is one project and its tests (TST-003), with its concerns kept apart by namespace. It gets a second project only for code another app must share, or a boundary the compiler must enforce.
-3. **No empty projects.** A project is created with its first real type, and that includes each of ARC-001's five module projects: ARC-009 reads them as a module's full shape, reached as each one's first type arrives, not a set to scaffold on day one. A one-module app with no other module to call it has no Contracts project yet (ARC-002). `tools/Test-EmptyProjects.ps1` reports a C# project with no source of its own (C#, Razor or `.proto` files), and one that keeps `dotnet new classlib`'s empty `Class1`: it warns while ARC-009 is proposed, and fails CI once it's accepted (ADR-0089).
+3. **No empty projects.** A project is created with its first real type, and that includes each of ARC-001's five module projects: ARC-009 reads them as a module's full shape, reached as each one's first type arrives, not a set to scaffold on day one. A one-module app with no other module to call it has no Contracts project yet (ARC-002, a proposal). `tools/Test-EmptyProjects.ps1` reports a C# project with no source of its own (C#, Razor or `.proto` files), and one that keeps `dotnet new classlib`'s empty `Class1`: it fails CI, since ARC-009 is a must (owner, 2026-11-25; ADR-0090).
 4. **Patterns.** Inside a module, aggregates, value objects, domain events, CQRS, a mediator, a generic repository, or an interface that inverts no dependency (speculation, by CRF-004: see craft.md's SOLID notes) come only with the requirement the plan names for each. An interface that lets a test replace infrastructure does invert a dependency. A CRUD feature stays a simple endpoint, handler and data model.
 
 MAUI and desktop apps keep ADR-0008's MVVM defaults, with the project structure below (ARC-010).
@@ -383,8 +344,10 @@ ADR-0059 sets how these are shaped and built.
 
 ## What Microsoft says, and what the kit adds
 
-A rule with `basis: authority` says only what its cited page says, at the page's strength, and stores the sentence. ARC-014 (WinUI 3 or .NET MAUI for a new desktop app), ARC-015 (decision records), ARC-016 (Clean Architecture for non-trivial monoliths), ARC-017 (MAUI view models and views), ARC-018 (TimeProvider) and ARC-019 (justify each decision, no CQRS or DDD everywhere) are those. The kit's own tightenings sit beside them as preferences: ARC-011 (desktop apps are .NET MAUI apps while WinUI 3, WPF and Windows Forms aren't supported types), ARC-005 (the ADR template and its checks), ARC-001 (the module shape), ARC-008 (the clock ban and pure assemblies) and ARC-009 (how much structure).
+A rule with `basis: authority` says only what its cited page says, at the page's strength, and stores the sentence. ARC-014 (WinUI 3 or .NET MAUI for a new desktop app), ARC-015 (decision records), ARC-016 (Clean Architecture for non-trivial monoliths), ARC-017 (MAUI view models and views), ARC-018 (TimeProvider), ARC-019 (justify each decision, no CQRS or DDD everywhere), ARC-020 (a persistence store of its own for each bounded context and each web app), ARC-021 (architecture design diagrams) and ARC-023 (design choices within the budget) are those. The kit's own defaults sit beside them as preferences: ARC-004 (native MAUI for mobile), ARC-009 (how much structure), ARC-011 (desktop apps are .NET MAUI apps while WinUI 3, WPF and Windows Forms aren't supported types) and ARC-012 (the industry-standard option, with free and paid options shown).
+
+Each kit default carried over from before the strength levels (ADR-0090) records in its `origin` where each part came from: the owner's own words, or an agent's part with his adopting words, when and where (ADR-0090 decision 17). The parts an agent wrote that he never adopted in his own words are proposals in `docs/proposals/architecture.md` since 2026-11-29: ARC-001 (the module shape), ARC-002 (modules talk through Contracts), ARC-003 (shared libraries reference no UI package), ARC-005 (the ADR template and its sections), ARC-006 (the plan checklist), ARC-007 (spikes), ARC-008 (the injected clock and pure assemblies), ARC-013 (the Mermaid module diagram), ARC-022 (the LTS target and the ADRs for exceptions) and ARC-024 (the budget card, and the price's source and date).
 
 ## Pending ratification
 
-ARC-010 and ARC-011 were added in auto mode (ADR-0035), and ARC-014, ARC-016, ARC-017 and ARC-019 are new authority rules from 2026-11-17, so they stay `proposed` until you accept them. On 2026-11-17 ARC-011 went back to sending every desktop app to .NET MAUI, because WinUI 3, WPF and Windows Forms aren't supported app types yet; ARC-014 holds Microsoft's recommendation of WinUI 3. The coverage gate's exemption is in force once this change merges, which needs your yes, since it changes a CI check (AGENTS.md, "Working modes").
+ARC-010 and ARC-011 were added in auto mode (ADR-0035), so they're `should` until you make one a `must`, and ARC-014, ARC-016, ARC-017 and ARC-019, new authority rules from 2026-11-17, have their pages' strength (ADR-0090), as do ARC-020, ARC-021 and ARC-023, split on 2026-11-29 from ARC-002, ARC-013 and ARC-012 under your policy for carried-over rules (ADR-0090 decision 17). You made ARC-009 a `must` on 2026-11-25, and ARC-004 stays a `must` while you check it (2026-11-29). On 2026-11-17 ARC-011 went back to sending every desktop app to .NET MAUI, because WinUI 3, WPF and Windows Forms aren't supported app types yet; ARC-014 holds Microsoft's recommendation of WinUI 3. The coverage gate's exemption is in force once this change merges, which needs your yes, since it changes a CI check (AGENTS.md, "Working modes").

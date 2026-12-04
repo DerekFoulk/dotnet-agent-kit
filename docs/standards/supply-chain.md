@@ -1,150 +1,111 @@
 ---
 topic: supply-chain
 rules:
-  - id: SUP-001
-    statement: "Every project restores with a package lock file, and CI restores in locked mode; the one exception is a project that pulls in SDK-implicit packages (trimming, AOT, Blazor WebAssembly), which may set RestorePackagesWithLockFile to false with a comment citing ADR-0020 until the SDK fixes dotnet/sdk#38200."
-    why: "CI restores exactly what was tested, and a tampered package fails its hash check; SDK-implicit packages change with every SDK patch, so their lock files churn (ADR-0020). Central package management still pins those projects' versions."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0020"]
-    scope: core
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "build: RestorePackagesWithLockFile, RestoreLockedMode when CI=true; tools/tests/BuildConfig.Tests.ps1"
-      - kind: gate
-        in: [app]
-        how: "ci: on macOS, where a MAUI project builds a subset of its frameworks, dotnet-ci.reusable.yml restores unlocked and tools/Test-LockFileSubset.ps1 holds each lock file to the committed one (ADR-0059)"
-      - kind: advisory
-        in: [kit]
-        how: "not a gate, a helper: dependabot-lockfiles.yml refreshes the lock files Dependabot misses on its NuGet PRs (tools/tests/DependabotLockfiles.Tests.ps1); a stale lock file still fails the locked restore above"
-    paths: ["**/*.csproj", "**/packages.lock.json", "Directory.Build.props"]
-  - id: SUP-002
-    statement: "Package versions live only in Directory.Packages.props (central package management), with transitive pinning on."
-    why: "One reviewed file controls every version, including transitive ones."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0020", "owner, 2026-11-09"]
-    scope: core
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "build: ManagePackageVersionsCentrally makes a version in a project file a restore error (NU1008)"
-    paths: ["Directory.Packages.props", "**/*.csproj"]
-  - id: SUP-003
-    statement: "Packages come only from nuget.org, enforced by package source mapping in nuget.config."
-    why: "Stops a package with the same name resolving from another feed (dependency confusion); SUP-013 has what Microsoft says about trusted sources."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-01", "owner, 2026-11-09"]
-    scope: core
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "restore: nuget.config clears other sources and maps every package to nuget.org"
-    paths: ["nuget.config"]
-  - id: SUP-004
-    statement: "NuGet audits direct and transitive packages, and any known vulnerability fails the build."
-    why: "A vulnerable package is caught on the PR that adds it; SUP-014 has what Microsoft says to do about a warning."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-01", "owner, 2026-11-09"]
-    scope: core
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "build: NuGetAudit with NuGetAuditMode all and TreatWarningsAsErrors"
-    paths: ["Directory.Build.props"]
   - id: SUP-005
-    statement: "global.json pins the SDK with rollForward latestPatch and no prereleases."
-    why: "Every machine and CI use the same SDK feature band, which also stops lock-file churn."
+    statement: "Use the latest stable version of C# and .NET, not a prerelease."
+    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. Pinning the SDK in global.json with rollForward latestPatch was the agent's, and is proposal SUP-019 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["ADR-0025"]
+    strength: must
+    origin:
+      - part: "Use the latest stable version of C# and .NET, not a prerelease"
+        by: owner
+        words: "I try to use the latest stable version of C# and .NET too. All of the things that a platinum-standard solution would do- I need you to."
+        said: "2026-10-27, StarCitizenCcuTool session 7d44c7a2"
+      - part: "It's a kit default, a must"
+        by: agent
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-10-27", "owner, 2026-11-29"]
     scope: core
     enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "build: global.json's version makes every dotnet command fail on an SDK that doesn't satisfy it; this gates the pin, not its rollForward or prerelease settings"
       - kind: advisory
         in: [kit, app]
-        how: "rollForward latestPatch and no prereleases: no check reads global.json's settings, so code review does; tools/Initialize-DevMachine.ps1 reports an SDK that doesn't satisfy the pin, with the fix"
-    paths: ["global.json"]
+        how: "no prereleases: no check reads global.json's settings or the projects' target frameworks, so code review checks that global.json allows no prerelease SDK and no project targets a prerelease .NET or C#; tools/Initialize-DevMachine.ps1 reports an SDK that doesn't satisfy global.json, with the fix"
+    paths: ["global.json", "Directory.Build.props", "**/*.csproj"]
   - id: SUP-006
-    statement: "Builds take their version only from git tags through MinVer; the only version records outside tags are the ones release-please writes, .release-please-manifest.json and CHANGELOG.md, and no build reads them."
-    why: "Release tags are the single source of version numbers (ADR-0019); release-please needs its manifest to propose the next version, and writes each release's notes to CHANGELOG.md (ADR-0022)."
+    statement: "Builds take their version only from git tags through MinVer; release-please's .release-please-manifest.json is the one version record outside tags, and no build reads it."
+    why: "Release tags are the single source of version numbers (ADR-0019), and release-please needs its manifest to propose the next version (ADR-0022). The owner picked this wording from the agent's options (2026-11-04). CHANGELOG.md, which release-please also writes and an agent named here after review in PR 9, is proposal SUP-020 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["ADR-0019", "ADR-0022", "owner, 2026-11-04"]
+    strength: must
+    origin:
+      - part: "Builds take their version only from git tags through MinVer"
+        by: agent
+        words: "Allow the manifest (Recommended)"
+        approved: "2026-11-04, kit session 90a76337, picking the agent's option for rewording SUP-006"
+      - part: "release-please's manifest is the one version record outside tags, and no build reads it"
+        by: agent
+        words: "Allow the manifest (Recommended)"
+        approved: "2026-11-04, kit session 90a76337, picking the agent's option for rewording SUP-006"
+      - part: "It's a kit default, a must"
+        by: agent
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "ADR-0019", "ADR-0022", "owner, 2026-11-04", "owner, 2026-11-29"]
     scope: core
     enforcement:
       - kind: gate
         in: [kit, app]
         how: "build: MinVer global package reference with tag prefix v; tools/tests/BuildConfig.Tests.ps1 (version from the tag) and tools/tests/ReleaseConfig.Tests.ps1 (release-please config)"
     paths: ["Directory.Build.props", "Directory.Packages.props", "release-please-config.json", ".release-please-manifest.json"]
-  - id: SUP-007
-    statement: "Deprecated packages fail CI; a preview package needs an ADR."
-    why: "The kit turns the Well-Architected Framework's advice not to use deprecated components, and to assess the risks of preview features (SUP-015), into a CI failure and an ADR."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["ADR-0016"]
-    scope: core
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "ci: dotnet-ci.reusable.yml runs tools/Test-DeprecatedPackages.ps1"
-      - kind: advisory
-        in: [kit, app]
-        how: "preview packages: code review checks for the ADR"
-    paths: ["Directory.Packages.props"]
   - id: SUP-008
-    statement: "GitHub Actions are pinned to a full commit SHA, and Dependabot keeps actions and packages current, waiting 7 days before proposing a version and 14 for a NuGet or SDK major."
-    why: "A tag can be moved to malicious code; a SHA can't. A release that's pulled or found compromised in its first days never reaches a PR."
+    statement: "Dependabot keeps every dependency current, GitHub Actions, packages and the tools CI downloads (such as PMD and the gitleaks image) alike, so no tool is an outlier, waiting 7 days before proposing a version and 14 for a major."
+    why: "A release that's pulled or found compromised in its first days never reaches a PR. The owner chose the waits (2026-11-09) and pushed back on a tool Dependabot couldn't watch, which would be an outlier (2026-11-12, ADR-0060). Pinning GitHub Actions to a full commit SHA, and keeping the 14 days to a NuGet or SDK major, were the agent's, and are proposal SUP-021 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
     layer: owner
     basis: preference
     status: accepted
-    sources: ["owner, 2026-11-01", "owner, 2026-11-09", "owner, 2026-11-11", "ADR-0041", "ADR-0060"]
+    strength: must
+    origin:
+      - part: "Dependabot keeps every dependency current, the tools CI downloads included, so no tool is an outlier"
+        by: owner
+        words: "I don't love this. Doesn't Dependabot handle all of the other tools' updates? This would be an outlier, yes? What would have to be done differently to enable Dependabot updates for this tool?"
+        said: "2026-11-12, kit session 90a76337 (ADR-0060)"
+      - part: "Dependabot waits 7 days before proposing a version, and 14 for a major"
+        by: agent
+        words: "Yes, 7 and 14"
+        approved: "2026-11-09, kit session 90a76337, answering the agent's ask to wait 7 days, and 14 for majors (PR 33)"
+      - part: "It's a kit default, a must"
+        by: agent
+        words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
+        approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
+    sources: ["owner, 2026-11-30", "owner, 2026-11-09", "owner, 2026-11-12", "owner, 2026-11-29", "ADR-0041", "ADR-0060"]
     scope: core
     enforcement:
       - kind: gate
         in: [kit]
-        how: "settings: the kit repo requires actions pinned to a full-length commit SHA (GitHub's Actions setting, on since 2026-11-09), and .github/dependabot.yml updates the pins; Pester tests also check the pins in the release, Dependabot lock-file and shared app workflows, and Dependabot.Tests.ps1 checks the waits in the kit's and the app template's dependabot.yml, and that it watches the manifests pinning the two tools the shared .NET CI downloads, PMD and the gitleaks image (SharedCi.Tests.ps1 checks the CI reads only those pins), and the Playwright image pin in .config/playwright, in the kit and the app template (GAP-033: Invoke-WithPlaywrightImage.Tests.ps1 checks the kit's pin matches its Microsoft.Playwright version); PMD's pin is the SHA-256 of a zip whose signature verified against PMD's release key, pinned by fingerprint in .config/pmd (KitPmd.Tests.ps1, ADR-0060)"
-      - kind: gate
-        in: [app]
-        how: "settings: New-KitApp turns the same setting on for every app (templates/github/actions.json)"
+        how: "ci: tools/tests/Dependabot.Tests.ps1 checks the 7- and 14-day waits in the kit's and the app template's dependabot.yml, and that it watches the manifests pinning the two tools the shared .NET CI downloads, PMD and the gitleaks image (SharedCi.Tests.ps1 checks the CI reads only those pins), and the Playwright image pin in .config/playwright, in the kit and the app template (GAP-033: Invoke-WithPlaywrightImage.Tests.ps1 checks the kit's pin matches its Microsoft.Playwright version); PMD's pin is the SHA-256 of a zip whose signature verified against PMD's release key, pinned by fingerprint in .config/pmd (KitPmd.Tests.ps1, ADR-0060)"
     paths: [".github/**"]
   - id: SUP-009
     statement: "Every build of a solution with projects writes a CycloneDX SBOM of its shipped projects, leaving out every project MSBuild marks as a test project and every benchmarks project (ADR-0062), and keeps it as the run's 'sbom' artifact."
     why: "When a package is found vulnerable, the SBOM answers which builds ship it; the kit's way of keeping the SBOM the Microsoft cloud security benchmark guidance asks for (SUP-016) (GAP-013)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["ADR-0055"]
     scope: core
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: dotnet-ci.reusable.yml runs the CycloneDX .NET tool at the version .config/dotnet-tools.json pins, on the solution filter tools/New-ShippedSolutionFilter.ps1 writes of the projects MSBuild doesn't mark IsTestProject and whose names don't end in .Benchmarks, and uploads the SBOM, failing when it's missing; tools/tests/SharedCi.Tests.ps1 and New-ShippedSolutionFilter.Tests.ps1 check them"
+        how: "ci: dotnet-ci.reusable.yml runs the CycloneDX .NET tool at the version .config/dotnet-tools.json pins, on the solution filter tools/New-ShippedSolutionFilter.ps1 writes of the projects MSBuild doesn't mark IsTestProject and whose names don't end in .Benchmarks, and uploads the SBOM, failing when it's missing; tools/tests/SharedCi.Tests.ps1 and New-ShippedSolutionFilter.Tests.ps1 check them; while this rule is a should, a failed SBOM step is a warning (the SBOM made (SUP-009) step reports it through Write-RuleFinding), and so is a failed SharedCi.Tests check of it (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13)"
     paths: [".github/workflows/**", ".config/dotnet-tools.json"]
   - id: SUP-010
     statement: "Every public repo runs OpenSSF Scorecard through the kit's scorecard.reusable.yml on each push to main and weekly, publishing its score and uploading its findings to code scanning, with only the security-events and id-token write permissions the action documents; a private repo skips it."
     why: "Scorecard checks the supply-chain practices from outside, with a public score that shows drift (GAP-014); publishing needs the action's workflow restrictions (SUP-017)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
+    when: [is-public-repo]
     sources: ["ADR-0056"]
     scope: core
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: scorecard.yml in the kit and in the app template call scorecard.reusable.yml, which reads the repo's visibility from the API and skips a private repo; tools/tests/SharedCi.Tests.ps1 checks the triggers, the permissions, the pins, the skip and each publishing restriction"
+        how: "ci: scorecard.yml in the kit and in the app template call scorecard.reusable.yml, which reads the repo's visibility from the API and skips a private repo; tools/tests/SharedCi.Tests.ps1 checks the triggers, the permissions, the pins, the skip and each publishing restriction; while this rule is a should, a failed check is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13); the test also checks the SHA pins, which proposal SUP-021 holds, so its tags are SUP-010 and SUP-021"
       - kind: advisory
         in: [app]
         how: "an app made before it adds the template's scorecard.yml by hand (WorkflowByHand)"
@@ -154,39 +115,22 @@ rules:
     why: "Unpinned workloads change under a build without any commit; a workload set ships with each SDK release and moves with the SDK pin. sdk.workloadVersion in global.json would pin it too, but every build then fails on a machine without that set (ADR-0059)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["ADR-0059"]
     scope: [maui]
     enforcement:
       - kind: gate
         in: [kit, app]
-        how: "ci: dotnet-ci.reusable.yml's ui job restores workloads with --version (dotnet --version), and tools/tests/SharedCi.Tests.ps1 fails on an unpinned workload install or update"
+        how: "ci: dotnet-ci.reusable.yml's ui job restores workloads with --version (dotnet --version), and tools/tests/SharedCi.Tests.ps1 fails on an unpinned workload install or update; while this rule is a should, a failed check is a warning (its Pester tag, Invoke-KitTests.ps1, ADR-0090 decision 13)"
     paths: [".github/workflows/**", "global.json"]
-  - id: SUP-012
-    statement: "Every package a restore extracts carries a signature from a trusted signer: nuget.config sets signatureValidationMode to require and trusts only nuget.org's repository certificates, the ones its service index announces, clearing any signer a config above the repo adds. The one exception is a restore on macOS, where .NET doesn't verify signatures and Microsoft advises leaving it off; there, the lock files' hashes hold a restore to the packages verified on Windows and Linux."
-    why: "A package altered after nuget.org published it, or one from anywhere else, fails its restore instead of reaching the build; nuget.org adds a repository signature to every package it serves. .NET verifies during a restore on Windows always and on Linux by default from the .NET 8 SDK; on macOS it doesn't, and Microsoft recommends leaving it disabled (SUP-018)."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-12", "ADR-0066"]
-    scope: core
-    enforcement:
-      - kind: gate
-        in: [kit, app]
-        how: "restore, on Windows and Linux: nuget.config's signatureValidationMode require and its nuget.org trusted signer fail a restore on an unsigned or untrusted package (NU3004); tools/tests/BuildConfig.Tests.ps1 restores an unsigned package and expects that failure, restores nuget.org's packages with a cold cache, and checks that a signer trusted in a config above the repo isn't trusted in it, and that no workflow sets DOTNET_NUGET_SIGNATURE_VERIFICATION to false"
-      - kind: gate
-        in: [kit, app]
-        how: "ci, on macOS: dotnet-ci.reusable.yml's macOS restore isn't verified, but tools/Test-LockFileSubset.ps1 holds its lock files to the committed ones, hashes included, and those packages were verified by the Windows and Linux restores of the same commit (SUP-001, ADR-0059)"
-      - kind: gate
-        in: [kit]
-        how: "schedule: nuget-trust.yml runs tools/Test-NuGetTrustedSigners.ps1 daily, which compares nuget.config's nuget.org certificates with the ones nuget.org's service index announces, and opens an issue when they differ, so the kit syncs (dotnet nuget trust sync nuget.org) before a restore fails; an app gets the synced nuget.config with the next kit release (ADR-0066); tools/tests/Test-NuGetTrustedSigners.Tests.ps1 checks the script and the workflow"
-    paths: ["nuget.config"]
   - id: SUP-013
     statement: "Use package sources that you trust; knowing which feed each package comes from is a best practice against known attacks such as dependency confusion. Add a nuget.config at the root of the repo; adding clear elements to it, so no user or machine specific configuration applies, is recommended."
     why: "When a package can come from any of several feeds, a malicious package of the same name can win (dependency confusion)."
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "owner, 2026-11-09"
     sources: ["https://learn.microsoft.com/nuget/concepts/security-best-practices, retrieved 2026-11-17"]
     quotes:
@@ -203,7 +147,10 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks the sources nuget.config names; SUP-003's restore gate checks that only nuget.org is mapped"
+        how: "code review checks the sources nuget.config names; mapping every package to nuget.org is proposal SUP-003's"
+      - kind: gate
+        in: [kit, app]
+        how: "restore: nuget.config's clear elements drop every source a config above the repo adds, so each package's feed is the one nuget.config names; a restore from another feed fails because nuget.config is configuration, whatever this rule's strength"
     paths: ["nuget.config"]
   - id: SUP-014
     statement: "When NuGet warns that a package your project uses has a known vulnerability, you should quickly take action; when a new security vulnerability is discovered, you must determine whether you are impacted and, if so, update to the latest version and security patch available."
@@ -211,6 +158,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "owner, 2026-11-09"
     sources: ["https://learn.microsoft.com/nuget/concepts/security-best-practices, retrieved 2026-11-17"]
     quotes:
@@ -224,7 +172,10 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that a NuGet audit warning is answered; SUP-004's build gate fails the build on one"
+        how: "code review checks that a NuGet audit warning is answered"
+      - kind: gate
+        in: [kit, app]
+        how: "build: NuGetAudit with NuGetAuditMode all audits direct and transitive packages, and TreatWarningsAsErrors fails the build on a known vulnerability (NU1901 to NU1904), so its warning is acted on; failing the build on every one is proposal SUP-004's"
     paths: ["Directory.Build.props", "Directory.Packages.props"]
   - id: SUP-015
     statement: "Don't use deprecated components, and carefully assess the risks of using preview features."
@@ -232,6 +183,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "ADR-0016"
     sources: ["https://learn.microsoft.com/azure/well-architected/architect-role/fundamentals, retrieved 2026-11-17"]
     quotes:
@@ -242,14 +194,18 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks for deprecated components and for a preview package without an ADR; SUP-007's CI check fails a deprecated package"
+        how: "code review checks for deprecated components and that a preview package's risks were assessed; an ADR for one is proposal SUP-007's"
+      - kind: gate
+        in: [kit, app]
+        how: "ci: dotnet-ci.reusable.yml runs tools/Test-DeprecatedPackages.ps1, which fails on a deprecated package"
     paths: ["Directory.Packages.props"]
   - id: SUP-016
     statement: "Maintain a Software Bill of Materials (SBOM) in an industry-standard format (SPDX or CycloneDX) for regulatory compliance and incident response readiness."
     why: "When a package is found vulnerable, the SBOM answers which builds ship it (GAP-013)."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/security/benchmark/azure/mcsb-v2-devops-security, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/security/benchmark/azure/mcsb-v2-devops-security"
@@ -266,7 +222,8 @@ rules:
     why: "Scorecard's API checks the producing workflow against these rules and may reject the results otherwise."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://github.com/ossf/scorecard-action, retrieved 2026-11-17"]
     quotes:
       - source: "https://github.com/ossf/scorecard-action"
@@ -293,6 +250,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/dotnet/core/tools/nuget-signed-package-verification, retrieved 2026-11-17"]
     quotes:
@@ -312,4 +270,4 @@ rules:
 
 # Supply chain
 
-Dependencies and build tools can be trusted (brief §7, backed by OpenSSF guidance). The owner agreed to this checklist in one project and accepted its items for all repos on 2026-11-09. SUP-009 and SUP-010 came later, and stay proposed until he accepts them. SUP-013 to SUP-018 each say only what the cited pages say, with the quotes, beside the kit's own rule they came from (SUP-003, SUP-004, SUP-007, SUP-009, SUP-010, SUP-012); SUP-016 and SUP-017 are proposed.
+Dependencies and build tools can be trusted (brief §7, backed by OpenSSF guidance). An agent wrote this checklist. Under the owner's policy of 2026-11-29 (ADR-0090 decision 17), a kit rule here holds only his own words or a wording he adopted: SUP-005, SUP-006 and SUP-008, each a must he made a kit default on 2026-11-30. The agent's parts of the old rules are proposals in `docs/proposals/supply-chain.md`: SUP-001 to SUP-004, SUP-007 and SUP-012 moved there, less the parts SUP-013, SUP-015 and SUP-018 hold, and SUP-019 to SUP-021 hold the parts SUP-005, SUP-006 and SUP-008 lost; the configuration they describe (lock files, central package management, source mapping, the audit, signature validation, SHA pins) is unchanged. `origin` gives dates in UTC, so a decision on a Pacific evening carries the next day's date there. SUP-009 and SUP-010 came later, so they're `should` until he makes one a `must` (ADR-0090). SUP-013 to SUP-018 each say only what the cited pages say, with the quotes, and each has its page's strength; SUP-013, SUP-014 and SUP-015 hold the restore, audit and deprecated-package gates the retired rules had.

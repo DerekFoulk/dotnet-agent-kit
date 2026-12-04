@@ -26,17 +26,24 @@
          dotnet-ef in .config/dotnet-tools.json (tools/tests/Performance.Tests.ps1 checks they match). -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
-    <!-- Service defaults (ADR-0037, auto mode): named by Microsoft's health-check and OpenTelemetry docs. -->
+    <!-- The database's health check (ADR-0037, auto mode), named by Microsoft's health-check docs. -->
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
+    <!-- The sample's integration and functional tests on SQL Server, the engine it runs on (DAT-005, ADR-0054, GAP-025):
+         Testcontainers for .NET's SQL Server module (MIT), at Testcontainers' version. -->
+    <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
+  </ItemGroup>
+
+  <!-- Service defaults (ADR-0037, auto mode): the packages the ServiceDefaults project references, named by Microsoft's
+       resilience and OpenTelemetry docs. Every app keeps them: it makes its ServiceDefaults project from the sample's,
+       which the export ships as .kit/templates/ServiceDefaults, and its FunctionalTests test that project through the
+       kit's shared host checks (ADR-0081). -->
+  <ItemGroup Label="Service defaults">
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.2" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.20.2" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.1" />
-    <!-- The sample's integration and functional tests on SQL Server, the engine it runs on (DAT-005, ADR-0054, GAP-025):
-         Testcontainers for .NET's SQL Server module (MIT), at Testcontainers' version. -->
-    <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
   </ItemGroup>
 
   <!-- Kit tools: the kit's own checks, which build with this file: from the kit's download in CI, and from an app's .kit copy on its machine (ADR-0078). The label keeps these out of the app's own copy (ADR-0032). -->

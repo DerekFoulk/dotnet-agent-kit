@@ -88,7 +88,7 @@ Describe 'Sync-KitApp' {
         $untouchedTree = Get-Tree $untouched
 
         # v0.2.0: the kit's changes.
-        Edit-FileText (Join-Path $kit '.editorconfig') '# Microsoft .NET code-style baseline (D9).' '# Microsoft .NET code-style baseline (D9), kit-v2-marker.'
+        Edit-FileText (Join-Path $kit '.editorconfig') '# The kit''s code-style configuration (D9)' '# The kit''s code-style configuration (D9), kit-v2-marker'
         Edit-FileText (Join-Path $kit '.gitignore') '# dotenv files' '# dotenv files (kit v2)'
         Add-Content -LiteralPath (Join-Path $kit '.claude/skills/plan-checklist/SKILL.md') -Value 'kit-v2-plan-marker'
         Edit-FileText (Join-Path $kit 'templates/app/docs/runbook.md') '1. Check that CI passed' '1. Check (kit v2) that CI passed'
@@ -112,6 +112,9 @@ Describe 'Sync-KitApp' {
         Edit-FileText (Join-Path $kit 'templates/app/.github/workflows/mutation.yml') 'name: Mutation testing' "# kit-v2-workflow-marker`nname: Mutation testing"
         $settingsPath = Join-Path $kit '.claude/settings.json'
         $settings = Get-Content -Raw -LiteralPath $settingsPath | ConvertFrom-Json -AsHashtable
+        # The kit's own settings have no permission rules since ADR-0102, so v0.2.0 adds the lists where there are none.
+        if (-not $settings.Contains('permissions')) { $settings['permissions'] = [ordered]@{} }
+        foreach ($list in 'allow', 'ask') { if (-not $settings['permissions'].Contains($list)) { $settings['permissions'][$list] = @() } }
         $settings['permissions']['allow'] += 'PowerShell(dotnet --info)'
         $settings['permissions']['ask'] += 'PowerShell(./tools/Kit-OnlyFixture.ps1*)'
         Set-FileText $settingsPath ($settings | ConvertTo-Json -Depth 100)
@@ -233,6 +236,20 @@ Describe 'Sync-KitApp' {
         @($file | ForEach-Object Action) | Should -Be @('PackageNotAdded')
         $report = Format-KitSyncReport -Result $sync
         [regex]::Match($report, '(?m)^\| `Directory\.Packages\.props` \|.*Kit\.Fixture\.Analyzer.*$').Value | Should -Match 'other form'
+    }
+
+    # ADR-0100: only a change to the hard limits waits for the owner; another guardrail change merges with its undo.
+    It 'tells the app''s agent that only a change to the hard limits is the owner''s to merge' {
+        $copy = Join-Path $TestDrive 'hard-limits-note'
+        Copy-Item -LiteralPath $untouched -Destination $copy -Recurse
+
+        $sync = Sync-KitApp -AppRoot $copy -KitRoot $kit -KitRef v0.2.0
+        $report = Format-KitSyncReport -Result $sync
+        $merging = [regex]::Match($report, '(?s)## Before merging(.*)').Groups[1].Value
+
+        $merging | Should -Match 'hard limits \(AGENTS\.md, "Working modes"\) waits for the owner''s yes'
+        $merging | Should -Match 'git revert -m 1'
+        $merging | Should -Not -Match 'guardrails \(AGENTS'
     }
 
     # Review 2 (mutants that survived): each branch of Add-KitAppOwnedFile, on small folders standing in for the

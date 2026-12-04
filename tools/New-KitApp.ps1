@@ -1,15 +1,17 @@
 #Requires -Version 7.6
 <#
 .SYNOPSIS
-    Creates an app repo on GitHub with the kit's files, settings and "main protection" ruleset (PR D2b, ADR-0033).
+    Creates an app repo on GitHub with the kit's files, settings, and "main protection" and "release tags" rulesets
+    (PR D2b, ADR-0033, ADR-0097).
 
 .DESCRIPTION
     Exports the app's files with Export-KitApp, commits them, creates the repo on your own GitHub account
-    with the kit's merge settings, pushes main, adds the ruleset (review threads resolved before merging),
+    with the kit's merge settings, pushes main, adds the ruleset (review threads resolved before merging) and the
+    one that keeps v* release tags from being moved or deleted,
     turns on Dependabot alerts and security updates, and requires actions pinned to a full commit SHA. Before the
     push, it lets GitHub Actions open the release PR (ADR-0096). The app
     is public, with secret scanning, push protection and a ruleset requiring CodeQL results to merge, unless
-    -Private says otherwise. The settings and both rulesets come from
+    -Private says otherwise. The settings and the rulesets come from
     templates/github at the same kit commit as the files.
 
 .EXAMPLE
@@ -32,6 +34,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'KitIntake.psm1') -Force
+Import-Module -Name 'powershell-yaml' -MinimumVersion '0.4.12'
 
 # Every GitHub call goes through here, using the owner's existing gh sign-in; the tests replace it.
 function Invoke-KitGh {
@@ -165,6 +168,8 @@ function New-KitApp {
     catch { throw "The intake answers in $intakePath aren't valid JSON: $($_.Exception.Message)" }
     if ($answers -isnot [Collections.IDictionary]) { throw "The intake answers in $intakePath aren't a JSON object." }
     $resolved = Resolve-KitIntakeAnswer -Intake (Get-KitIntake -Text $intakeText) -Answers $answers
+    # ADR-0090: the conditions a rule's when names, from the same kit commit, so the profile answers each one.
+    $conditions = Get-KitCondition -KitRoot $KitRoot -Commit $commit
     $signIn = Invoke-KitGh -Arguments 'auth', 'status'
     if ($signIn.ExitCode -ne 0) {
         throw "gh isn't signed in to GitHub: $($signIn.Error)`nSigning in is your step: run 'gh auth login', then run this again."
@@ -174,9 +179,9 @@ function New-KitApp {
     $existing = Invoke-KitGh -Arguments 'api', "repos/$repo"
     if ($existing.ExitCode -eq 0) { throw "$repo already exists. New-KitApp only creates new repos, so it never changes an existing one's settings." }
     if ($existing.Error -notmatch 'HTTP 404') { throw "Couldn't check whether $repo exists: $($existing.Error)" }
-    # The settings and ruleset come from the same kit commit as the files.
+    # The settings and rulesets come from the same kit commit as the files.
     $github = @{}
-    foreach ($file in 'repo.json', 'main-protection.json', 'actions.json', 'workflow-permissions.json', 'public.json', 'code-scanning.json') {
+    foreach ($file in 'repo.json', 'main-protection.json', 'release-tags.json', 'actions.json', 'workflow-permissions.json', 'public.json', 'code-scanning.json') {
         $text = git -C $KitRoot show "${commit}:templates/github/$file" 2>$null | Out-String
         if ($LASTEXITCODE -ne 0 -or -not $text.Trim()) {
             throw "The kit at $KitRef has no templates/github/$file, so it's older than this New-KitApp. Pass a newer -KitRef."
@@ -185,6 +190,7 @@ function New-KitApp {
     }
     $settingsText = $github['repo.json']
     $rulesetText = $github['main-protection.json']
+    $releaseTagsText = $github['release-tags.json']
     $actionsText = $github['actions.json']
     $workflowPermissionsText = $github['workflow-permissions.json']
     $publicText = $github['public.json']
@@ -196,7 +202,7 @@ function New-KitApp {
         # The intake answers go to docs/app-profile.md, app-owned and out of the manifest. The export writes it before
         # it generates the rule files, which hold only the core ruleset and the app's app types' rulesets (ADR-0084).
         [pscustomobject]@{ Description = "Export the kit's files at $commit, with the intake answers in docs/app-profile.md"; Action = {
-                $profileText = ConvertTo-KitAppProfile -Resolved $resolved -Name $Name -KitCommit $commit
+                $profileText = ConvertTo-KitAppProfile -Resolved $resolved -Name $Name -KitCommit $commit -Conditions $conditions
                 & (Join-Path $PSScriptRoot 'Export-KitApp.ps1') -Name $Name -Destination $Destination -KitRef $KitRef -KitRoot $KitRoot -AppProfile $profileText
                 if ($LASTEXITCODE -ne 0) { throw 'Export-KitApp failed.' }
             }
@@ -226,6 +232,12 @@ function New-KitApp {
         # After the push: before it, the ruleset would reject the first push.
         [pscustomobject]@{ Description = "Add the 'main protection' ruleset"; Action = {
                 Invoke-KitGhChecked -Arguments 'api', "repos/$repo/rulesets", '--method', 'POST', '--input', '-' -InputText $rulesetText | Out-Null
+            }
+        }
+        # Private or public, before the app's first release: nobody may move or delete a v* tag, which MinVer builds a
+        # version from (ADR-0097). Creating one stays open, so release-please can tag each release with the workflow's token.
+        [pscustomobject]@{ Description = "Add the 'release tags' ruleset"; Action = {
+                Invoke-KitGhChecked -Arguments 'api', "repos/$repo/rulesets", '--method', 'POST', '--input', '-' -InputText $releaseTagsText | Out-Null
             }
         }
         # Private or public: security updates skip Dependabot's 7- and 14-day wait, so a known vulnerability gets
@@ -260,7 +272,7 @@ function New-KitApp {
             }
             # Public only, and only now: CodeQL runs only on a public app (ADR-0036), and a rule requiring a tool the
             # repo doesn't run blocks every merge. A ruleset of its own, so it can be added only now; the kit keeps the same
-            # rule inside "main protection" (SEC-006).
+            # rule inside "main protection" (proposal SEC-006).
             [pscustomobject]@{ Description = 'Require CodeQL results to merge'; Action = {
                     Invoke-KitGhChecked -Arguments 'api', "repos/$repo/rulesets", '--method', 'POST', '--input', '-' -InputText $codeScanningText | Out-Null
                 }

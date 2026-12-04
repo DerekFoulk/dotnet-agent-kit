@@ -21,12 +21,16 @@ public sealed class EndpointTests
     // fails instead of checking nothing (review 1).
     [Theory(SkipTestWithoutData = true)]
     [MemberData(nameof(Apis))]
+    [Trait("Rule", "SEC-023")]
+    [Trait("Rule", "SEC-013")]
     public void AnApisEndpointsUseNoDomainType(string api) =>
         EndpointRule(api).Check(AppLayers.Architecture);
 
     // Another front end, such as a web UI, may have no endpoints at all.
     [Theory(SkipTestWithoutData = true)]
     [MemberData(nameof(OtherFrontEnds))]
+    [Trait("Rule", "SEC-023")]
+    [Trait("Rule", "SEC-013")]
     public void AnotherFrontEndsEndpointsUseNoDomainType(string frontEnd) =>
         EndpointRule(frontEnd).WithoutRequiringPositiveResults().Check(AppLayers.Architecture);
 

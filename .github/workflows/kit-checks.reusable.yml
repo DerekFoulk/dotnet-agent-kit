@@ -33,13 +33,11 @@ jobs:
           Install-PSResource -Name Pester -Version 6.2.0 -Scope CurrentUser -Repository PSGallery -TrustRepository
           Install-PSResource -Name powershell-yaml -Version 0.4.12 -Scope CurrentUser -Repository PSGallery -TrustRepository
 
+      # Through the kit's launcher, as locally (ADR-0092): a failed test tagged only with should rules' IDs is a warning
+      # on the pull request, and every other failure fails (ADR-0090 decision 13).
       - name: Script tests (Pester)
         run: |
-          $configuration = New-PesterConfiguration
-          $configuration.Run.Path = './tools/tests'
-          $configuration.Run.Exit = $true
-          $configuration.Output.Verbosity = 'Detailed'
-          Invoke-Pester -Configuration $configuration
+          ./tools/Invoke-KitTests.ps1 -Output Detailed
 
       - name: Rule sources
         run: ./tools/Test-RuleSources.ps1
@@ -51,7 +49,7 @@ jobs:
       - name: ADR sections
         run: ./tools/Test-AdrSections.ps1
 
-      # The kit keeps a diagram of its parts, as every app does (ARC-013).
+      # The kit keeps a diagram of its parts, as every app does (ARC-021).
       - name: Architecture diagram
         run: ./tools/Test-ArchitectureDiagram.ps1
 

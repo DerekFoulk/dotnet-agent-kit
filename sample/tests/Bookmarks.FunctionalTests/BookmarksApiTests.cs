@@ -134,6 +134,9 @@ public sealed class BookmarksApiTests : IDisposable
     [InlineData("limit=101")]
     [InlineData("offset=-1")]
     [InlineData("offset=10001")]
+    [Trait("Rule", "API-006")]
+    [Trait("Rule", "API-004")]
+    [Trait("Rule", "API-002")]
     public async Task AnOutOfRangePageIsAValidationProblem(string query)
     {
         // API-004 and API-006: the page size is capped at 100, so no client can ask for the whole table.
@@ -160,6 +163,11 @@ public sealed class BookmarksApiTests : IDisposable
 
     [Theory]
     [MemberData(nameof(InvalidBodies))]
+    [Trait("Rule", "API-006")]
+    [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
+    [Trait("Rule", "API-002")]
     public async Task AnInvalidBodyIsAValidationProblemThatNamesTheFieldButNotTheValue(string what, string field, string json)
     {
         // SEC-010 and API-006: the request is checked against the contract before the handler runs. The answer names
@@ -180,6 +188,9 @@ public sealed class BookmarksApiTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     public async Task AUrlPastTheLimitIsRefusedWithTheLimitInTheMessage()
     {
         // Mutation testing on PR for GAP-006: an empty UriLength message survived, so this pins what the client reads.
@@ -193,6 +204,9 @@ public sealed class BookmarksApiTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "SEC-010")]
+    [Trait("Rule", "SEC-020")]
+    [Trait("Rule", "CRF-006")]
     public async Task ATitleAndAUrlAtTheirLongestAreSaved()
     {
         // SEC-010: the contract's limits are the domain's (Bookmark.MaxTitleLength and MaxUrlLength), checked here at
@@ -207,6 +221,8 @@ public sealed class BookmarksApiTests : IDisposable
     private static string LongUrl(int length) => "https://example.com/" + new string('a', length - "https://example.com/".Length);
 
     [Fact]
+    [Trait("Rule", "API-014")]
+    [Trait("Rule", "API-002")]
     public async Task MalformedInputIsAClientErrorProblemInDevelopmentToo()
     {
         // Review 1 of PR 22: in Development a binding failure throws BadHttpRequestException, and the exception
@@ -227,6 +243,7 @@ public sealed class BookmarksApiTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "API-002")]
     public async Task EveryErrorResponseIsProblemDetails()
     {
         // API-002: clients get one error format (RFC 9457), whichever error it is.
@@ -246,6 +263,8 @@ public sealed class BookmarksApiTests : IDisposable
     }
 
     [Fact]
+    [Trait("Rule", "API-010")]
+    [Trait("Rule", "API-002")]
     public async Task AnUnhandledErrorIsAProblemWithoutItsDetailsInProduction()
     {
         // API-002: a 500 tells the client something failed, never what or where.

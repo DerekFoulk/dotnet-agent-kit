@@ -2,7 +2,7 @@
 #Requires -Modules @{ ModuleName = 'Pester'; ModuleVersion = '6.0.0' }
 
 # Two working modes (ADR-0035). Auto, the default: the agent plans, builds and merges its own PRs, asking only
-# for the hard limits. Review: the owner approves plans and merges, as before. Set-AgentMode.ps1 switches: review
+# for the "Always ask" steps. Review: the owner approves plans and merges, as before. Set-AgentMode.ps1 switches: review
 # mode writes .agent-mode and adds the ask rules to the owner's own .claude/settings.local.json, which Claude Code
 # merges with the project's settings (an ask rule from any file beats an allow rule).
 
@@ -167,7 +167,7 @@ Describe 'Set-AgentMode.ps1' {
     }
 
     Context 'run as a command' {
-        It 'takes no positional mode, so a switch always shows -Mode for the ask rule to catch' {
+        It 'takes no positional mode, so a switch always names -Mode where the owner can see it' {
             # Review 1 of the modes PR: "Set-AgentMode.ps1 Auto" would switch without matching '*-M*'.
             $root = New-Repo
 
@@ -210,6 +210,17 @@ Describe 'Set-AgentMode.ps1' {
             $report | Should -Match 'Dependabot''s patch and minor updates'
             # Review 3 of PR 33: without the scope, an app that adds github-actions could read Actions bumps in.
             $report | Should -Match 'of NuGet packages, \.NET tools and the SDK'
+        }
+
+        # ADR-0100 names the owner's "floor" the hard limits, a narrower list than "Always ask", which auto mode still asks
+        # for in full (review round 2 of ADR-0100's PR).
+        It 'says auto mode asks for the "Always ask" steps' {
+            $root = New-Repo
+
+            $report = pwsh -NoProfile -File $script -RepoRoot $root 2>&1 | Out-String
+
+            $report | Should -Match 'asking only for the "Always ask" steps'
+            $report | Should -Not -Match 'hard limits'
         }
     }
 }

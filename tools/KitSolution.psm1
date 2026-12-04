@@ -1,7 +1,7 @@
 #Requires -Version 7.6
 # How the kit's scripts read a .NET solution (CRF-003): the projects a .slnx lists, the framework MSBuild must
-# evaluate a multi-target project through, and which projects are benchmarks projects. Every kit script and shared
-# workflow that reads a solution comes here.
+# evaluate a multi-target project through, which projects are benchmarks, test-side or UI projects, and which files
+# are a project's own. Every kit script and shared workflow that reads a solution comes here.
 
 Set-StrictMode -Version Latest
 
@@ -59,4 +59,54 @@ function Test-BenchmarksProject {
     $Name -clike '*.Benchmarks'
 }
 
-Export-ModuleMember -Function Get-SolutionProject, Get-FirstTargetFramework, Test-BenchmarksProject
+# Whether a project, by its name, is test-side code: a test project (a name ending in "Tests") or a benchmarks
+# project. Neither ships; they measure production code. The coverage gate leaves them out and the test matrix check
+# judges every other project (TST-003, TST-004).
+function Test-TestSideProject {
+    param([Parameter(Mandatory)] [AllowEmptyString()] [string] $Name)
+
+    $Name -like '*Tests' -or (Test-BenchmarksProject -Name $Name)
+}
+
+# The MSBuild property that makes a project a UI project (a MAUI or desktop project, ARC-010), its kind, and the
+# GitHub runners that build it. Get-UiProject.ps1 lists them; the test matrix check leaves them out.
+$script:UiKinds = @(
+    [pscustomobject]@{ Property = 'UseMaui'; Kind = 'Maui'; Os = @('windows-latest', 'macos-latest') }
+    [pscustomobject]@{ Property = 'UseWPF'; Kind = 'Wpf'; Os = @('windows-latest') }
+    [pscustomobject]@{ Property = 'UseWindowsForms'; Kind = 'WindowsForms'; Os = @('windows-latest') }
+    [pscustomobject]@{ Property = 'UseWinUI'; Kind = 'WinUI'; Os = @('windows-latest') }
+)
+
+# A project file's UI kind (Property, Kind, Os), or nothing for a project that isn't a UI project. It reads the file
+# as written: a property set in Directory.Build.props, an import or through another property isn't seen (ADR-0059).
+function Get-UiProjectKind {
+    param([Parameter(Mandatory)] [xml] $Xml)
+
+    $script:UiKinds | Where-Object {
+        @($Xml.SelectNodes("//PropertyGroup/$($_.Property)") | ForEach-Object { $_.InnerText.Trim() }) -contains 'true'
+    } | Select-Object -First 1
+}
+
+# Where the build writes output and generated C# by default (BaseOutputPath and BaseIntermediateOutputPath): not the
+# project's own files.
+$script:BuildFolders = 'bin', 'obj'
+
+# The project's own files: under its folder, outside its bin/ and obj/, and outside any subfolder that holds a
+# project of its own (a console tool's tests can sit beneath it). One scan, which doesn't follow links, then the
+# folders to leave out are dropped by path: walking folder by folder was 34 times slower under a node_modules.
+function Get-ProjectOwnFile {
+    param([Parameter(Mandatory)] [string] $Folder)
+
+    $Folder = [IO.Path]::GetFullPath($Folder).TrimEnd([IO.Path]::DirectorySeparatorChar)
+    $all = @(Get-ChildItem -LiteralPath $Folder -Recurse -File)
+    $excluded = @($script:BuildFolders | ForEach-Object { Join-Path $Folder $_ }) +
+        @($all | Where-Object { $_.Extension -like '.*proj' -and $_.DirectoryName -ne $Folder } | ForEach-Object DirectoryName)
+    $prefixes = @($excluded | Sort-Object -Unique | ForEach-Object { $_ + [IO.Path]::DirectorySeparatorChar })
+    $all | Where-Object {
+        $path = $_.FullName
+        -not ($prefixes | Where-Object { $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) })
+    }
+}
+
+Export-ModuleMember -Function Get-SolutionProject, Get-FirstTargetFramework, Test-BenchmarksProject, Test-TestSideProject,
+    Get-UiProjectKind, Get-ProjectOwnFile

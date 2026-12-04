@@ -103,14 +103,14 @@ P:System.DateTime.Today;Read the time from an injected TimeProvider (GetLocalNow
 P:System.DateTimeOffset.Now;Read the time from an injected TimeProvider (GetLocalNow), which a test can fake (ARC-008)
 P:System.DateTimeOffset.UtcNow;Read the time from an injected TimeProvider (GetUtcNow), which a test can fake (ARC-008)
 
-// HttpClient (OPS-003, the .NET best-practices pass): a client comes from IHttpClientFactory, with its pooled handlers and
+// HttpClient (OPS-007, the .NET best-practices pass): a client comes from IHttpClientFactory, with its pooled handlers and
 // the standard resilience handler. One built and disposed per request exhausts sockets and misses DNS changes, and
 // CA2000's fix for an undisposed client is that very pattern
 // (https://learn.microsoft.com/dotnet/fundamentals/networking/http/httpclient-guidelines). An app that needs cookies
-// keeps a long-lived client for each cookie container, with the ADR that decided it lifting the ban there (OPS-003).
-M:System.Net.Http.HttpClient.#ctor;Get the client from IHttpClientFactory (AddHttpClient), which pools handlers and adds the resilience handler (OPS-003)
-M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler);Get the client from IHttpClientFactory (AddHttpClient), which pools handlers and adds the resilience handler (OPS-003)
-M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler,System.Boolean);Get the client from IHttpClientFactory (AddHttpClient), which pools handlers and adds the resilience handler (OPS-003)
+// keeps a long-lived client for each cookie container, with the ADR that decided it lifting the ban there (proposal OPS-018).
+M:System.Net.Http.HttpClient.#ctor;Get the client from IHttpClientFactory (AddHttpClient), which pools handlers (OPS-007) and adds the resilience handler (proposal OPS-018)
+M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler);Get the client from IHttpClientFactory (AddHttpClient), which pools handlers (OPS-007) and adds the resilience handler (proposal OPS-018)
+M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler,System.Boolean);Get the client from IHttpClientFactory (AddHttpClient), which pools handlers (OPS-007) and adds the resilience handler (proposal OPS-018)
 
 // Blocking on a task (STY-011, the C# async page's table): await it. Blocking can deadlock under a synchronization context
 // and ties up a thread, and Wait and Result wrap the exception in an AggregateException; CA1849 sees a blocking call only

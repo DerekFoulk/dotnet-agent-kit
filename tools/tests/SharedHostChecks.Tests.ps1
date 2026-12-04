@@ -43,18 +43,29 @@ Describe 'the kit''s shared authorization checks' {
         $script:build = dotnet build (Join-Path $site 'Contoso.Site.slnx') -p:MinVerSkip=true -p:RestoreLockedMode=false 2>&1 | Out-String
         $script:buildExit = $LASTEXITCODE
 
-        # Runs one class of shared checks in the built copy, with the fixture's sign-in setting and document, and returns
-        # the exit code and output. --no-ansi: on GitHub's runner the test platform colors "failed", which splits it from
-        # the test's name in the text the assertions read.
-        function Invoke-SiteCheck([string] $Class, [bool] $MostEndpointsRequireSignIn, [string] $Document = 'protected') {
+        # Runs one class of shared checks in the built copy, with the fixture's sign-in settings and document, and
+        # returns the exit code and output. --no-ansi: on GitHub's runner the test platform colors "failed", which splits
+        # it from the test's name in the text the assertions read.
+        function Invoke-SiteCheck([string] $Class, [bool] $MostEndpointsRequireSignIn, [string] $Document = 'protected',
+            [bool] $SignsUsersIn = $true, [switch] $PublicOnly, [switch] $FallbackOnly, [switch] $NoServerHeader,
+            [switch] $AnyOrigin, [switch] $NoScopeValidation) {
             $env:KIT_FIXTURE_SIGN_IN = "$MostEndpointsRequireSignIn".ToLowerInvariant()
+            $env:KIT_FIXTURE_SIGNS_USERS_IN = "$SignsUsersIn".ToLowerInvariant()
+            $env:KIT_FIXTURE_PUBLIC_ONLY = "$PublicOnly".ToLowerInvariant()
+            $env:KIT_FIXTURE_FALLBACK_ONLY = "$FallbackOnly".ToLowerInvariant()
+            $env:KIT_FIXTURE_NO_SERVER_HEADER = "$NoServerHeader".ToLowerInvariant()
+            $env:KIT_FIXTURE_ANY_ORIGIN = "$AnyOrigin".ToLowerInvariant()
+            $env:KIT_FIXTURE_NO_SCOPE_VALIDATION = "$NoScopeValidation".ToLowerInvariant()
             $env:KIT_FIXTURE_DOCUMENT = $Document
             try {
                 $output = dotnet test --project (Join-Path $site 'tests' 'Contoso.Site.FunctionalTests') --no-build `
                     --no-ansi --filter-class "Kit.AppTests.Functional.$Class" 2>&1 | Out-String
                 [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
             }
-            finally { Remove-Item Env:KIT_FIXTURE_SIGN_IN, Env:KIT_FIXTURE_DOCUMENT -ErrorAction Ignore }
+            finally {
+                Remove-Item Env:KIT_FIXTURE_SIGN_IN, Env:KIT_FIXTURE_SIGNS_USERS_IN, Env:KIT_FIXTURE_PUBLIC_ONLY, Env:KIT_FIXTURE_FALLBACK_ONLY,
+                    Env:KIT_FIXTURE_NO_SERVER_HEADER, Env:KIT_FIXTURE_ANY_ORIGIN, Env:KIT_FIXTURE_NO_SCOPE_VALIDATION, Env:KIT_FIXTURE_DOCUMENT -ErrorAction Ignore
+            }
         }
     }
 
@@ -114,5 +125,103 @@ Describe 'the kit''s shared authorization checks' {
 
         $result.Output | Should -Match 'succeeded: 2\b'
         $result.ExitCode | Should -Be 0 -Because $result.Output
+    }
+
+    # A host that signs nobody in, such as a public website or a public read-only API, has no signed-in user for SEC-008's
+    # token checks to compare a bad token with, so all five of them skip, with a reason. The check of that statement
+    # passes: none of its endpoints requires authorization.
+    It 'skip the token checks, all five, in a host that signs nobody in' {
+        $result = Invoke-SiteCheck -Class TokenTests -MostEndpointsRequireSignIn $false -SignsUsersIn $false -PublicOnly
+
+        $result.Output | Should -Match 'skipped: 5\b'
+        $result.Output | Should -Match 'The host signs nobody in \(HostUnderTest\.SignsUsersIn\)'
+        $result.Output | Should -Match 'succeeded: 1\b'
+        $result.ExitCode | Should -Be 0 -Because $result.Output
+    }
+
+    # Saying it signs nobody in would skip the token checks of a host that does, so the statement is checked against the
+    # host's endpoints: one that requires authorization needs a signed-in user. The check names each such endpoint.
+    It 'fail a host that says it signs nobody in but has endpoints that require authorization' {
+        $result = Invoke-SiteCheck -Class TokenTests -MostEndpointsRequireSignIn $false -SignsUsersIn $false
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.TokenTests\.AHostThatSignsNobodyInHasNoAuthenticationOrProtectedEndpoint'
+        $result.Output | Should -Match '"POST admin/notices"'
+        $result.Output | Should -Match '"\* admin/feed"'
+        $result.Output | Should -Match '"GET /staff"'
+        $result.Output | Should -Not -Match '"GET admin/status"'
+    }
+
+    # Most endpoints can't require sign-in in a host that signs nobody in, so the two statements are checked together.
+    It 'fail a host that says it signs nobody in and that most of its endpoints require sign-in' {
+        $result = Invoke-SiteCheck -Class TokenTests -MostEndpointsRequireSignIn $true -SignsUsersIn $false -PublicOnly
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.TokenTests\.AHostThatSignsNobodyInHasNoAuthenticationOrProtectedEndpoint'
+        $result.Output | Should -Match 'Expected described\.MostEndpointsRequireSignIn to be False'
+    }
+
+    # A host that signs users in, with a sign-in that takes any bearer token without checking its signature: the token
+    # checks run as before and fail it for each token it lets through, with a 200. The control and the missing token,
+    # which the host answers with a 401 Problem, pass.
+    It 'fail a host that signs users in but lets an unsigned token through' {
+        $result = Invoke-SiteCheck -Class TokenTests -MostEndpointsRequireSignIn $false
+        $row = 'failed Kit\.AppTests\.Functional\.TokenTests\.ACallerWithoutAValidTokenIsA401Problem\(host: "Contoso\.Site", caller: "{0}"\)'
+
+        $result.Output | Should -Match ($row -f 'an unsigned token')
+        $result.Output | Should -Match ($row -f 'a token whose claims changed after it was signed')
+        $result.Output | Should -Match ($row -f "a token signed with a key the host doesn't trust")
+        $result.Output | Should -Match 'to be HttpStatusCode\.Unauthorized \{value: 401\} because an unsigned token is no signed-in user, but found HttpStatusCode\.OK'
+        $result.Output | Should -Not -Match ($row -f 'no token')
+        $result.Output | Should -Not -Match 'failed Kit\.AppTests\.Functional\.TokenTests\.TheSignedInClientsBearerTokenGetsThrough'
+        $result.Output | Should -Match 'failed: 3\b'
+        $result.Output | Should -Match 'succeeded: 2\b'
+    }
+
+    # A fallback policy protects every endpoint without any metadata showing it, as SEC-017 sets one, so the statement is
+    # checked against the host's sign-in too: a host that signs nobody in has no authentication scheme. The check names
+    # each scheme it finds.
+    It 'fail a host that says it signs nobody in but has an authentication scheme' {
+        $result = Invoke-SiteCheck -Class TokenTests -MostEndpointsRequireSignIn $false -SignsUsersIn $false -PublicOnly -FallbackOnly
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.TokenTests\.AHostThatSignsNobodyIn'
+        $result.Output | Should -Match 'because an authentication scheme signs users in \(HostUnderTest\.SignsUsersIn\), but found .*\{"Bearer"\}'
+    }
+
+    # Test drive, 2026-11-29: a failing host check said what it found, not which rule it checks or what to change. The
+    # fixture site keeps the host's and Kestrel's defaults, so the host filtering, HSTS and Server header checks fail it,
+    # and each failure names SEC-011 and the setting to change.
+    It 'fail a site that keeps the hosting defaults, naming SEC-011 and the setting to change in each failure' {
+        $result = Invoke-SiteCheck -Class HostingSecurityTests -MostEndpointsRequireSignIn $false
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.HostingSecurityTests\.ARequestForAnotherHostIsRejectedInProduction'
+        $result.Output | Should -Match 'because SEC-011: set AllowedHosts to the app''s own host names'
+        $result.Output | Should -Match 'because SEC-011: call app\.UseHsts\(\) outside Development'
+        $result.Output | Should -Match 'because SEC-011: set AddServerHeader to false'
+    }
+
+    # The fixture's part of AppHost makes its WebApplicationFactory in Start but doesn't build the host there, so a
+    # registration the container refuses isn't found when the host starts, and the failure says what Start must do.
+    It 'fail a host whose Start doesn''t build it, naming CRF-013 and what Start must do' {
+        $result = Invoke-SiteCheck -Class DependencyInjectionTests -MostEndpointsRequireSignIn $false
+
+        $result.Output | Should -Match 'failed Kit\.AppTests\.Functional\.DependencyInjectionTests\.TheTestsCatchASingletonThatCapturesAScopedServiceInProduction'
+        $result.Output | Should -Match 'because CRF-013: the app''s part of AppHost must build and start the host in Start'
+    }
+
+    # Review 1: the checks the fixture's defaults pass, made to fail one at a time, each naming its rule and its fix. The
+    # body cap has a test of its own since review round 3 of PR 169, which the fixture's Server header no longer reaches.
+    It 'fail a site that <Case>, naming <Rule> and what to change' -ForEach @(
+        @{ Case = 'keeps the 30 MB request body cap'; Class = 'HostingSecurityTests'; Switch = 'NoServerHeader'; Rule = 'SEC-011'
+            Check = 'KestrelCapsTheRequestBody'; Because = 'because SEC-011: set Limits\.MaxRequestBodySize to 1 MB or less' }
+        @{ Case = 'allows any origin'; Class = 'HostingSecurityTests'; Switch = 'AnyOrigin'; Rule = 'SEC-011'
+            Check = 'ACrossOriginPreflightGetsNoPermission'; Because = 'because SEC-011: add CORS only with the origins the app trusts named' }
+        @{ Case = 'starts with ValidateScopes off'; Class = 'DependencyInjectionTests'; Switch = 'NoScopeValidation'; Rule = 'CRF-013'
+            Check = 'TheTestsCatchAScopedServiceResolvedFromTheRootInProduction'; Because = 'because CRF-013: the app''s part of AppHost must start the host with ValidateScopes on' }
+    ) {
+        $options = @{ $Switch = $true }
+
+        $result = Invoke-SiteCheck -Class $Class -MostEndpointsRequireSignIn $false @options
+
+        $result.Output | Should -Match "failed Kit\.AppTests\.Functional\.$Class\.$Check"
+        $result.Output | Should -Match $Because
     }
 }

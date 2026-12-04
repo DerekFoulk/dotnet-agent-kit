@@ -229,10 +229,10 @@
           "description": "Runs the app in a container that scales to zero when nobody uses it.",
           "cost": {
             "label": "Free tier",
-            "free": "Each month, per subscription: 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests",
+            "free": "Each month, per subscription: 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests; a custom domain can use a free managed certificate while the app is publicly reachable and running when it's issued or renewed",
             "price": "Consumption plan, East US: $0.000024 per vCPU-second and $0.000003 per GiB-second while active, $0.40 per million requests",
-            "source": "https://learn.microsoft.com/en-us/azure/container-apps/billing#consumption-plan and https://prices.azure.com/api/retail/prices",
-            "checked": "2026-11-11"
+            "source": "https://learn.microsoft.com/en-us/azure/container-apps/billing#consumption-plan, https://learn.microsoft.com/azure/container-apps/custom-domains-managed-certificates and https://prices.azure.com/api/retail/prices",
+            "checked": "2026-11-29"
           }
         },
         {
@@ -241,10 +241,10 @@
           "description": "Runs the app on a managed web server, without containers.",
           "cost": {
             "label": "Free tier",
-            "free": "The F1 plan: shared compute with daily limits, no custom domain certificate and no scale-out (limits not verified)",
-            "price": "B1, the first paid plan, East US: $0.017 an hour on Linux, $0.075 an hour on Windows",
-            "source": "https://prices.azure.com/api/retail/prices",
-            "checked": "2026-11-11"
+            "free": "The F1 plan: shared compute with CPU quotas, and no custom domain at all: a custom domain needs a paid plan, Shared or higher, and its free managed certificate needs Basic or higher; F1's other limits are not verified",
+            "price": "East US: Shared, the cheapest paid plan (a custom domain without the free certificate; the prices list it for Windows only), $0.013 an hour per app; B1, $0.017 an hour on Linux and $0.075 on Windows",
+            "source": "https://learn.microsoft.com/azure/app-service/app-service-web-tutorial-custom-domain#prerequisites, https://learn.microsoft.com/azure/app-service/overview-hosting-plans#pricing-tiers and https://prices.azure.com/api/retail/prices",
+            "checked": "2026-11-29"
           }
         }
       ]
@@ -273,7 +273,7 @@
         {
           "id": "budget-0",
           "label": "$0: free options only",
-          "description": "Every tool and service starts on its free option. A paid one is still listed with its price, and spending needs your OK (ARC-012)."
+          "description": "Every tool and service starts on its free option. A paid one is still listed with its price, and spending needs your OK (ARC-025)."
         },
         {
           "id": "budget-20",
