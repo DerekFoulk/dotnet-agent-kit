@@ -42,6 +42,11 @@ updates:
       dotnet-agent-kit:
         patterns:
           - DerekFoulk/dotnet-agent-kit*
+      # The CodeQL action fails a workflow whose steps use it at different versions (init, analyze, upload-sarif), so
+      # if the app's own workflows use it, its steps move in one PR.
+      codeql-action:
+        patterns:
+          - github/codeql-action*
 
   # The Playwright image the kit's shared CI runs this app's browser tests in, pinned by tag and digest (the kit's
   # GAP-033, ADR-0061). Docker takes no semver-*-days, and for this MCR image Dependabot finds no publication date, so

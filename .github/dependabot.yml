@@ -47,6 +47,11 @@ updates:
       include: scope
     cooldown:
       default-days: 7
+    # The CodeQL action fails a workflow whose steps use it at different versions (init, analyze, upload-sarif), so
+    # they move in one PR.
+    groups:
+      codeql-action:
+        patterns: ['github/codeql-action*']
 
   - package-ecosystem: dotnet-sdk
     directory: /
