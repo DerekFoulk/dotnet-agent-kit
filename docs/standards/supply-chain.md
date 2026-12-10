@@ -3,7 +3,7 @@ topic: supply-chain
 rules:
   - id: SUP-005
     statement: "Use the latest stable version of C# and .NET, not a prerelease."
-    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. Pinning the SDK in global.json was the agent's, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17); it's rule SUP-019 since he adopted the exact pin on 2026-12-10. He made it a kit default, a must, on 2026-11-30."
+    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. He made this rule a kit default, a must, on 2026-11-30. Pinning the SDK in global.json was the agent's, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17); it's rule SUP-019 since he adopted the exact pin on 2026-12-10."
     layer: owner
     basis: preference
     status: accepted
@@ -281,7 +281,7 @@ rules:
         by: agent
         words: "Yes, make it a kit default (Recommended)"
         approved: "2026-12-10, kit session 90a76337, his pick of the exact pin as a kit default, a must, after choosing it for global.json (\"Yes, pin exactly\")"
-    sources: ["owner, 2026-12-10", "ADR-0104"]
+    sources: ["owner, 2026-12-10", "ADR-0104", "https://learn.microsoft.com/dotnet/core/install/upgrade#package-lock-files, retrieved 2026-12-10"]
     scope: core
     enforcement:
       - kind: gate

@@ -17,7 +17,7 @@ Microsoft Learn's "Upgrade to a new .NET version" page covers this case under "P
 
 - **Trade-offs:** Every machine and CI use exactly one SDK, so a lock file can change only in a commit. A new SDK patch, security fixes included, reaches the build only through a pin change: Dependabot's `dotnet-sdk` version update proposes it, and the lock-file workflow, which now also runs on `dependabot/dotnet_sdk/` branches, refreshes the lock files in the same pull request. Each machine needs the exact pinned SDK, which `tools/Initialize-DevMachine.ps1` installs.
 - **Reversibility:** Easy: one line in `global.json`.
-- **Risk:** Medium. The GitHub Advisory Database doesn't cover the .NET SDK, so Dependabot never opens a security update for it: an SDK security patch arrives as a version update, after the `dotnet-sdk` cooldown in `.github/dependabot.yml` (7 days for a patch). Under latestPatch, CI took it the same day. The Decision removes that wait for patches.
+- **Risk:** Medium. The GitHub Advisory Database doesn't cover the .NET SDK, so Dependabot never opens a security update for it: an SDK security patch arrives as a version update, after the `dotnet-sdk` cooldown in `.github/dependabot.yml` (7 days for a patch). Under latestPatch, CI took it the same day. The Decision removes that wait for patches once its follow-up lands (issue 188).
 
 ### Option 2: keep `rollForward: latestPatch` (ADR-0025)
 
@@ -49,12 +49,12 @@ Accepted as recommended (owner, 2026-12-10: "Yes, pin exactly"). This supersedes
 - SUP-019, adopted from the proposals, is the rule; SUP-005's `why` points to it.
 - `.github/workflows/dependabot-lockfiles.yml` and its reusable workflow refresh lock files on Dependabot's `dotnet_sdk` PRs too; `tools/tests/DependabotLockfiles.Tests.ps1` checks it.
 - Follow-up: apps get `global.json` through the kit's sync PR, which doesn't refresh lock files, so an app with an SDK-implicit package needs that refresh too (issue 186).
-- Follow-up: the `dotnet-sdk` entry in `.github/dependabot.yml` gets a 0-day cooldown for patch updates, in its own PR, since shortening a cooldown is a guardrail change.
+- Follow-up: the `dotnet-sdk` entry in `.github/dependabot.yml` gets a 0-day cooldown for patch updates, in its own PR, since shortening a cooldown is a guardrail change (issue 188).
 - What gets harder: every SDK patch is a pull request, and a machine without the exact SDK can't build until it installs it.
 
 ## Pillars affected
 
-Reliability: builds and locked restores change only with a commit. Security: the GitHub Advisory Database doesn't cover the .NET SDK, so Dependabot opens no security update for it; SDK patches, security fixes included, arrive as version updates, with no cooldown once the follow-up lands. Operational excellence: `main` can't go red without a commit.
+Reliability: builds and locked restores change only with a commit. Security: the GitHub Advisory Database doesn't cover the .NET SDK, so Dependabot opens no security update for it; SDK patches, security fixes included, arrive as version updates, with no cooldown once the follow-up (issue 188) lands; until then, after 7 days. Operational excellence: `main` can't go red without a commit.
 
 ## Sources
 

@@ -235,6 +235,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
     }
 
+    # SUP-019: global.json pins the exact SDK with rollForward disable (ADR-0104).
     It 'pins the exact SDK with roll-forward disabled, so an SDK patch can''t change locked restores (ADR-0104)' {
         # Learn: "A package lock file doesn't isolate the dependency graph from SDK changes." SDK 10.0.405 moved
         # the implicit Microsoft.AspNetCore.App.Internal.Assets reference to 10.0.16 and failed fixtures/WebUi's
