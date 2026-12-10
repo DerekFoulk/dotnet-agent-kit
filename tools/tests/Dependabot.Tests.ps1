@@ -89,17 +89,23 @@ Describe 'Dependabot configuration' {
     }
 
     # The CodeQL action fails a workflow whose steps use it at different versions, so Dependabot's separate PRs for
-    # init, analyze and upload-sarif each failed CI (PRs 173, 174 and 175). Groups move them in one PR: a group with no
-    # applies-to covers version updates only, so a second one covers security updates. Only the kit's workflows use the
-    # action; an app's call them through the dotnet-agent-kit group, so the app template has no codeql-action group.
-    It 'moves every github/codeql-action step together, in version and security updates alike' {
-        $actions = @(Get-Update '.github/dependabot.yml' | Where-Object { $_['package-ecosystem'] -eq 'github-actions' })
+    # init, analyze and upload-sarif each failed CI (PRs 173, 174 and 175). One group moves them in one PR, and it comes
+    # first, since a dependency joins the first group it matches. It covers version updates only: GitHub raises
+    # Dependabot alerts for an action only when it's pinned to a semantic version, and the kit pins every action by SHA,
+    # so there's no security update to group. Only the kit's workflows use the action; an app's call them through the
+    # dotnet-agent-kit group, so the app template has no codeql-action group.
+    It 'moves every github/codeql-action step together, in the first group of its GitHub Actions updates' {
+        # -Ordered keeps the groups in file order, which decides the first match.
+        $yaml = Get-Content -Raw -LiteralPath (Join-Path $root '.github/dependabot.yml') | ConvertFrom-Yaml -Ordered
+        $actions = @($yaml['updates'] | Where-Object { $_['package-ecosystem'] -eq 'github-actions' })
 
         $actions.Count | Should -Be 1
-        $actions[0].ContainsKey('groups') | Should -BeTrue -Because 'the CodeQL action steps need a group'
-        $codeql = @($actions[0]['groups'].Values | Where-Object { @($_['patterns']) -contains 'github/codeql-action*' })
-        @($codeql | ForEach-Object { if ($_.ContainsKey('applies-to')) { $_['applies-to'] } else { 'version-updates' } } |
-            Sort-Object) | Should -Be @('security-updates', 'version-updates')
+        $actions[0].Contains('groups') | Should -BeTrue -Because 'the CodeQL action steps need a group'
+        $groups = @($actions[0]['groups'].Values)
+        $codeql = @($groups | Where-Object { @($_['patterns']) -contains 'github/codeql-action*' })
+        $codeql.Count | Should -Be 1 -Because 'one group names github/codeql-action*'
+        $codeql[0].Contains('applies-to') | Should -BeFalse -Because 'SHA-pinned actions get no security updates to group'
+        @($groups[0]['patterns']) | Should -Contain 'github/codeql-action*' -Because 'a dependency joins the first group it matches'
     }
 
     It "leaves the app template's GitHub Actions updates without a codeql-action group, since no app workflow uses it" {
