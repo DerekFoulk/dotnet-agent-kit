@@ -43,14 +43,15 @@ Describe 'dependabot-lockfiles.reusable.yml' {
         @($inputs.Keys | Sort-Object) | Should -Be @('pin-pmd', 'solution')
     }
 
-    It "only acts on Dependabot's own NuGet PRs in this repo (every condition must hold)" {
+    It "only acts on Dependabot's own NuGet and SDK PRs in this repo (every condition must hold)" {
+        # An SDK pin move changes SDK-implicit package versions, so its PR needs the refresh too (ADR-0104).
         $conditions = "$($refresh['if'])" -split '\s*&&\s*'
 
-        "$($refresh['if'])" | Should -Not -Match '\|\|'
         $conditions | Should -Contain "github.actor == 'dependabot[bot]'"
         $conditions | Should -Contain "github.event.pull_request.user.login == 'dependabot[bot]'"
         $conditions | Should -Contain 'github.event.pull_request.head.repo.full_name == github.repository'
-        $conditions | Should -Contain "startsWith(github.head_ref, 'dependabot/nuget/')"
+        $conditions | Should -Contain "(startsWith(github.head_ref, 'dependabot/nuget/') || startsWith(github.head_ref, 'dependabot/dotnet_sdk/'))"
+        @($conditions | Where-Object { $_ -match '\|\|' }).Count | Should -Be 1 -Because 'only the branch test may offer alternatives'
     }
 
     It 'gives the workflow a read-only token by default' {
@@ -253,7 +254,7 @@ Describe 'the callers of dependabot-lockfiles.reusable.yml' {
             Branches = "startsWith(github.head_ref, 'dependabot/nuget/')"; Solution = 'X.slnx'; PinPmd = $null }
         @{ Name = 'the kit''s caller'; File = '.github/workflows/dependabot-lockfiles.yml'
             Uses = './.github/workflows/dependabot-lockfiles.reusable.yml'
-            Branches = "(startsWith(github.head_ref, 'dependabot/nuget/') || startsWith(github.head_ref, 'dependabot/maven/'))"
+            Branches = "(startsWith(github.head_ref, 'dependabot/nuget/') || startsWith(github.head_ref, 'dependabot/dotnet_sdk/') || startsWith(github.head_ref, 'dependabot/maven/'))"
             Solution = 'dotnet-agent-kit.slnx'; PinPmd = $true }
     ) {
         BeforeAll { $caller = Read-Caller $File }

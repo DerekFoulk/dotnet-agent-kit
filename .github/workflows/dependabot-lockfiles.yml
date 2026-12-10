@@ -18,8 +18,8 @@ concurrency:
 
 jobs:
   dependabot:
-    # Dependabot's own NuGet or maven PR, from a branch in this repo (not a fork), triggered by Dependabot.
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'dependabot/nuget/') || startsWith(github.head_ref, 'dependabot/maven/'))
+    # Dependabot's own NuGet, SDK or maven PR, from a branch in this repo (not a fork), triggered by Dependabot.
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'dependabot/nuget/') || startsWith(github.head_ref, 'dependabot/dotnet_sdk/') || startsWith(github.head_ref, 'dependabot/maven/'))
     # The most the shared workflow's push job needs; its other jobs narrow this to read.
     permissions:
       contents: write

@@ -55,7 +55,7 @@ function Test-SdkSatisfiesPin {
     )
 
     if ($RollForward -notin 'disable', 'patch', 'latestPatch') {
-        throw "Unsupported rollForward '$RollForward'. The kit pins the SDK with latestPatch (D25)."
+        throw "Unsupported rollForward '$RollForward'. The kit pins the exact SDK with rollForward disable (ADR-0104)."
     }
 
     $pin = [version] $Pinned

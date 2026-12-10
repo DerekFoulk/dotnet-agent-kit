@@ -21,6 +21,11 @@
     <!-- Authentication (ADR-0048, auto mode): JWT bearer, named by Microsoft's "Configure JWT bearer authentication". -->
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+    <!-- Safety net, transitive (ADR-0104, auto mode): JwtBearer's Microsoft.IdentityModel.Tokens asks for
+         Microsoft.Bcl.Cryptography 10.0.2 or later, and 10.0.0 to 10.0.15 carry CVE-2026-128145 (GHSA-jhxf-6qff-p2jg,
+         high), which NuGet's audit fails the build on. Transitive pinning (CentralPackageTransitivePinningEnabled,
+         above) lifts it to the patched version. Remove it once JwtBearer's dependencies ask for 10.0.16 or later. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- The database (GAP-025, ADR-0053, ADR-0054): EF Core's SQL Server provider, and its design-time package, which
          dotnet ef needs in the startup project to scaffold and bundle migrations (DAT-002, DAT-004). Design moves with
          dotnet-ef in .config/dotnet-tools.json (tools/tests/Performance.Tests.ps1 checks they match). -->
@@ -39,7 +44,7 @@
        kit's shared host checks (ADR-0081). -->
   <ItemGroup Label="Service defaults">
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.2" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.20.2" />

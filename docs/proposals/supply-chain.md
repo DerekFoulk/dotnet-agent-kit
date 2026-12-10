@@ -68,18 +68,6 @@ proposals:
       - part: "On macOS, the lock files' hashes hold a restore to the packages verified on Windows and Linux"
         by: agent
         proposed: "2026-11-14, PR 69 (ADR-0066)"
-  - id: SUP-019
-    statement: "global.json pins the SDK with rollForward latestPatch."
-    why: "Every machine and CI would use the same SDK feature band, which also stops lock-file churn. It was SUP-005's, and the owner's words there are about the latest stable version, not a pin, so under his policy (ADR-0090 decision 17) the pin is a proposal; latestPatch holds builds to one feature band, narrower than 'latest stable'. global.json still pins the SDK, as configuration."
-    strength: must
-    sources: ["ADR-0025"]
-    origin:
-      - part: "global.json pins the SDK"
-        by: agent
-        proposed: "2026-11-01, the checkpoint's decision D25 (ADR-0025, PR 2)"
-      - part: "With rollForward latestPatch"
-        by: agent
-        proposed: "2026-11-01, the checkpoint's decision D25 (ADR-0025, PR 2)"
   - id: SUP-020
     statement: "release-please's CHANGELOG.md is, beside its manifest, a version record outside tags, and no build reads it."
     why: "release-please writes each release's notes to CHANGELOG.md (ADR-0022). It was SUP-006's: the option the owner picked named only the manifest, and an agent added CHANGELOG.md after review, so under his policy (ADR-0090 decision 17) it's a proposal."
