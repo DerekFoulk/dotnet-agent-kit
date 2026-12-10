@@ -17,7 +17,7 @@ Microsoft Learn's "Upgrade to a new .NET version" page covers this case under "P
 
 - **Trade-offs:** Every machine and CI use exactly one SDK, so a lock file can change only in a commit. A new SDK patch, security fixes included, reaches the build only through a pin change: Dependabot's `dotnet-sdk` version update proposes it, and the lock-file workflow, which now also runs on `dependabot/dotnet_sdk/` branches, refreshes the lock files in the same pull request. Each machine needs the exact pinned SDK, which `tools/Initialize-DevMachine.ps1` installs.
 - **Reversibility:** Easy: one line in `global.json`.
-- **Risk:** Medium. The GitHub Advisory Database doesn't cover the .NET SDK, so Dependabot never opens a security update for it: an SDK security patch arrives as a version update, after the `dotnet-sdk` cooldown in `.github/dependabot.yml` (7 days for a patch). Under latestPatch, CI took it the same day.
+- **Risk:** Medium. The GitHub Advisory Database doesn't cover the .NET SDK, so Dependabot never opens a security update for it: an SDK security patch arrives as a version update, after the `dotnet-sdk` cooldown in `.github/dependabot.yml` (7 days for a patch). Under latestPatch, CI took it the same day. The Decision removes that wait for patches.
 
 ### Option 2: keep `rollForward: latestPatch` (ADR-0025)
 
@@ -37,26 +37,30 @@ Option 1. It is what Microsoft Learn prescribes for lock files, and it makes eve
 
 ## Decision
 
-Accepted as recommended (owner, 2026-12-10: "Yes, pin exactly"). This supersedes ADR-0025.
+Accepted as recommended (owner, 2026-12-10: "Yes, pin exactly"). This supersedes ADR-0025. The same day he made the exact pin a kit default, a must ("Yes, make it a kit default (Recommended)"), and chose that SDK patch updates skip Dependabot's cooldown ("No wait for SDK patches (Recommended)"), so a security patch isn't held back a week.
 
 ## Consequences
 
-- `global.json` keeps its exact version, 10.0.404, and sets `"rollForward": "disable"`. CI's `setup-dotnet` then installs exactly that SDK, which matches the lock files on `main` again.
+- `global.json` pins 10.0.405 exactly and sets `"rollForward": "disable"`. 10.0.405 is the December security release: runtime 10.0.0 to 10.0.15 carries CVE-2026-128145 (GHSA-jhxf-6qff-p2jg, high, published 2026-12-10), so staying on 10.0.404 would build and test on a vulnerable runtime. The pin's move updates `fixtures/WebUi`'s locked `Microsoft.AspNetCore.App.Internal.Assets` to 10.0.16 in the same PR.
+- The same advisory covers `Microsoft.Bcl.Cryptography` 10.0.0 to 10.0.15, which the sample takes through JwtBearer's `Microsoft.IdentityModel.Tokens` at 10.0.2; NuGet's audit fails the build on it. `Directory.Packages.props` pins it to 10.0.16 through transitive pinning, a labelled safety net until JwtBearer's dependencies ask for the patched version themselves.
 - `tools/tests/BuildConfig.Tests.ps1` fails if `global.json` drops the exact pin, allows roll-forward, or allows a prerelease.
 - Apps get the same `global.json` through `Export-KitApp.ps1`.
 - `tools/Initialize-DevMachine.ps1` already accepts `disable` and installs the exact pinned version; its message now names this ADR.
-- Proposal SUP-019 and SUP-005's `why` now describe the exact pin.
+- SUP-019, adopted from the proposals, is the rule; SUP-005's `why` points to it.
 - `.github/workflows/dependabot-lockfiles.yml` and its reusable workflow refresh lock files on Dependabot's `dotnet_sdk` PRs too; `tools/tests/DependabotLockfiles.Tests.ps1` checks it.
-- Follow-up: apps get `global.json` through the kit's sync PR, which doesn't refresh lock files, so an app with an SDK-implicit package needs that refresh too (tracked in an issue).
+- Follow-up: apps get `global.json` through the kit's sync PR, which doesn't refresh lock files, so an app with an SDK-implicit package needs that refresh too (issue 186).
+- Follow-up: the `dotnet-sdk` entry in `.github/dependabot.yml` gets a 0-day cooldown for patch updates, in its own PR, since shortening a cooldown is a guardrail change.
 - What gets harder: every SDK patch is a pull request, and a machine without the exact SDK can't build until it installs it.
 
 ## Pillars affected
 
-Reliability: builds and locked restores change only with a commit. Security: SDK patches, security fixes included, arrive through Dependabot version updates after the `dotnet-sdk` cooldown, not the same day. Operational excellence: `main` can't go red without a commit.
+Reliability: builds and locked restores change only with a commit. Security: the GitHub Advisory Database doesn't cover the .NET SDK, so Dependabot opens no security update for it; SDK patches, security fixes included, arrive as version updates, with no cooldown once the follow-up lands. Operational excellence: `main` can't go red without a commit.
 
 ## Sources
 
 - https://learn.microsoft.com/dotnet/core/install/upgrade#package-lock-files, retrieved 2026-12-10
 - https://learn.microsoft.com/dotnet/core/tools/global-json, retrieved 2026-12-10
+- https://github.com/advisories/GHSA-jhxf-6qff-p2jg (CVE-2026-128145), retrieved 2026-12-10
+- https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json (10.0.16, SDK 10.0.405, a security release of 2026-12-08), retrieved 2026-12-10
 - https://learn.microsoft.com/nuget/reference/errors-and-warnings/nu1004, retrieved 2026-12-10
 - owner, 2026-12-10

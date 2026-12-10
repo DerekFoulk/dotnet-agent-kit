@@ -3,7 +3,7 @@ topic: supply-chain
 rules:
   - id: SUP-005
     statement: "Use the latest stable version of C# and .NET, not a prerelease."
-    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. Pinning the SDK in global.json (rollForward latestPatch then; disable since ADR-0104) was the agent's, and is proposal SUP-019 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
+    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. Pinning the SDK in global.json was the agent's, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17); it's rule SUP-019 since he adopted the exact pin on 2026-12-10. He made it a kit default, a must, on 2026-11-30."
     layer: owner
     basis: preference
     status: accepted
@@ -269,6 +269,28 @@ rules:
         in: [kit, app]
         how: "code review checks that no workflow or config enables DOTNET_NUGET_SIGNATURE_VERIFICATION for a macOS restore; SUP-012's gates cover Windows and Linux"
     paths: ["nuget.config", ".github/workflows/**"]
+  - id: SUP-019
+    statement: "global.json pins the exact SDK with rollForward disable."
+    why: "A package lock file doesn't isolate the dependency graph from SDK changes, Microsoft Learn's upgrade page says, and it prescribes pinning the SDK and disabling roll-forward. Under latestPatch, CI rolled forward to SDK 10.0.405 on 2026-12-09, which moved an SDK-implicit package and failed locked restores on main. The agent proposed the pin (ADR-0025, then ADR-0104's exact pin); the owner chose it (\"Yes, pin exactly\") and made it a kit default on 2026-12-10. SDK patches reach the pin through Dependabot's dotnet-sdk updates, and the lock-file workflow refreshes the lock files in the same PR."
+    layer: owner
+    basis: preference
+    status: accepted
+    strength: must
+    origin:
+      - part: "global.json pins the exact SDK with rollForward disable"
+        by: agent
+        words: "Yes, make it a kit default (Recommended)"
+        approved: "2026-12-10, kit session 90a76337, his pick of the exact pin as a kit default, a must, after choosing it for global.json (\"Yes, pin exactly\")"
+    sources: ["owner, 2026-12-10", "ADR-0104"]
+    scope: core
+    enforcement:
+      - kind: gate
+        in: [kit]
+        how: "pester: tools/tests/BuildConfig.Tests.ps1 fails when the kit's global.json doesn't pin an exact SDK version with rollForward disable"
+      - kind: advisory
+        in: [app]
+        how: "an app gets the kit's global.json from Export-KitApp and each kit sync (Sync-KitApp); code review checks that an app's global.json still pins an exact version with rollForward disable"
+    paths: ["global.json"]
 ---
 
 # Supply chain
