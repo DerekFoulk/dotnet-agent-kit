@@ -238,6 +238,16 @@ Describe 'Repo build configuration' -Tag 'Build' {
     # SUP-012: nuget.config requires every package to carry a signature from a trusted signer, nuget.org's repository
     # signature. The clean fixture restores nuget.org's packages under that policy; this one restores an unsigned
     # package from a local folder, which the policy must refuse.
+    It 'pins the exact SDK with roll-forward disabled, so an SDK patch can''t change locked restores (ADR-0104)' {
+        # Learn: "A package lock file doesn't isolate the dependency graph from SDK changes." SDK 10.0.405 moved
+        # the implicit Microsoft.AspNetCore.App.Internal.Assets reference to 10.0.16 and failed fixtures/WebUi's
+        # locked restore on main (2026-12-09).
+        $sdk = (Get-Content -Raw -Path (Join-Path $repoRoot 'global.json') | ConvertFrom-Json).sdk
+        $sdk.version | Should -Match '^\d+\.\d+\.\d{3}$'
+        $sdk.rollForward | Should -Be 'disable'
+        $sdk.allowPrerelease | Should -BeFalse
+    }
+
     Context 'package signatures' {
         BeforeAll {
             $workspace = New-FixtureWorkspace -Fixture 'UnsignedPackage'
