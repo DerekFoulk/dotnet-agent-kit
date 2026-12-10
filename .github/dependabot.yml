@@ -48,9 +48,13 @@ updates:
     cooldown:
       default-days: 7
     # The CodeQL action fails a workflow whose steps use it at different versions (init, analyze, upload-sarif), so
-    # they move in one PR.
+    # they move in one PR. A group with no applies-to covers version updates only, so a second one covers security
+    # updates.
     groups:
       codeql-action:
+        patterns: ['github/codeql-action*']
+      codeql-action-security:
+        applies-to: security-updates
         patterns: ['github/codeql-action*']
 
   - package-ecosystem: dotnet-sdk
