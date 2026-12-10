@@ -1,6 +1,6 @@
 # ADR-0025: Pin the SDK with rollForward latestPatch
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0104
 - **Date:** 2026-11-01
 
 ## Context

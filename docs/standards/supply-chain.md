@@ -3,7 +3,7 @@ topic: supply-chain
 rules:
   - id: SUP-005
     statement: "Use the latest stable version of C# and .NET, not a prerelease."
-    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. Pinning the SDK in global.json with rollForward latestPatch was the agent's, and is proposal SUP-019 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
+    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. Pinning the SDK in global.json (rollForward latestPatch then; disable since ADR-0104) was the agent's, and is proposal SUP-019 now: retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17). He made it a kit default, a must, on 2026-11-30."
     layer: owner
     basis: preference
     status: accepted
