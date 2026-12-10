@@ -43,8 +43,9 @@ permissions:
 jobs:
   refresh:
     name: Refresh NuGet lock files
-    # Dependabot's own NuGet PR, from a branch in this repo (not a fork), triggered by Dependabot.
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'dependabot/nuget/')
+    # Dependabot's own NuGet or SDK PR, from a branch in this repo (not a fork), triggered by Dependabot. An SDK
+    # pin move changes SDK-implicit package versions, so its lock files need the refresh too (ADR-0104).
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'dependabot/nuget/') || startsWith(github.head_ref, 'dependabot/dotnet_sdk/'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
