@@ -20,9 +20,12 @@ rules:
     sources: ["owner, 2026-11-30", "owner, 2026-10-27", "owner, 2026-11-29"]
     scope: core
     enforcement:
+      - kind: gate
+        in: [kit]
+        how: "pester: tools/tests/BuildConfig.Tests.ps1 fails when the kit's global.json allows a prerelease SDK (ADR-0104)"
       - kind: advisory
         in: [kit, app]
-        how: "no prereleases: no check reads global.json's settings or the projects' target frameworks, so code review checks that global.json allows no prerelease SDK and no project targets a prerelease .NET or C#; tools/Initialize-DevMachine.ps1 reports an SDK that doesn't satisfy global.json, with the fix"
+        how: "no prereleases: no check reads the projects' target frameworks, or an app's global.json, so code review checks that global.json allows no prerelease SDK and no project targets a prerelease .NET or C#; tools/Initialize-DevMachine.ps1 reports an SDK that doesn't satisfy global.json, with the fix"
     paths: ["global.json", "Directory.Build.props", "**/*.csproj"]
   - id: SUP-006
     statement: "Builds take their version only from git tags through MinVer; release-please's .release-please-manifest.json is the one version record outside tags, and no build reads it."

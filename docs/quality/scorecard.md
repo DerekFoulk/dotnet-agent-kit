@@ -342,13 +342,13 @@ Each area in the front matter above has:
 | Observability | 2 | 2 | 0 | 0 | 1 | 1 | 1 |
 | API design | 10 | 2 | 8 | 0 | 5 | 5 | 0 |
 | Performance | 23 | 9 | 14 | 0 | 2 | 21 | 0 |
-| Supply chain and build | 15 | 8 | 7 | 0 | 8 | 7 | 2 |
+| Supply chain and build | 15 | 8 | 7 | 0 | 9 | 6 | 2 |
 | Delivery | 9 | 6 | 3 | 0 | 1 | 8 | 3 |
 | Docs and decisions | 4 | 3 | 1 | 0 | 3 | 1 | 0 |
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
 | Process | 25 | 20 | 5 | 0 | 7 | 18 | 0 |
 
-**Overall:** 264 rules in force (140 must, 123 should, 1 consider), 69 checked by a tool and 195 advisory; 16 open gaps.
+**Overall:** 264 rules in force (140 must, 123 should, 1 consider), 70 checked by a tool and 194 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|

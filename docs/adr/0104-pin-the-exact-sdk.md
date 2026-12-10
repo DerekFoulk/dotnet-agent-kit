@@ -15,9 +15,9 @@ Microsoft Learn's "Upgrade to a new .NET version" page covers this case under "P
 
 ### Option 1: `rollForward: disable`, with Dependabot moving the pin
 
-- **Trade-offs:** Every machine and CI use exactly one SDK, so a lock file can change only in a commit. A new SDK patch, security fixes included, reaches the build only through a pin change. Dependabot proposes each one, and the lock-file workflow refreshes the lock files in the same pull request. Each machine needs the exact pinned SDK, which `tools/Initialize-DevMachine.ps1` already installs.
+- **Trade-offs:** Every machine and CI use exactly one SDK, so a lock file can change only in a commit. A new SDK patch, security fixes included, reaches the build only through a pin change: Dependabot's `dotnet-sdk` version update proposes it, and the lock-file workflow, which now also runs on `dependabot/dotnet_sdk/` branches, refreshes the lock files in the same pull request. Each machine needs the exact pinned SDK, which `tools/Initialize-DevMachine.ps1` installs.
 - **Reversibility:** Easy: one line in `global.json`.
-- **Risk:** Low. A security patch waits for its Dependabot PR; security updates skip Dependabot's cooldown (ADR-0041).
+- **Risk:** Medium. The GitHub Advisory Database doesn't cover the .NET SDK, so Dependabot never opens a security update for it: an SDK security patch arrives as a version update, after the `dotnet-sdk` cooldown in `.github/dependabot.yml` (7 days for a patch). Under latestPatch, CI took it the same day.
 
 ### Option 2: keep `rollForward: latestPatch` (ADR-0025)
 
@@ -27,9 +27,9 @@ Microsoft Learn's "Upgrade to a new .NET version" page covers this case under "P
 
 ### Option 3: keep `latestPatch` and stop locking the projects that take SDK-implicit packages
 
-- **Trade-offs:** Fixes this one symptom by weakening the lock-file guarantee (SUP-008, ADR-0020) for those projects.
+- **Trade-offs:** ADR-0020 already allows switching lock files off for an affected project, and proposal SUP-001 carries that exception. It would fix this symptom, but every project that takes an SDK-implicit package (any Blazor or web project here) would lose its locked restore.
 - **Reversibility:** Easy.
-- **Risk:** Medium. Unlocked restores can drift, and the next SDK-implicit package breaks another project.
+- **Risk:** Medium. Unlocked restores can drift, and the next SDK-implicit package breaks another project. This ADR keeps lock files on where ADR-0020 allowed turning them off.
 
 ## Recommendation
 
@@ -46,11 +46,13 @@ Accepted as recommended (owner, 2026-12-10: "Yes, pin exactly"). This supersedes
 - Apps get the same `global.json` through `Export-KitApp.ps1`.
 - `tools/Initialize-DevMachine.ps1` already accepts `disable` and installs the exact pinned version; its message now names this ADR.
 - Proposal SUP-019 and SUP-005's `why` now describe the exact pin.
+- `.github/workflows/dependabot-lockfiles.yml` and its reusable workflow refresh lock files on Dependabot's `dotnet_sdk` PRs too; `tools/tests/DependabotLockfiles.Tests.ps1` checks it.
+- Follow-up: apps get `global.json` through the kit's sync PR, which doesn't refresh lock files, so an app with an SDK-implicit package needs that refresh too (tracked in an issue).
 - What gets harder: every SDK patch is a pull request, and a machine without the exact SDK can't build until it installs it.
 
 ## Pillars affected
 
-Reliability: builds and locked restores change only with a commit. Security: SDK patches arrive through Dependabot PRs, and security updates skip the cooldown. Operational excellence: `main` can't go red without a commit.
+Reliability: builds and locked restores change only with a commit. Security: SDK patches, security fixes included, arrive through Dependabot version updates after the `dotnet-sdk` cooldown, not the same day. Operational excellence: `main` can't go red without a commit.
 
 ## Sources
 
