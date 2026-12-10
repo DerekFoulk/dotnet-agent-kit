@@ -2421,7 +2421,7 @@
     "when": []
   },
   "SUP-019": {
-    "strength": "proposal",
+    "strength": "must",
     "scope": [
       "core"
     ],

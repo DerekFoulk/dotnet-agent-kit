@@ -218,7 +218,7 @@ areas:
       - "https://learn.microsoft.com/en-us/nuget/concepts/security-best-practices, retrieved 2026-11-07"
       - "https://slsa.dev/, retrieved 2026-11-07"
       - "ADR-0020"
-    rules: [SUP-013, SUP-014, SUP-005, SUP-006, SUP-015, SUP-008, SUP-009, SUP-010, SUP-011, SUP-018, SUP-016, SUP-017, CS-034, CS-035, CS-036]
+    rules: [SUP-013, SUP-014, SUP-005, SUP-006, SUP-015, SUP-008, SUP-009, SUP-010, SUP-011, SUP-018, SUP-019, SUP-016, SUP-017, CS-034, CS-035, CS-036]
     gaps:
       - id: GAP-013
         gap: "No SBOM is produced for an app's build. Closed by ADR-0055: the shared .NET CI writes a CycloneDX SBOM of each build's shipped projects, leaving out the projects MSBuild marks as tests, and uploads it as the 'sbom' artifact (SUP-009, proposed)."
@@ -342,20 +342,20 @@ Each area in the front matter above has:
 | Observability | 2 | 2 | 0 | 0 | 1 | 1 | 1 |
 | API design | 10 | 2 | 8 | 0 | 5 | 5 | 0 |
 | Performance | 23 | 9 | 14 | 0 | 2 | 21 | 0 |
-| Supply chain and build | 15 | 8 | 7 | 0 | 8 | 7 | 2 |
+| Supply chain and build | 16 | 9 | 7 | 0 | 10 | 6 | 2 |
 | Delivery | 9 | 6 | 3 | 0 | 1 | 8 | 3 |
 | Docs and decisions | 4 | 3 | 1 | 0 | 3 | 1 | 0 |
 | UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
 | Process | 25 | 20 | 5 | 0 | 7 | 18 | 0 |
 
-**Overall:** 264 rules in force (140 must, 123 should, 1 consider), 69 checked by a tool and 195 advisory; 16 open gaps.
+**Overall:** 265 rules in force (141 must, 123 should, 1 consider), 71 checked by a tool and 194 advisory; 16 open gaps.
 
 | Ruleset | Rules in force | Must | Should | Consider |
 |---|---|---|---|---|
-| Core (every app type) | 152 | 85 | 66 | 1 |
-| ASP.NET Core Web API | 213 | 115 | 97 | 1 |
-| Blazor Web App | 232 | 123 | 108 | 1 |
-| .NET MAUI | 176 | 94 | 81 | 1 |
+| Core (every app type) | 153 | 86 | 66 | 1 |
+| ASP.NET Core Web API | 214 | 116 | 97 | 1 |
+| Blazor Web App | 233 | 124 | 108 | 1 |
+| .NET MAUI | 177 | 95 | 81 | 1 |
 
 Open gaps:
 

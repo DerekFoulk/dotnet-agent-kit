@@ -1,7 +1,8 @@
 # ADR-0025: Pin the SDK with rollForward latestPatch
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0104
 - **Date:** 2026-11-01
+- **Superseded by ADR-0104 (2026-12-10):** under latestPatch, CI rolled forward to SDK 10.0.405, which moved an SDK-implicit package and broke locked restores on main; the SDK is now pinned exactly.
 
 ## Context
 
