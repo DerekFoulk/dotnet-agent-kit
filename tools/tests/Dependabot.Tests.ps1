@@ -89,16 +89,26 @@ Describe 'Dependabot configuration' {
     }
 
     # The CodeQL action fails a workflow whose steps use it at different versions, so Dependabot's separate PRs for
-    # init, analyze and upload-sarif each failed CI (PRs 173, 174 and 175). One group moves them in one PR.
-    It 'moves every github/codeql-action step together, in <Path>''s GitHub Actions updates' -ForEach @(
-        @{ Path = '.github/dependabot.yml' }, @{ Path = 'templates/app/.github/dependabot.yml' }
-    ) {
-        $actions = @(Get-Update $Path | Where-Object { $_['package-ecosystem'] -eq 'github-actions' })
+    # init, analyze and upload-sarif each failed CI (PRs 173, 174 and 175). Groups move them in one PR: a group with no
+    # applies-to covers version updates only, so a second one covers security updates. Only the kit's workflows use the
+    # action; an app's call them through the dotnet-agent-kit group, so the app template has no codeql-action group.
+    It 'moves every github/codeql-action step together, in version and security updates alike' {
+        $actions = @(Get-Update '.github/dependabot.yml' | Where-Object { $_['package-ecosystem'] -eq 'github-actions' })
 
         $actions.Count | Should -Be 1
         $actions[0].ContainsKey('groups') | Should -BeTrue -Because 'the CodeQL action steps need a group'
         $codeql = @($actions[0]['groups'].Values | Where-Object { @($_['patterns']) -contains 'github/codeql-action*' })
-        $codeql.Count | Should -Be 1 -Because 'one group names github/codeql-action*'
+        @($codeql | ForEach-Object { if ($_.ContainsKey('applies-to')) { $_['applies-to'] } else { 'version-updates' } } |
+            Sort-Object) | Should -Be @('security-updates', 'version-updates')
+    }
+
+    It "leaves the app template's GitHub Actions updates without a codeql-action group, since no app workflow uses it" {
+        $actions = @(Get-Update 'templates/app/.github/dependabot.yml' | Where-Object { $_['package-ecosystem'] -eq 'github-actions' })
+
+        @($actions[0]['groups'].Values | Where-Object { @($_['patterns']) -contains 'github/codeql-action*' }).Count |
+            Should -Be 0
+        @(Get-ChildItem (Join-Path $root 'templates/app/.github/workflows') -File |
+            Select-String -Pattern 'github/codeql-action' -SimpleMatch).Count | Should -Be 0
     }
 
     # GAP-022: an app's .kit holds a copy of the kit's Directory.Packages.props and the code shape tool's project, which
