@@ -88,6 +88,35 @@ Describe 'Dependabot configuration' {
         @($nuget[0]['groups'][$Group]['patterns']) | Should -Be $Patterns
     }
 
+    # The CodeQL action fails a workflow whose steps use it at different versions, so Dependabot's separate PRs for
+    # init, analyze and upload-sarif each failed CI (PRs 173, 174 and 175). One group moves them in one PR, and it comes
+    # first, since a dependency joins the first group it matches. It covers version updates only: GitHub raises
+    # Dependabot alerts for an action only when it's pinned to a semantic version, and the kit pins every action by SHA,
+    # so there's no security update to group. Only the kit's workflows use the action; an app's call them through the
+    # dotnet-agent-kit group, so the app template has no codeql-action group.
+    It 'moves every github/codeql-action step together, in the first group of its GitHub Actions updates' {
+        # -Ordered keeps the groups in file order, which decides the first match.
+        $yaml = Get-Content -Raw -LiteralPath (Join-Path $root '.github/dependabot.yml') | ConvertFrom-Yaml -Ordered
+        $actions = @($yaml['updates'] | Where-Object { $_['package-ecosystem'] -eq 'github-actions' })
+
+        $actions.Count | Should -Be 1
+        $actions[0].Contains('groups') | Should -BeTrue -Because 'the CodeQL action steps need a group'
+        $groups = @($actions[0]['groups'].Values)
+        $codeql = @($groups | Where-Object { @($_['patterns']) -contains 'github/codeql-action*' })
+        $codeql.Count | Should -Be 1 -Because 'one group names github/codeql-action*'
+        $codeql[0].Contains('applies-to') | Should -BeFalse -Because 'SHA-pinned actions get no security updates to group'
+        @($groups[0]['patterns']) | Should -Contain 'github/codeql-action*' -Because 'a dependency joins the first group it matches'
+    }
+
+    It "leaves the app template's GitHub Actions updates without a codeql-action group, since no app workflow uses it" {
+        $actions = @(Get-Update 'templates/app/.github/dependabot.yml' | Where-Object { $_['package-ecosystem'] -eq 'github-actions' })
+
+        @($actions[0]['groups'].Values | Where-Object { @($_['patterns']) -contains 'github/codeql-action*' }).Count |
+            Should -Be 0
+        @(Get-ChildItem (Join-Path $root 'templates/app/.github/workflows') -File |
+            Select-String -Pattern 'github/codeql-action' -SimpleMatch).Count | Should -Be 0
+    }
+
     # GAP-022: an app's .kit holds a copy of the kit's Directory.Packages.props and the code shape tool's project, which
     # the kit manages and the sync replaces. A Dependabot PR there would edit a kit-managed file, so the app's NuGet
     # updates leave .kit out; the kit's own release moves those versions.
