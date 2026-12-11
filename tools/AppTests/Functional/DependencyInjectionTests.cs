@@ -11,28 +11,37 @@ namespace Kit.AppTests.Functional;
 /// </summary>
 public sealed class DependencyInjectionTests
 {
-    [Fact]
-    public void TheTestsCatchASingletonThatCapturesAScopedServiceInProduction()
+    // What to change when a check fails: the app's part of AppHost starts the host.
+    private const string StartMustBuildTheHost =
+        "CRF-013: the app's part of AppHost must build and start the host in Start, with ValidateScopes and ValidateOnBuild on (for a WebApplicationFactory, create a client or read its Services there), so a registration the container refuses fails the start; if Start already does that, the start failed another way, so read the exception";
+
+    private const string ValidateScopesMustBeOn =
+        "CRF-013: the app's part of AppHost must start the host with ValidateScopes on (UseDefaultServiceProvider), in every environment";
+
+    [Theory]
+    [EachHost]
+    public void TheTestsCatchASingletonThatCapturesAScopedServiceInProduction(string host)
     {
         Action start = () =>
         {
-            using IAppUnderTest app = AppHost.Start(Environments.Production, services => services
+            using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production, services => services
                 .AddScoped<ScopedProbe>()
                 .AddSingleton<CapturingProbe>());
         };
 
-        start.Should().Throw<AggregateException>()
+        start.Should().Throw<AggregateException>(StartMustBuildTheHost)
             .WithInnerException<InvalidOperationException>().WithMessage("*scoped service*singleton*");
     }
 
-    [Fact]
-    public void TheTestsCatchAScopedServiceResolvedFromTheRootInProduction()
+    [Theory]
+    [EachHost]
+    public void TheTestsCatchAScopedServiceResolvedFromTheRootInProduction(string host)
     {
-        using IAppUnderTest app = AppHost.Start(Environments.Production, services => services.AddScoped<ScopedProbe>());
+        using IAppUnderTest app = AppHost.Named(host).Start(Environments.Production, services => services.AddScoped<ScopedProbe>());
 
         Action resolve = () => app.Services.GetRequiredService<ScopedProbe>();
 
-        resolve.Should().Throw<InvalidOperationException>().WithMessage("*scoped service*root provider*");
+        resolve.Should().Throw<InvalidOperationException>(ValidateScopesMustBeOn).WithMessage("*scoped service*root provider*");
     }
 
     /// <summary>A scoped service, such as a DbContext.</summary>

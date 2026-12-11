@@ -4,6 +4,10 @@ namespace Kit.AppTests.Architecture;
 /// Shared libraries reference no UI, web or platform package, so any front end can use them (ARC-003), and the domain
 /// knows nothing of how it's stored (CRF-021).
 /// </summary>
+[Trait("Rule", "ARC-003")]
+[Trait("Rule", "CRF-006")]
+[Trait("Rule", "CRF-017")]
+[Trait("Rule", "CRF-021")]
 public sealed class SharedLibraryTests
 {
     private static readonly string[] s_uiOrPlatform =

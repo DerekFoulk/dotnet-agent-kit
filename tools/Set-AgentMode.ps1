@@ -5,19 +5,20 @@
 
 .DESCRIPTION
     Auto: the agent plans, builds and merges its own pull requests and Dependabot's patch and minor
-    updates of NuGet packages, .NET tools and the SDK (ADR-0041), and asks only for the hard limits in
-    AGENTS.md ("Working modes"). Review: the owner approves plans and merges each PR, as before ADR-0035.
+    updates of NuGet packages, .NET tools and the SDK (ADR-0041), and asks only for the "Always ask"
+    steps in AGENTS.md. Review: the owner approves plans and merges each PR, as before ADR-0035.
 
     Review mode writes "review" to .agent-mode (gitignored), which every agent reads, and adds ask rules to the
     owner's own .claude/settings.local.json, so Claude Code asks before merging a PR, editing build or CI files,
     adding a package or editing repo settings. Claude Code merges that file's lists with .claude/settings.json,
-    and an ask rule from any file wins over an allow rule. Auto mode removes both again, and leaves the rest of
-    the local settings as they were.
+    which has no permission rules since ADR-0102, and an ask rule from any file wins over an allow rule. Auto mode
+    removes both again, and leaves the rest of the local settings as they were.
 
 .EXAMPLE
     ./tools/Set-AgentMode.ps1 -Mode Review
 #>
-# No positional arguments: a switch must say -Mode, which the ask rule in .claude/settings.json catches.
+# No positional arguments: a switch must say -Mode, so a run that switches the mode is plain to see (no ask rule
+# catches it since ADR-0102; switching is the owner's call, AGENTS.md "Always ask").
 [CmdletBinding(PositionalBinding = $false)]
 param(
     [ValidateSet('Auto', 'Review')] [string] $Mode,
@@ -27,7 +28,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# What review mode asks before, on top of the ask rules in .claude/settings.json, which apply in both modes.
+# What review mode asks before. .claude/settings.json has no ask rules since ADR-0102; "Always ask" applies in both modes.
 $script:ReviewAskRules = @(
     'Bash(gh pr merge *)', 'PowerShell(gh pr merge *)'
     'Bash(gh repo edit *)', 'PowerShell(gh repo edit *)'
@@ -93,7 +94,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     try {
         if ($Mode) { Set-AgentMode -Mode $Mode -RepoRoot $RepoRoot }
         $current = Get-AgentMode -RepoRoot $RepoRoot
-        $meaning = if ($current -eq 'review') { 'the owner approves plans and merges each PR' } else { 'the agent works and merges its own PRs and Dependabot''s patch and minor updates of NuGet packages, .NET tools and the SDK, asking only for the hard limits' }
+        $meaning = if ($current -eq 'review') { 'the owner approves plans and merges each PR' } else { 'the agent works and merges its own PRs and Dependabot''s patch and minor updates of NuGet packages, .NET tools and the SDK, asking only for the "Always ask" steps' }
         Write-Host "Mode: $current ($meaning)."
     }
     catch {

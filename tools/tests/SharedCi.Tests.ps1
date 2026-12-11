@@ -168,7 +168,7 @@ Describe 'Shared CI for app repos' {
 
     # GAP-014 (SUP-010, ADR-0056): OpenSSF Scorecard, through one shared workflow. Publishing the results needs a
     # workflow that keeps the action's restrictions (github.com/ossf/scorecard-action, "Workflow Restrictions").
-    Context 'scorecard.reusable.yml' {
+    Context 'scorecard.reusable.yml' -Tag 'SUP-010' {
         BeforeAll {
             $scorecard = Read-Yaml '.github/workflows/scorecard.reusable.yml'
             $scJobs = if ($scorecard.Yaml.ContainsKey('jobs')) { $scorecard.Yaml['jobs'] } else { @{} }
@@ -191,7 +191,9 @@ Describe 'Shared CI for app repos' {
             foreach ($key in 'container', 'services') { $scJob.ContainsKey($key) | Should -BeFalse }
         }
 
-        It 'runs only actions the restrictions allow, each pinned to a full commit SHA' {
+        # The allowed actions are a publishing restriction of SUP-010, the Context's tag, and the SHA pins proposal
+        # SUP-021's, since the owner's policy of 2026-11-29 (ADR-0090 decision 17), so a failure here warns.
+        It 'runs only actions the restrictions allow, each pinned to a full commit SHA' -Tag 'SUP-021' {
             $scJob | Should -Not -BeNullOrEmpty -Because 'scorecard.reusable.yml has a Scorecard job'
             $steps = @($scJob['steps'])
             $steps.Count | Should -BeGreaterThan 0
@@ -341,6 +343,18 @@ Describe 'Shared CI for app repos' {
             $step[0]['env']['KIT'] | Should -Be '${{ steps.kit.outputs.path }}'
             $step[0].ContainsKey('if') | Should -BeFalse
         }
+
+        # A production project without the test projects TST-003's matrix requires fails the kit's CI and every app's
+        # (GAP-027, ADR-0099). It reads project files only, so it runs on every solution, UI projects or not.
+        It 'checks the solution''s test matrix, with the solution passed through the environment' {
+            $step = @(Get-Steps $dotnet.Yaml | Where-Object { "$($_['run'])" -match 'Test-TestMatrix\.ps1' })
+
+            $step.Count | Should -Be 1
+            $step[0]['run'] | Should -Match '\$env:KIT/tools/Test-TestMatrix\.ps1"? -Solution \$env:SOLUTION'
+            $step[0]['shell'] | Should -Be 'pwsh'
+            $step[0]['env']['KIT'] | Should -Be '${{ steps.kit.outputs.path }}'
+            $step[0].ContainsKey('if') | Should -BeFalse
+        }
     }
 
     # ADR-0059: Linux can't build MAUI or desktop (UI) projects. A small job finds them; a matrix job builds the whole
@@ -455,7 +469,7 @@ Describe 'Shared CI for app repos' {
         }
 
         # SUP-011: the workload set whose version is the SDK's own, so a build never picks up the latest workloads.
-        It 'restores the workloads of the UI projects it builds, at the workload set of the SDK in use, never unpinned' {
+        It 'restores the workloads of the UI projects it builds, at the workload set of the SDK in use, never unpinned' -Tag 'SUP-011' {
             $restore = Get-JobStep $jobs['ui'] 'Restore workloads (pinned)'
             $restore['run'] | Should -Match 'Where-Object \{ \$_\.Os -contains \$env:RUNNER_LABEL \}'
             # Review 3: the full path, since CI runs from the repo root and the solution may sit in a subfolder.
@@ -480,7 +494,8 @@ Describe 'Shared CI for app repos' {
             (Get-JobStep $jobs['ui'] 'Build (zero warnings)')['run'] | Should -Be 'dotnet build $env:FILTER --no-restore --configuration Release -warnaserror'
             $format = Get-JobStep $jobs['ui'] 'Format check'
             $format['if'] | Should -Be "runner.os == 'Windows'"
-            $format['run'] | Should -Be 'dotnet format $env:FILTER --verify-no-changes --no-restore'
+            # ADR-0090 decision 13: the kit's script leaves out the IDs that stay warnings.
+            $format['run'] | Should -Be '& "$env:KIT/tools/Invoke-FormatCheck.ps1" -Path $env:FILTER'
             $deprecated = Get-JobStep $jobs['ui'] 'Deprecated packages'
             $deprecated['if'] | Should -Be "runner.os == 'Windows'"
             $deprecated['run'] | Should -Match 'Test-DeprecatedPackages\.ps1" -Path \$env:FILTER'
@@ -536,7 +551,7 @@ Describe 'Shared CI for app repos' {
         # So with UI projects the Windows leg writes it, after restoring the whole solution; the steps are the Linux
         # job's, word for word, so the SBOM is made one way.
         It 'writes the SBOM on Windows over the whole solution when there are UI projects, with the Linux job''s steps' {
-            foreach ($name in 'Install CycloneDX', 'Write the SBOM', 'Upload the SBOM') {
+            foreach ($name in 'Install CycloneDX', 'Write the SBOM', 'Upload the SBOM', 'SBOM made (SUP-009)') {
                 $linux = Get-JobStep $jobs['dotnet'] $name
                 $windows = Get-JobStep $jobs['ui'] $name
                 $windows['if'] | Should -Be "runner.os == 'Windows'" -Because "'$name' runs on the Windows leg only"
@@ -544,7 +559,7 @@ Describe 'Shared CI for app repos' {
                 $names = @($jobs['ui']['steps'] | ForEach-Object { $_['name'] })
                 $names.IndexOf('Restore (locked)') | Should -BeGreaterOrEqual 0 -Because 'the ui job restores locked'
                 $names.IndexOf($name) | Should -BeGreaterThan $names.IndexOf('Restore (locked)') -Because "'$name' needs the restore's assets"
-                foreach ($key in 'shell', 'env', 'run', 'uses', 'with') {
+                foreach ($key in 'id', 'continue-on-error', 'shell', 'env', 'run', 'uses', 'with') {
                     ($windows[$key] | ConvertTo-Json -Depth 5) | Should -Be ($linux[$key] | ConvertTo-Json -Depth 5) -Because "'$name' has the Linux job's $key"
                 }
             }
@@ -574,7 +589,8 @@ Describe 'Shared CI for app repos' {
             $count['run'] | Should -Match 'Get-SolutionProjectCount\.ps1" -Solution \$env:SOLUTION\) - \$ui\.Count'
             (Get-JobStep $required 'Restore (locked)')['run'] | Should -Be 'dotnet restore "$FILTER" --locked-mode'
             (Get-JobStep $required 'Build (zero warnings)')['run'] | Should -Match '^dotnet build "\$FILTER" '
-            (Get-JobStep $required 'Format check')['run'] | Should -Match '^dotnet format "\$FILTER" '
+            (Get-JobStep $required 'Format check')['shell'] | Should -Be 'pwsh'
+            (Get-JobStep $required 'Format check')['run'] | Should -Be '& "$env:KIT/tools/Invoke-FormatCheck.ps1" -Path $env:FILTER'
             (Get-JobStep $required 'Test with coverage')['run'] | Should -Match ' -- dotnet test --solution \$env:FILTER '
             (Get-JobStep $required 'Coverage gate')['run'] | Should -Match '-Solution \$env:SOLUTION'
             (Get-JobStep $required 'Deprecated packages')['run'] | Should -Match '-Path \$env:FILTER'
@@ -609,7 +625,7 @@ Describe 'Shared CI for app repos' {
             $sbomRun = ($steps | Where-Object { "$($_['run'])" -match 'dotnet-CycloneDX' } | ForEach-Object { $_['run'] }) -join "`n"
         }
 
-        It 'pins the CycloneDX .NET tool in the kit''s tool manifest, where Dependabot keeps it current' {
+        It 'pins the CycloneDX .NET tool in the kit''s tool manifest, where Dependabot keeps it current' -Tag 'SUP-009' {
             $manifest = Get-Content -Raw (Join-Path $root '.config/dotnet-tools.json') | ConvertFrom-Json -AsHashtable
 
             $manifest['tools'].ContainsKey('cyclonedx') | Should -BeTrue -Because 'the manifest pins the CycloneDX tool'
@@ -617,7 +633,7 @@ Describe 'Shared CI for app repos' {
             @($manifest['tools']['cyclonedx']['commands']) | Should -Contain 'dotnet-CycloneDX'
         }
 
-        It 'installs the version the kit''s manifest pins, for this run only' {
+        It 'installs the version the kit''s manifest pins, for this run only' -Tag 'SUP-009' {
             $install = @($steps | Where-Object { "$($_['run'])" -match 'dotnet tool install CycloneDX' })
 
             $install | Should -HaveCount 1
@@ -628,7 +644,7 @@ Describe 'Shared CI for app repos' {
 
         # Review of PR 48: CycloneDX's --exclude-test-projects reads only each .csproj, so it misses a test project that
         # Directory.Build.props marks, as the kit's and every app's are. MSBuild decides instead, in the kit's script.
-        It 'lists the shipped projects MSBuild names, as JSON, from the restore already done' {
+        It 'lists the shipped projects MSBuild names, as JSON, from the restore already done' -Tag 'SUP-009' {
             $sbomRun | Should -Match '\$filter = & "\$env:KIT/tools/New-ShippedSolutionFilter\.ps1" -Solution \$env:SOLUTION'
             # Review 2 of PR 48: CycloneDX reads that filter, not the solution.
             $sbomRun | Should -Match '/dotnet-CycloneDX" \$filter '
@@ -638,19 +654,65 @@ Describe 'Shared CI for app repos' {
             $sbomRun | Should -Match '--filename sbom\.cdx\.json'
         }
 
-        It 'runs every SBOM step only once the solution has projects, and on Linux only without UI projects' {
+        # ADR-0090 decision 13: SUP-009 is a should rule, so a failed SBOM step is a warning on the pull request, not a
+        # failed job. Each step continues on error, and the last one reports their outcomes through Write-RuleFinding,
+        # which fails it again if SUP-009 becomes a must.
+        It 'lets each SBOM step fail without failing the job, and reports their outcomes through SUP-009''s strength' {
+            $names = @($steps | ForEach-Object { $_['name'] })
+            foreach ($pair in @(@('Install CycloneDX', 'sbom-install'), @('Write the SBOM', 'sbom-write'), @('Upload the SBOM', 'sbom-upload'))) {
+                $step = @($steps | Where-Object { $_['name'] -eq $pair[0] })
+                $step | Should -HaveCount 1
+                $step[0]['id'] | Should -Be $pair[1]
+                $step[0]['continue-on-error'] | Should -BeTrue
+            }
+            $made = @($steps | Where-Object { $_['name'] -eq 'SBOM made (SUP-009)' })
+            $made | Should -HaveCount 1
+            $names.IndexOf('SBOM made (SUP-009)') | Should -Be ($names.IndexOf('Upload the SBOM') + 1)
+            $made[0]['shell'] | Should -Be 'pwsh'
+            $made[0]['env']['KIT'] | Should -Be '${{ steps.kit.outputs.path }}'
+            $made[0]['env']['INSTALL'] | Should -Be '${{ steps.sbom-install.outcome }}'
+            $made[0]['env']['WRITE'] | Should -Be '${{ steps.sbom-write.outcome }}'
+            $made[0]['env']['UPLOAD'] | Should -Be '${{ steps.sbom-upload.outcome }}'
+        }
+
+        It 'reports the SBOM steps'' outcomes: <Case>' -ForEach @(
+            @{ Case = 'passes when every step succeeded'; Write = 'success'; Strength = 'should'; Exit = 0; Expected = 'SBOM' }
+            @{ Case = 'warns, and passes, when a step failed and SUP-009 is a should'; Write = 'failure'; Strength = 'should'; Exit = 0; Expected = "::warning::SUP-009: .*Write the SBOM ended with 'failure'" }
+            @{ Case = 'fails when a step failed and SUP-009 is a must'; Write = 'failure'; Strength = 'must'; Exit = 1; Expected = "Write the SBOM ended with 'failure'" }
+        ) {
+            $made = @($steps | Where-Object { $_['name'] -eq 'SBOM made (SUP-009)' })
+            $made | Should -HaveCount 1
+            # A kit of its own: the strength module, and a strengths file that gives SUP-009 the case's strength.
+            $kit = Join-Path $TestDrive "kit-$(New-Guid)"
+            New-Item -ItemType Directory -Path (Join-Path $kit 'tools') | Out-Null
+            Copy-Item -LiteralPath (Join-Path $root 'tools' 'KitRuleStrength.psm1') -Destination (Join-Path $kit 'tools')
+            @{ 'SUP-009' = @{ strength = $Strength; scope = @('core'); when = @() } } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $kit 'tools' 'rule-strength.json')
+            $script = Join-Path $kit 'step.ps1'
+            Set-Content -LiteralPath $script -Value $made[0]['run'], 'exit $LASTEXITCODE'
+            $env:KIT = $kit; $env:INSTALL = 'success'; $env:WRITE = $Write; $env:UPLOAD = 'success'; $env:GITHUB_WORKSPACE = $kit
+            try { $output = & pwsh -NoProfile -File $script 2>&1 | Out-String }
+            finally { Remove-Item Env:KIT, Env:INSTALL, Env:WRITE, Env:UPLOAD, Env:GITHUB_WORKSPACE -ErrorAction SilentlyContinue }
+
+            $LASTEXITCODE | Should -Be $Exit -Because $output
+            $output | Should -Match $Expected
+        }
+
+        It 'runs every SBOM step only once the solution has projects, and on Linux only without UI projects' -Tag 'SUP-009' {
             $sbomSteps = @($steps | Where-Object { "$($_['run'])" -match 'CycloneDX' -or "$($_['uses'])" -like 'actions/upload-artifact@*' })
 
-            $sbomSteps | Should -HaveCount 3
+            # Install, write, upload, and the step that reports their outcomes (SUP-009).
+            $sbomSteps | Should -HaveCount 4
             foreach ($step in $sbomSteps) { $step['if'] | Should -Be "steps.projects.outputs.count != '0' && steps.projects.outputs.ui == '0'" }
         }
 
-        It 'uploads the SBOM it wrote as the "sbom" artifact, failing when it''s missing' {
+        # An artifact name is unique within a run, and the kit's CI runs this workflow once for the kit and once for each
+        # fresh app (ADR-0095), so a fresh app's SBOM is named after its bundle; an app's stays "sbom".
+        It 'uploads the SBOM it wrote as the "sbom" artifact (or "sbom-<bundle>" for a fresh app), failing when it''s missing' -Tag 'SUP-009' {
             $upload = @($steps | Where-Object { "$($_['uses'])" -like 'actions/upload-artifact@*' })
             $output = [regex]::Match($sbomRun, '--output "([^"]+)"').Groups[1].Value -replace '\$env:RUNNER_TEMP', '${{ runner.temp }}'
 
             $upload | Should -HaveCount 1
-            $upload[0]['with']['name'] | Should -Be 'sbom'
+            $upload[0]['with']['name'] | Should -Be "`${{ inputs.app-bundle == '' && 'sbom' || format('sbom-{0}', inputs.app-bundle) }}"
             $upload[0]['with']['if-no-files-found'] | Should -Be 'error'
             $output | Should -Not -BeNullOrEmpty
             $upload[0]['with']['path'] | Should -Be "$output/sbom.cdx.json"
@@ -673,8 +735,13 @@ Describe 'Shared CI for app repos' {
             $test[0]['shell'] | Should -Be 'pwsh'
             $test[0]['env']['KIT'] | Should -Be '${{ steps.kit.outputs.path }}'
             $test[0]['if'] | Should -Be "steps.projects.outputs.count != '0'"
-            $test[0]['run'] | Should -Be ('& "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP -- ' +
-                'dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura --results-directory "$env:RUNNER_TEMP/test-results"')
+            # ADR-0090 decision 13: each module ignores only its "a test failed" exit code, so a crash still fails here,
+            # and Test-TestReport judges the failed tests from xUnit's reports, one folder per module.
+            $test[0]['run'] | Should -Be (@(('& "$env:KIT/tools/Invoke-WithPlaywrightImage.ps1" -Solution $env:SOLUTION -Pin "$env:GITHUB_WORKSPACE/.config/playwright/Dockerfile" -Share $env:RUNNER_TEMP -- ' +
+                        'dotnet test --solution $env:FILTER --no-build --configuration Release --coverage --coverage-output-format cobertura --results-directory "$env:RUNNER_TEMP/test-results" ' +
+                        '--results-directory-layout per-module --report-xunit-xml -- --ignore-exit-code 2'),
+                    'if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }',
+                    '& "$env:KIT/tools/Test-TestReport.ps1" -Path "$env:RUNNER_TEMP/test-results"', '') -join "`n")
             $names.IndexOf('Test with coverage') | Should -BeGreaterThan $names.IndexOf('Build (zero warnings)')
             $names.IndexOf('Test with coverage') | Should -BeLessThan $names.IndexOf('Coverage gate')
         }
@@ -685,8 +752,13 @@ Describe 'Shared CI for app repos' {
         }
 
         # The step's own text, run as CI runs it (GitHub ends a pwsh step with "exit $LASTEXITCODE"), on a solution
-        # whose one project doesn't use Playwright, with a dotnet that only says it ran.
-        It 'runs the tests on the runner, and passes, for a solution without Playwright tests' {
+        # whose one project doesn't use Playwright, with a dotnet that only says it ran and writes the report it's given.
+        It 'runs the tests on the runner for a solution without Playwright tests, and <Case>' -ForEach @(
+            @{ Case = 'passes when every test passed'; Report = '<test name="T.Passes" result="Pass" />'; Exit = 0; Expected = 'fake dotnet: test --solution' }
+            @{ Case = 'passes, with a warning, when only a should rule''s test failed'; Report = '<test name="T.Token" result="Fail"><traits><trait name="Rule" value="SEC-008" /></traits><failure><message>401</message></failure></test>'; Exit = 0; Expected = '::warning::SEC-008: T\.Token failed: 401' }
+            @{ Case = 'fails when a must rule''s test failed'; Report = '<test name="T.Host" result="Fail"><traits><trait name="Rule" value="SEC-017" /></traits><failure><message>no</message></failure></test>'; Exit = 1; Expected = 'T\.Host failed: no' }
+            @{ Case = 'fails when a test module crashed, whatever the reports say'; Report = '<test name="T.Passes" result="Pass" />'; DotnetExit = 7; Exit = 7; Expected = 'fake dotnet' }
+        ) {
             $test | Should -HaveCount 1
             $dir = Join-Path $TestDrive "no-browser-$(New-Guid)"
             New-Item -ItemType Directory -Force -Path (Join-Path $dir 'src/Api/obj'), (Join-Path $dir 'bin') | Out-Null
@@ -695,18 +767,29 @@ Describe 'Shared CI for app repos' {
             '{ "version": 3, "libraries": { "xunit.v3/4.0.3": { "type": "package" } } }' | Set-Content -LiteralPath (Join-Path $dir 'src/Api/obj/project.assets.json')
             '<Solution><Project Path="src/Api/Api.csproj" /></Solution>' | Set-Content -LiteralPath (Join-Path $dir 'App.slnx')
             $script = Join-Path $dir 'step.ps1'
-            # The script call as CI makes it; only the command after "--" is swapped for one that says it ran, since
-            # there's nothing to test here.
-            $run = $test[0]['run'] -replace ' -- dotnet test --solution .*$', ' -- pwsh -NoProfile -Command "''fake dotnet: test --solution''"'
+            # A dotnet that says it ran, writes one module's xUnit report into the results folder, and exits as asked.
+            $fake = Join-Path $dir 'fake-dotnet.ps1'
+            $exitWith = if ($_['DotnetExit']) { $_['DotnetExit'] } else { 0 }
+            Set-Content -LiteralPath $fake -Value @(
+                "'fake dotnet: test --solution'"
+                '$folder = Join-Path $env:RUNNER_TEMP ''test-results'' ''App.Tests'' ''net10.0_x64'''
+                'New-Item -ItemType Directory -Force -Path $folder | Out-Null'
+                "Set-Content -LiteralPath (Join-Path `$folder 'run.xunit.xml') -Value '<assemblies><assembly name=""App.Tests""><collection>$($Report -replace "'", "''")</collection></assembly></assemblies>'"
+                "exit $exitWith"
+            )
+            # The script call as CI makes it; only the command after "--" is swapped for the fake, since there's
+            # nothing to test here.
+            $run = $test[0]['run'] -replace '(?m) -- dotnet test --solution .*$', " -- pwsh -NoProfile -File ""$fake"""
             $run | Should -Not -Be $test[0]['run']
             Set-Content -LiteralPath $script -Value $run, 'exit $LASTEXITCODE'
-            $env:KIT = $root; $env:SOLUTION = Join-Path $dir 'App.slnx'; $env:FILTER = Join-Path $dir 'App.slnx'
+            $env:KIT = $root; $env:SOLUTION = Join-Path $dir 'App.slnx'; $env:FILTER = Join-Path $dir 'App.slnx'; $env:RUNNER_TEMP = $dir
+            $env:GITHUB_WORKSPACE = $dir
             try { $output = & pwsh -NoProfile -File $script 2>&1 | Out-String }
-            finally { Remove-Item Env:KIT, Env:SOLUTION, Env:FILTER -ErrorAction SilentlyContinue }
+            finally { Remove-Item Env:KIT, Env:SOLUTION, Env:FILTER, Env:RUNNER_TEMP, Env:GITHUB_WORKSPACE -ErrorAction SilentlyContinue }
 
-            $LASTEXITCODE | Should -Be 0 -Because $output
+            $LASTEXITCODE | Should -Be $Exit -Because $output
             $output | Should -Match 'No project uses Playwright'
-            $output | Should -Match 'fake dotnet: test --solution'
+            $output | Should -Match $Expected
         }
     }
 
@@ -869,11 +952,13 @@ Describe 'Shared CI for app repos' {
             $steps = @($secrets['steps'])
 
             $secrets['name'] | Should -Be 'Secret scan (gitleaks)'
-            $steps | Should -HaveCount 2
+            # Between them, the two steps that check an exported app's bundle instead, in the kit's CI only (ADR-0095).
+            $steps | Should -HaveCount 4
             $steps[0]['uses'] | Should -Match '^actions/checkout@[0-9a-f]{40}$'
             $steps[0]['with']['fetch-depth'] | Should -Be 0 -Because 'the scan needs all of HEAD''s history'
             $steps[0]['with']['persist-credentials'] | Should -BeFalse
-            $steps[1]['uses'] | Should -Be '$/.github/actions/secret-scan'
+            @($steps[1..2] | ForEach-Object { $_['if'] }) | Should -Be @("inputs.app-bundle != ''", "inputs.app-bundle != ''")
+            $steps[3]['uses'] | Should -Be '$/.github/actions/secret-scan'
         }
     }
 
@@ -995,6 +1080,181 @@ Describe 'Shared CI for app repos' {
             $step.Count | Should -Be 1
             $step[0]['run'] | Should -Match 'Test-SafeMigrations\.ps1"? -Path \$env:GITHUB_WORKSPACE'
             $step[0].ContainsKey('if') | Should -BeFalse
+        }
+    }
+
+    # The fresh-app jobs call the shared workflows directly (ADR-0095), so the app's own callers are checked here: a
+    # required input a template left out would fail every app's CI, while the kit's stayed green.
+    It 'passes every required input of each shared workflow an app''s template workflow calls' {
+        $callers = @(Get-ChildItem -LiteralPath (Join-Path $root 'templates' 'app' '.github' 'workflows') -Filter *.yml)
+        $checked = 0
+        foreach ($caller in $callers) {
+            $yaml = ConvertFrom-Yaml ((Get-Content -Raw -LiteralPath $caller.FullName) -replace '\{\{[A-Za-z]+\}\}', 'X')
+            foreach ($job in $yaml['jobs'].GetEnumerator()) {
+                if ("$($job.Value['uses'])" -notmatch '^DerekFoulk/dotnet-agent-kit/\.github/workflows/([^@]+)@') { continue }
+                $sharedFile = $Matches[1]
+                $shared = (Read-Yaml ".github/workflows/$sharedFile").Yaml
+                $on = if ($shared.ContainsKey('on')) { $shared['on'] } else { $shared[$true] }
+                $inputs = if ($on['workflow_call'] -is [Collections.IDictionary] -and $on['workflow_call'].Contains('inputs')) { $on['workflow_call']['inputs'] } else { @{} }
+                $with = if ($job.Value.Contains('with')) { $job.Value['with'] } else { @{} }
+                foreach ($input in $inputs.GetEnumerator() | Where-Object { $_.Value['required'] }) {
+                    $with.Contains($input.Key) | Should -BeTrue -Because "$($caller.Name)'s $($job.Key) job must pass $sharedFile's required '$($input.Key)'"
+                }
+                $with.Contains('app-bundle') | Should -BeFalse -Because 'app-bundle is the kit CI''s alone'
+                $checked++
+            }
+        }
+        $checked | Should -BeGreaterThan 3
+    }
+
+    # ADR-0095: the step is run here as CI runs it, against real bundles, in a workspace that holds another checkout.
+    Context 'the exported-app action' {
+        BeforeAll {
+            $exported = Read-Yaml '.github/actions/exported-app/action.yml'
+            # @() outside the if: assigning an if's output unrolls a one-step list into the step itself.
+            $steps = @(if ($exported.Yaml.ContainsKey('runs')) { $exported.Yaml['runs']['steps'] })
+            # On Windows, Git's own bash: the one on PATH may be WSL's, with no Linux installed.
+            $bash = if ($IsWindows) { Join-Path (Split-Path (Split-Path (Get-Command git).Source)) 'bin' 'bash.exe' } else { 'bash' }
+
+            function Invoke-ExportedApp([string] $Bundle, [switch] $InWorkspace) {
+                $workspace = Join-Path $TestDrive "workspace-$(New-Guid)"
+                git init -q $workspace
+                git -C $workspace commit -q --allow-empty -m 'chore: the kit'
+                Set-Content -LiteralPath (Join-Path $workspace 'kit-file.txt') -Value 'from the kit'
+                if ($InWorkspace) {
+                    New-Item -ItemType Directory -Path (Join-Path $workspace 'app-bundle') | Out-Null
+                    $Bundle = Copy-Item -LiteralPath $Bundle -Destination (Join-Path $workspace 'app-bundle') -PassThru | ForEach-Object FullName
+                }
+                $script = Join-Path $TestDrive "clone-$(New-Guid).sh"
+                Set-Content -LiteralPath $script -Value ($steps[0]['run'] -replace "`r`n", "`n") -NoNewline
+                try {
+                    $env:GITHUB_WORKSPACE = $workspace -replace '\\', '/'
+                    $env:BUNDLE = $Bundle -replace '\\', '/'
+                    $output = & $bash --noprofile --norc -e -o pipefail $script 2>&1
+                    [pscustomobject]@{ Exit = $LASTEXITCODE; Output = "$output"; Workspace = $workspace }
+                }
+                finally { Remove-Item Env:GITHUB_WORKSPACE, Env:BUNDLE -ErrorAction SilentlyContinue }
+            }
+
+            $app = Join-Path $TestDrive 'app'
+            git init -q -b main $app
+            foreach ($n in 1, 2) { Set-Content -LiteralPath (Join-Path $app 'file.txt') -Value $n; git -C $app add -A; git -C $app commit -q -m "chore: app commit $n" }
+            $bundle = Join-Path $TestDrive 'app.bundle'
+            git -C $app bundle create -q $bundle main
+            git -C $app switch -q -c other
+            $noMain = Join-Path $TestDrive 'no-main.bundle'
+            git -C $app bundle create -q $noMain other
+        }
+
+        It 'is one bash step that uses no other action, reading the bundle''s path from its input' {
+            $exported.Yaml['runs']['using'] | Should -Be 'composite'
+            $steps | Should -HaveCount 1
+            $steps[0]['shell'] | Should -Be 'bash'
+            $steps[0].ContainsKey('uses') | Should -BeFalse
+            $steps[0]['env']['BUNDLE'] | Should -Be '${{ inputs.bundle }}'
+            $exported.Yaml['inputs']['bundle']['required'] | Should -BeTrue
+        }
+
+        It 'replaces the workspace with a clone of the bundle''s main, with its whole history' {
+            $result = Invoke-ExportedApp -Bundle $bundle
+
+            $result.Exit | Should -Be 0 -Because $result.Output
+            Join-Path $result.Workspace 'kit-file.txt' | Should -Not -Exist
+            git -C $result.Workspace rev-parse HEAD | Should -Be (git -C $app rev-parse main)
+            @(git -C $result.Workspace log --format=%s) | Should -Be @('chore: app commit 2', 'chore: app commit 1')
+            git -C $result.Workspace rev-parse --is-shallow-repository | Should -Be 'false'
+        }
+
+        It 'fails, leaving the kit''s checkout alone, when the bundle is missing or has no main' {
+            foreach ($case in @(
+                    @{ Bundle = (Join-Path $TestDrive 'none.bundle'); Error = '::error::No app bundle at' }
+                    @{ Bundle = $noMain; Error = '::error::.*has no main branch' })) {
+                $result = Invoke-ExportedApp -Bundle $case.Bundle
+
+                $result.Exit | Should -Not -Be 0
+                $result.Output | Should -Match $case.Error
+                Join-Path $result.Workspace 'kit-file.txt' | Should -Exist
+            }
+        }
+
+        # Emptying the workspace would delete a bundle downloaded into it, and the clone would fail after the kit's
+        # checkout was gone.
+        It 'refuses a bundle inside the workspace, before emptying it' {
+            $result = Invoke-ExportedApp -Bundle $bundle -InWorkspace
+
+            $result.Exit | Should -Not -Be 0
+            $result.Output | Should -Match '::error::.*outside the workspace'
+            Join-Path $result.Workspace 'kit-file.txt' | Should -Exist
+        }
+    }
+
+    # ADR-0095: with a fresh app's bundle, the pull request steps don't skip: they check the app's own history, which
+    # holds New-KitApp's first commit and the probe's, since the kit's PR range names commits the app doesn't have.
+    Context 'app-checks.reusable.yml with an app bundle' {
+        BeforeAll {
+            $prSteps = @(Get-Steps $app.Yaml | Where-Object { "$($_['run'])" -match 'Test-ConventionalTitle|Test-RedGreenOrder' })
+        }
+
+        It 'runs the title, commit subject and red-to-green checks on the app''s whole history' {
+            $prSteps | Should -HaveCount 3
+            foreach ($step in $prSteps) {
+                $step['if'] | Should -Be "github.event_name == 'pull_request' || inputs.app-bundle != ''"
+            }
+            foreach ($step in @($prSteps | Where-Object { $_['env'].Contains('RANGE') })) {
+                $step['env']['RANGE'] | Should -Be "`${{ inputs.app-bundle != '' && 'HEAD' || format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) }}"
+            }
+            @($prSteps | Where-Object { $_['env'].Contains('RANGE') }) | Should -HaveCount 2
+        }
+
+        It 'checks HEAD''s subject as the title, read from git, never pasted into the script' {
+            $title = @($prSteps | Where-Object { $_['env'].Contains('PR_TITLE') })
+
+            $title | Should -HaveCount 1
+            $title[0]['env']['APP_BUNDLE'] | Should -Be '${{ inputs.app-bundle }}'
+            $title[0]['run'] | Should -Match ([regex]::Escape('if ($env:APP_BUNDLE) { $env:PR_TITLE = git -C $env:GITHUB_WORKSPACE log -1 --format=%s }'))
+            $title[0]['run'] | Should -Not -Match '\$\{\{'
+        }
+    }
+
+    # GAP-049 (ADR-0095): the kit's CI checks a fresh app through these same workflows, which then check the app's git
+    # bundle instead of the kit's checkout. Apps leave the input out, and its steps skip.
+    Context 'app-bundle input of <Name>' -ForEach @(
+        @{ Name = 'dotnet-ci.reusable.yml'; File = '.github/workflows/dotnet-ci.reusable.yml' }
+        @{ Name = 'app-checks.reusable.yml'; File = '.github/workflows/app-checks.reusable.yml' }
+    ) {
+        BeforeAll {
+            $workflow = Read-Yaml $File
+            $on = if ($workflow.Yaml.ContainsKey('on')) { $workflow.Yaml['on'] } elseif ($workflow.Yaml.ContainsKey($true)) { $workflow.Yaml[$true] } else { @{} }
+            $inputs = if ($on['workflow_call'] -is [Collections.IDictionary] -and $on['workflow_call'].Contains('inputs')) { $on['workflow_call']['inputs'] } else { @{} }
+        }
+
+        It 'takes an optional app-bundle, empty unless the kit''s CI names one' {
+            $inputs.Contains('app-bundle') | Should -BeTrue
+            $inputs['app-bundle']['type'] | Should -Be 'string'
+            $inputs['app-bundle']['required'] | Should -BeFalse
+            $inputs['app-bundle']['default'] | Should -Be ''
+            $inputs['app-bundle']['description'] | Should -Match 'ADR-0095'
+        }
+
+        # Right after the checkout, before setup-dotnet reads global.json or any step reads the workspace, and in every
+        # job that checks out, so no job checks the kit while the others check the app.
+        It 'in every job that checks out, downloads the bundle outside the workspace and clones it, right after the checkout' {
+            $jobs = @($workflow.Yaml['jobs'].GetEnumerator() | Where-Object { @($_.Value['steps'] | Where-Object { "$($_['uses'])" -like 'actions/checkout@*' }) })
+            $jobs.Count | Should -BeGreaterThan 0
+            foreach ($job in $jobs) {
+                $steps = @($job.Value['steps'])
+                $at = [array]::FindIndex($steps, [Predicate[object]] { param($s) "$($s['uses'])" -like 'actions/checkout@*' })
+                $download = $steps[$at + 1]
+                $clone = $steps[$at + 2]
+
+                "$($download['uses'])" | Should -Match '^actions/download-artifact@[0-9a-f]{40}$' -Because "$($job.Key) downloads the bundle next"
+                $download['if'] | Should -Be "inputs.app-bundle != ''"
+                $download['with']['name'] | Should -Be '${{ inputs.app-bundle }}'
+                $download['with']['path'] | Should -Be '${{ runner.temp }}/app-bundle' -Because 'the clone empties the workspace'
+                $clone['uses'] | Should -Be '$/.github/actions/exported-app' -Because "$($job.Key) clones it next"
+                $clone['if'] | Should -Be "inputs.app-bundle != ''"
+                $clone['with']['bundle'] | Should -Be '${{ runner.temp }}/app-bundle/app.bundle'
+            }
         }
     }
 }

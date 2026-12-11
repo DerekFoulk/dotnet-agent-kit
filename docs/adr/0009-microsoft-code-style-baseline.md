@@ -41,6 +41,9 @@ Accepted as recommended (owner, 2026-11-01).
 - A repo's `.editorconfig` overrides settings shipped in a package, so the sync step owns it and CI flags local changes.
 - **Update (2026-11-13, rules audit):** "`var` is never used" was stricter than Microsoft's own repos. STY-002 now follows dotnet/runtime: `var` is allowed where the type is named on the right side (`csharp_style_var_when_type_is_apparent = false:none`), and the type is written everywhere else, at warning (owner, 2026-11-12).
 
+- **Update (2026-11-29, ADR-0090 decisions 16 and 17):** the `.editorconfig` is the kit's configuration, started from dotnet/runtime's, and no rule comes from its settings (the owner: "Let the .editorconfig be what it is, don't use any of them as 'rules'"). STY-001 and STY-006 retired; STY-004 keeps the build failing on every setting at warning, as before. `var` follows Microsoft's C# coding conventions instead of dotnet/runtime's settings (STY-002, STY-019).
+- **Open question, after the practice run:** whether style problems should fail the build at all. The owner, 2026-11-29: "I'll need to evaluate this staying based on actual experience, probably. Not sure I made the right call on this or not." Until he decides, `EnforceCodeStyleInBuild` and `TreatWarningsAsErrors` stay as they are.
+
 ## Pillars affected
 
 Operational Excellence: consistent code that agents and people read the same way. Reliability: analyzer rules catch real defects.

@@ -9,7 +9,7 @@ areas:
     sources:
       - "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures, retrieved 2026-11-07"
       - "ADR-0008"
-    rules: [ARC-001, ARC-002, ARC-003, ARC-004, ARC-007, ARC-008, ARC-018, ARC-010, ARC-011, ARC-012, ARC-013, CRF-006, CRF-018, CRF-017, CRF-007, DAT-001, DAT-002]
+    rules: [ARC-020, ARC-004, ARC-018, ARC-010, ARC-011, ARC-012, ARC-025, ARC-021, CRF-018, CRF-017, DAT-001, DAT-002, API-008, ARC-014, ARC-016, ARC-017, ASP-012, BLZ-001, BLZ-007, BLZ-024, BLZ-026, HST-005, MAU-015, MAU-001]
     gaps:
       - id: GAP-039
         gap: "ARC-008 says assemblies marked pure use no randomness, file or network access except through injected abstractions, but nothing says how an assembly is marked pure, and no ban list holds the APIs it may not call (Random, File, the network classes and the rest), so that part of the rule has no check. A BannedSymbols file that only pure assemblies add, proved by a fixture, would make it a gate (rules audit, 2026-11-12). The clock is done: BannedSymbols.txt bans reading it directly in every project (.NET best-practices pass, 2026-11-16). Closed by ADR-0080: a project sets PureAssembly in its .csproj, Directory.Build.props then adds BannedSymbols.Pure.txt (randomness, file, network, environment and process access), each family has a failing fixture in tools/tests/BuildConfig.Tests.ps1, and the sample's Bookmarks.Domain is marked pure."
@@ -18,7 +18,7 @@ areas:
         gap: "No architecture rules for MAUI and desktop apps yet: ARC-001 covers web apps only. Closed by ADR-0059: ARC-010 and ARC-011 (proposed), a UI build job on Windows and macOS in the shared .NET CI, and the coverage gate's exemption for UI projects."
         status: closed
       - id: GAP-026
-        gap: "Nightly mutation testing (mutation.reusable.yml) and the Dependabot lock-file refresh (dependabot-lockfiles.yml) run on Linux against the whole solution, so they can't build one with MAUI or desktop projects; they need the solution filter the .NET CI uses, or a Windows runner for the lock files (ADR-0059)."
+        gap: "Nightly mutation testing (mutation.reusable.yml) and the Dependabot lock-file refresh (dependabot-lockfiles.reusable.yml, which apps call too) run on Linux against the whole solution, so they can't build one with MAUI or desktop projects; they need the solution filter the .NET CI uses, or a Windows runner for the lock files (ADR-0059)."
         status: proposed
         needs: "a CI change"
       - id: GAP-028
@@ -40,7 +40,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/architectural-principles, retrieved 2026-11-10"
       - "ADR-0043"
       - "ADR-0050"
-    rules: [CRF-001, CRF-002, CRF-003, CRF-015, CRF-004, CRF-005, CRF-016, CRF-006, CRF-018, CRF-017, CRF-007, CRF-008, CRF-009, CRF-010, CRF-019, CRF-011, CRF-012, CRF-013, CRF-020, CRF-014, CRF-021]
+    rules: [CRF-001, CRF-022, CRF-002, CRF-023, CRF-003, CRF-015, CRF-004, CRF-005, CRF-016, CRF-018, CRF-017, CRF-010, CRF-019, CRF-011, CRF-012, CRF-020, CRF-014]
     gaps:
       - id: GAP-019
         gap: "No tool checks nesting depth, statements per method, file length or class cohesion (LCOM4); CRF-008 leaves them to the reviewer agent. Closed by ADR-0050: tools/Test-CodeShape.ps1 runs the kit's Kit.CodeShape tool in dotnet-ci.reusable.yml, and CRF-011 (proposed) states them as limits; ADR-0071 adds members per type and public types per file."
@@ -60,10 +60,10 @@ areas:
       - "https://martinfowler.com/bliki/Yagni.html, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/dotnet/architecture/modern-web-apps-azure/common-web-application-architectures, retrieved 2026-11-11"
       - "https://learn.microsoft.com/en-us/azure/well-architected/reliability/simplify, retrieved 2026-11-11"
-    rules: [CRF-004, ARC-009]
+    rules: [CRF-004, ARC-009, ARC-019, ARC-023]
     gaps:
       - id: GAP-002
-        gap: "No rule says how much structure a small app should get, so an agent can build every layer for a tiny app. Closed by ADR-0052: ARC-009 (proposed) sizes an app's modules, projects and patterns to its requirements, and the shared .NET CI runs Test-EmptyProjects.ps1, which fails a C# project with no code of its own, or one that keeps the class library template's empty Class1."
+        gap: "No rule says how much structure a small app should get, so an agent can build every layer for a tiny app. Closed by ADR-0052: ARC-009 sizes an app's modules, projects and patterns to its requirements, and the shared .NET CI runs Test-EmptyProjects.ps1, which reports a C# project with no code of its own, or one that keeps the class library template's empty Class1: a failure, since ARC-009 is a must (owner, 2026-11-25; ADR-0089, ADR-0090)."
         status: closed
   - id: code
     name: Code
@@ -73,7 +73,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/quality-rules/ca2016, retrieved 2026-11-07"
       - "ADR-0009"
-    rules: [STY-001, STY-002, STY-003, STY-004, STY-005, STY-013, STY-006, STY-007, STY-014, STY-008, STY-018, STY-015, STY-009, STY-010, STY-016, STY-011, STY-017, STY-012, CRF-008, CRF-010, CRF-019]
+    rules: [STY-002, STY-019, STY-004, STY-024, STY-005, STY-025, STY-013, STY-007, STY-018, STY-010, STY-017, STY-012, CRF-010, CRF-019, ASP-001, ASP-016, BLZ-002, BLZ-003, BLZ-006, CS-002, CS-003, CS-004, CS-005, CS-006, CS-007, CS-008, CS-009, CS-010, CS-011, CS-014, CS-015, CS-016, CS-017, CS-018, CS-019, CS-020, CS-021, CS-025, STY-022]
     gaps:
       - id: GAP-021
         gap: "CA1014 (mark assemblies CLS-compliant), a rule latest-all leaves off, is still off, though STY-003 says every rule is on. Declaring CLS compliance makes the compiler check it, and the sample then breaks it in 48 places; whether apps should declare it is a decision of its own. Microsoft's code analysis overview (https://learn.microsoft.com/en-us/dotnet/fundamentals/code-analysis/overview) says the eleven rules it lists as left off by latest-all, CA1014 among them, might be deprecated in a future version. Closed by ADR-0049, which found the 48 counted each diagnostic twice (24 places then, 32 by the time it was decided): CA1014 is on, and Directory.Build.props declares every assembly not CLS-compliant, as Microsoft's CA1014 page advises for an assembly that isn't meant to be; a library published for other .NET languages declares CLSCompliant(true) instead."
@@ -90,7 +90,7 @@ areas:
       - "https://learn.microsoft.com/en-us/dotnet/core/testing/unit-testing-best-practices, retrieved 2026-11-07"
       - "ADR-0003"
       - "ADR-0018"
-    rules: [TST-001, TST-002, TST-003, TST-004, TST-005, TST-006, TST-007, TST-010, TST-011, GIT-005, DAT-005]
+    rules: [TST-001, TST-002, TST-003, TST-004, TST-005, TST-007, TST-010, TST-013, GIT-005, DAT-005, DAT-012, DAT-024, TST-012]
     gaps:
       - id: GAP-003
         gap: "Mutation testing (Stryker, TST-004's 85% score) isn't run yet; it's planned as a nightly job after v0.1. Closed by ADR-0039: a shared nightly Stryker.NET workflow for the kit and every app, failing below 85%."
@@ -101,31 +101,33 @@ areas:
         status: closed
         needs: "packages and a CI change"
       - id: GAP-025
-        gap: "The sample app still uses SQLite with EnsureCreated, so nothing proves DAT-002 (migrations) or DAT-005 (tests on the production engine) end to end: it should move to SQL Server with EF Core migrations, and test with Testcontainers. Initialize-DevMachine.ps1 should then report whether Docker is running, which local tests will need."
-        status: proposed
+        gap: "The sample app still uses SQLite with EnsureCreated, so nothing proves DAT-002 (migrations) or DAT-005 (tests on the production engine) end to end: it should move to SQL Server with EF Core migrations, and test with Testcontainers. Initialize-DevMachine.ps1 should then report whether Docker is running, which local tests will need. Closed by ADR-0098: the sample runs on SQL Server with EF Core migrations and a HasPendingModelChanges test; its integration and functional tests run on SQL Server in a container (Testcontainers.MsSql), skipped locally without Docker and failed in CI; the load test applies the migrations first; and Initialize-DevMachine.ps1 reports whether Docker is running."
+        status: closed
         needs: "packages (EF Core SQL Server, Testcontainers.MsSql), Docker for local tests"
       - id: GAP-037
-        gap: "Some rules are gated only by the kit's sample, so in an app they're advisory: parts a shared check could still take on, with a hook in the app's part of AppHost. The OpenAPI document's checks: API-002's declared errors as Problem Details, API-003's snapshot and SEC-013's schemas. SEC-008's token rejections that need no app key, and its bearer scheme in the document. A second host, such as a web UI beside an API, which the host checks don't start. Narrowed by ADR-0081's update of 2026-11-16: the architecture tests (part 1) and tools/AppTests/Functional's host checks, compiled into every *.FunctionalTests project, gate ARC-001, ARC-003, CRF-006, CRF-007, CRF-021 (CRF-014 on that date, before the owner's tightening of it moved to CRF-021), SEC-013's endpoint part, API-002, API-003, CRF-013, OPS-001, OPS-002, OPS-003, OPS-005, SEC-007 and SEC-011 in apps. The app's own behavior (API-004, API-006, API-007, SEC-009, SEC-010, OPS-006), SEC-011's rate limit and /health's database check stay with the app's own tests by design; TST-003 is GAP-027's and UI-001 is UI-002's."
-        status: proposed
-        needs: "shared checks of the OpenAPI document and of SEC-008's key-free token rejections, and a second host in the app's AppHost part (ADR-0081)"
+        gap: "Some rules are gated only by the kit's sample, so in an app they're advisory: parts a shared check could still take on, with a hook in the app's part of AppHost. The OpenAPI document's checks: API-002's declared errors as Problem Details, API-003's snapshot and SEC-013's schemas. SEC-008's token rejections that need no app key, and its bearer scheme in the document. A second host, such as a web UI beside an API, which the host checks don't start. Narrowed by ADR-0081's update of 2026-11-16: the architecture tests (part 1) and tools/AppTests/Functional's host checks, compiled into every *.FunctionalTests project, gate ARC-001, ARC-003, CRF-006, CRF-007, CRF-021 (CRF-014 on that date, before the owner's tightening of it moved to CRF-021), SEC-013's endpoint part, API-002, API-003, CRF-013, OPS-001, OPS-002, OPS-003, OPS-005, SEC-011 and SEC-017 in apps. The app's own behavior (API-004, API-006, API-007, SEC-009, SEC-010, OPS-006), SEC-011's rate limit and /health's database check stay with the app's own tests by design; TST-003 is GAP-027's and UI-001 is UI-002's. Closed by ADR-0081's update of 2026-11-25: the app's part of AppHost lists every host (an API, a web UI beside it), and each shared check runs once for each; for each host that serves an HTTP API, OpenApiTests compares the document with Contract/<host>/openapi-v1.json (API-003), OpenApiDocumentTests checks its declared errors are Problem Details (API-002) and its Bearer scheme on every protected operation (SEC-008), ContractTypeTests checks every endpoint's types are Contracts types or .NET's own (SEC-013), and TokenTests sends no token, an unsigned one, a changed one and one signed with a new key, made from the host's own token, and expects a 401 Problem (SEC-008). Tokens only the app's key can sign (expired, another issuer or audience) stay with the app's own tests by design."
+        status: closed
       - id: GAP-027
-        gap: "No check enforces TST-003's test matrix in an app: a production project without its test projects goes unnoticed until review. TST-003's enforcement plans the check; it waits for ARC-009 (ADR-0052), which settles which projects an app has, to be accepted."
+        gap: "No check enforces TST-003's test matrix in an app: a production project without its test projects goes unnoticed until review. TST-003's enforcement plans the check; it waits for ARC-009 (ADR-0052), which settles which projects an app has, to be accepted. Closed by ADR-0099 (2026-11-28), after ARC-009's acceptance (owner, 2026-11-25): tools/Test-TestMatrix.ps1, which dotnet-ci.reusable.yml runs for the kit and every app, reads each production project's part from its name's last segment, as the shared architecture tests do, and a web UI from its own Razor files, and fails when the solution lacks the test projects that part needs: <name>.Tests for a .Domain, an .Application and a project of no part; a *.FunctionalTests for an .Application, .Api, .Presentation, .Contracts or .ServiceDefaults; a *.IntegrationTests for an .Infrastructure; a *.E2E.Tests for a web UI; and a *.Architecture.Tests for a solution with layers. An Aspire .AppHost needs none of its own. A web UI host's FunctionalTests is GAP-052's."
+        status: closed
+      - id: GAP-052
+        gap: "TST-003's test matrix check (ADR-0099) doesn't require a FunctionalTests project for a web UI host, though the brief's matrix asks for one per host and the shared host checks run on a web UI host too (ADR-0081's update of 2026-11-25): the kit's blazor reference app, fixtures/WebUi, which the blazor fresh-app job uses as its probe, has none, so a blazor-only app's host checks (OPS-001, OPS-002, OPS-003, OPS-005, SEC-011, API-002, CRF-013) don't run. The shared host checks skip the token checks for a host that signs nobody in since PR 153 (AppHost's SignsUsersIn), which is what a fixture FunctionalTests project needed."
         status: proposed
-        needs: "a kit check and a CI change"
+        needs: "a FunctionalTests project for fixtures/WebUi's host, unblocked by PR 153; then a change to tools/Test-TestMatrix.ps1 that requires one for a web UI host"
       - id: GAP-047
-        gap: "When a project uses Playwright, the shared CI runs every test project inside the Playwright image (ADR-0061's update of 2026-11-16), so an app with a web UI and a database (Testcontainers by default, DAT-002) runs its Testcontainers tests there. The container shares the runner's Docker socket and network and sets TESTCONTAINERS_HOST_OVERRIDE=localhost, but no kit test starts a container inside the image, so nothing proves it works. Closed by ADR-0061's second update of 2026-11-16: the web UI fixture's E2E project, which uses Playwright, has ContainerTests, which starts Testcontainers' helloworld image, pinned by tag and digest, and reads its port through IHttpClientFactory; CI runs it inside the Playwright image, so it proves the socket, the resource reaper and the localhost override there."
+        gap: "When a project uses Playwright, the shared CI runs every test project inside the Playwright image (ADR-0061's update of 2026-11-16), so an app with a web UI and a database (Testcontainers by default, DAT-002) runs its Testcontainers tests there. The container shares the runner's Docker socket and network and sets TESTCONTAINERS_HOST_OVERRIDE=localhost, but no kit test starts a container inside the image, so nothing proves it works. Closed by ADR-0061's second update of 2026-11-16: the web UI fixture's E2E project, which uses Playwright, has ContainerTests, which starts Testcontainers' helloworld image, pinned by tag and digest, and reads its port through IHttpClientFactory; CI runs it inside the Playwright image, so it proves the socket, the resource reaper and the localhost override there. (ADR-0061's update of 2026-11-30 moves the container to Docker's own network and drops the override; the test still proves Testcontainers there.)"
         status: closed
       - id: GAP-049
-        gap: "No check proves the kit's output: CI should generate a fresh app of each supported type from the kit (Export-KitApp, no GitHub repo), build it, and run every gate, its secret scan included (a quote the kit skips only by a `.gitleaksignore` fingerprint would still fail an app's scan, ADR-0024), so a kit change that would produce an app failing its own rules fails the kit's CI first. Today only the sample app is tested this way."
+        gap: "No check proves the kit's output: CI should generate a fresh app of each supported type from the kit (Export-KitApp, no GitHub repo), build it, and run every gate, its secret scan included (a quote the kit skips only by a `.gitleaksignore` fingerprint would still fail an app's scan, ADR-0024), so a kit change that would produce an app failing its own rules fails the kit's CI first. Narrowed by ADR-0095: the kit's CI exports a fresh web-api app and a fresh blazor app with tools/New-FreshApp.ps1, each with the kit's own reference app of its type as its probe (the sample, and the web UI fixture), and runs an app's three required checks on each through the shared workflows' app-bundle input; the jobs aren't required, but a red one blocks a merge. Open for the maui leg: it needs the Windows and macOS jobs proven first (GAP-028), and the owner put MAUI after the practice run."
         status: proposed
-        needs: "a CI job that exports and checks an app of each supported type (web-api, blazor, maui)"
+        needs: "the maui leg: a MAUI probe and its fresh-app jobs on Windows and macOS, after GAP-028"
   - id: security
     name: Security
     perfect: "A threat model for anything touching data or sign-in; authentication and authorization by default; validated input; no secrets in code; dependencies, code and history all scanned."
     sources:
       - "https://asvs.owasp.org/, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/azure/well-architected/security/, retrieved 2026-11-07"
-    rules: [SEC-001, SEC-016, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-007, SEC-008, SEC-009, SEC-010, SEC-011, SEC-021, SEC-012, SEC-022, SEC-013, SEC-023, SEC-014, SEC-024, SEC-015, SEC-025, ARC-006, DAT-010]
+    rules: [SEC-001, SEC-016, SEC-003, SEC-017, SEC-008, SEC-009, SEC-010, SEC-021, SEC-022, SEC-023, SEC-024, SEC-025, DAT-010, ASP-002, ASP-004, ASP-005, ASP-006, ASP-007, ASP-009, ASP-010, ASP-011, ASP-015, ASP-018, ASP-021, ASP-023, BLZ-009, BLZ-011, BLZ-012, BLZ-013, BLZ-014, BLZ-016, BLZ-019, BLZ-021, CS-024, CS-030, CS-031, CS-032, MAU-012, MAU-013, OPS-013, OPS-017, SEC-018, SEC-019, SEC-020, SEC-027, SEC-028, SEC-029, SEC-030]
     gaps:
       - id: GAP-040
         gap: "SEC-005 (no package that isn't free for commercial use, in a commercial repo) has no check: nothing reads each package's license expression from its .nuspec and compares it with an allowlist (rules audit, 2026-11-12). Closed by ADR-0079: the shared .NET CI runs tools/Test-PackageLicenses.ps1, which reads every locked package's license from its .nuspec (an SPDX expression, or a license file or URL that a package entry must pin) against tools/package-licenses.json and the repo's .config/package-licenses.json, where a repo marks itself commercial; there, FluentAssertions 8 fails, naming AwesomeAssertions."
@@ -152,7 +154,7 @@ areas:
       - "https://learn.microsoft.com/en-us/azure/well-architected/reliability/, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/dotnet/core/resilience/http-resilience, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/health-checks, retrieved 2026-11-07"
-    rules: [ARC-006, OPS-002, OPS-010, OPS-003, OPS-008, OPS-005, OPS-009, OPS-006, DAT-003, DAT-004, DAT-007, DAT-015, DAT-008, DAT-016]
+    rules: [OPS-010, OPS-008, OPS-009, DAT-003, DAT-004, DAT-015, DAT-016, ASP-008, ASP-019, ASP-020, ASP-024, BLZ-005, BLZ-010, BLZ-018, BLZ-020, CS-001, CS-013, CS-022, CS-026, CS-027, CS-038, HST-001, HST-002, HST-004, MAU-007, MAU-008, MAU-011, MAU-014, NET-002, OPS-016, DAT-020, DAT-021, BLZ-017]
     gaps:
       - id: GAP-007
         gap: "No service defaults: apps don't get health checks or HTTP resilience (timeouts and retries) from the kit. Closed by ADR-0037: the sample's ServiceDefaults project and OPS-002, OPS-003 (accepted 2026-11-09)."
@@ -162,7 +164,7 @@ areas:
         gap: "No rule for safe database migrations (backward-compatible steps, tested before deploy). Closed by ADR-0054: DAT-003 to DAT-005 (proposed) in docs/standards/data.md, and the shared app checks run Test-SafeMigrations.ps1 on every migration; ADR-0053 adds the database guide."
         status: closed
       - id: GAP-030
-        gap: "Test-SafeMigrations.ps1 checks every EF Core migration in an app, but DAT-003 exempts a database on the user's device, such as a MAUI app's SQLite file: a MAUI app's ordinary migration that drops or renames a column fails the app checks, with advice (expand, then contract) that doesn't fit a single-version device database (ADR-0059)."
+        gap: "Test-SafeMigrations.ps1 checks every EF Core migration in an app, but DAT-003 exempts a database on the user's device, such as a MAUI app's SQLite file: a MAUI app's ordinary migration that drops or renames a column is reported by the app checks (a warning while DAT-003 is a should, and skipped in an app whose profile answers has-server-database=no or names only maui; ADR-0089, ADR-0090), with advice (expand, then contract) that doesn't fit a single-version device database (ADR-0059)."
         status: proposed
         needs: "a change to the safe-migrations check"
   - id: observability
@@ -171,7 +173,7 @@ areas:
     sources:
       - "https://learn.microsoft.com/en-us/dotnet/core/diagnostics/observability-with-otel, retrieved 2026-11-07"
       - "https://aspire.dev/get-started/csharp-service-defaults/, retrieved 2026-11-07"
-    rules: [ARC-006, OPS-001]
+    rules: [ASP-003, HST-003]
     gaps:
       - id: GAP-043
         gap: "No service level objectives or alerts: an app sends telemetry (OPS-001) but nothing says what good service is (an availability and latency objective) or who is told when it's missed. They belong with the deployment pipeline and its hosting (GAP-015) (rules audit, 2026-11-12)."
@@ -189,7 +191,7 @@ areas:
       - "https://www.rfc-editor.org/rfc/rfc9457, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/aspnet/core/grpc/comparison, retrieved 2026-11-07"
       - "owner, 2026-11-06"
-    rules: [API-001, API-002, API-010, API-003, API-009, API-004, API-011, API-005, API-006, API-007, API-013]
+    rules: [API-001, API-010, API-009, API-011, API-005, API-006, API-007, API-012, API-014, API-015]
     gaps:
       - id: GAP-010
         gap: "No guidance on choosing an API style: when HTTP APIs, gRPC, SignalR or GraphQL fit. Closed by ADR-0038: API-001 (proposed) and the plan-checklist skill."
@@ -204,7 +206,7 @@ areas:
       - "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/, retrieved 2026-11-07"
       - "https://benchmarkdotnet.org/, retrieved 2026-11-07"
       - "https://learn.microsoft.com/aspnet/core/test/load-tests?view=aspnetcore-10.0, retrieved 2026-11-12"
-    rules: [ARC-006, TST-009, DAT-009, OPS-007, OPS-011]
+    rules: [TST-009, DAT-009, OPS-007, ASP-017, BLZ-004, BLZ-008, BLZ-022, BLZ-023, CS-012, CS-023, CS-028, CS-029, CS-033, CS-039, DAT-022, DAT-023, MAU-002, MAU-004, MAU-006, MAU-009, MAU-010, MAU-016, OPS-015]
     gaps:
       - id: GAP-012
         gap: "No benchmarks or performance budgets for hot paths, and no load tests. ADR-0057 chose the load-testing tools (Locust by default, in GitHub Actions). Closed by ADR-0062: BenchmarkDotNet benchmarks and a Locust load test, each against a budget in the repo, run by the shared performance workflow off the required path (TST-009, proposed), proven on the sample. A load test of a deployed app waits for GAP-015."
@@ -216,7 +218,7 @@ areas:
       - "https://learn.microsoft.com/en-us/nuget/concepts/security-best-practices, retrieved 2026-11-07"
       - "https://slsa.dev/, retrieved 2026-11-07"
       - "ADR-0020"
-    rules: [SUP-001, SUP-002, SUP-003, SUP-013, SUP-004, SUP-014, SUP-005, SUP-006, SUP-007, SUP-015, SUP-008, SUP-009, SUP-010, SUP-011, SUP-012, SUP-018]
+    rules: [SUP-013, SUP-014, SUP-005, SUP-006, SUP-015, SUP-008, SUP-009, SUP-010, SUP-011, SUP-018, SUP-019, SUP-016, SUP-017, CS-034, CS-035, CS-036]
     gaps:
       - id: GAP-013
         gap: "No SBOM is produced for an app's build. Closed by ADR-0055: the shared .NET CI writes a CycloneDX SBOM of each build's shipped projects, leaving out the projects MSBuild marks as tests, and uploads it as the 'sbom' artifact (SUP-009, proposed)."
@@ -240,6 +242,10 @@ areas:
       - id: GAP-038
         gap: "Nothing notices nuget.org rotating its repository certificate before a restore fails: SUP-012's trust policy lists the certificates nuget.org's service index announced on 2026-11-13, and a package signed with a new one fails NU3004 in the kit and every app until someone runs dotnet nuget trust sync nuget.org (ADR-0066). A scheduled check that compares nuget.config with the service index, and opens a PR or issue when they differ, would catch it first. Closed by ADR-0066's update of 2026-11-16: nuget-trust.yml runs tools/Test-NuGetTrustedSigners.ps1 daily and opens an issue when nuget.config's certificates differ from the ones the service index announces."
         status: closed
+      - id: GAP-050
+        gap: "Nothing covers packaging a NuGet package well, which the kit's v0.2.0 move to a dotnet tool will need, and so will any app that ships a library: no rule or check asks for Source Link (debuggers fetch the exact source from the commit), a symbol package (.snupkg) pushed beside it, the package metadata nuget.org shows (license expression, project URL, readme, icon, tags), an author signature, a deterministic, reproducible build (the SDK builds deterministically by default and CI sets ContinuousIntegrationBuild in Directory.Build.props, but nothing checks a packed package), or a reserved nuget.org ID prefix, so nobody else can publish under the kit's names. Sources to read when it's planned: NuGet's package authoring best practices (https://learn.microsoft.com/nuget/create-packages/package-authoring-best-practices: Source Link, metadata, prefix reservation), .NET's library guidance on Source Link and NuGet (https://learn.microsoft.com/dotnet/standard/library-guidance/sourcelink, https://learn.microsoft.com/dotnet/standard/library-guidance/nuget: symbol packages, deterministic builds) and NuGet's package signing pages (author signing). It overlaps ADR-0085's gap note, which lists those library-guidance pages as audited but not re-read. Its trigger is the v0.2.0 dotnet tool; the owner approved recording it (2026-11-25)."
+        status: proposed
+        needs: "rules sourced from those pages, a pack check in CI, an author signing certificate (a paid option: its price is to be checked and listed when this is planned, ARC-012), and the owner's reservation of an ID prefix on nuget.org"
   - id: delivery
     name: Delivery
     perfect: "Every merge builds a release candidate; deploys go to staging, then production, with a tested rollback and no downtime; infrastructure is code."
@@ -247,7 +253,7 @@ areas:
       - "https://dora.dev/, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/, retrieved 2026-11-07"
       - "ADR-0023"
-    rules: [SUP-006, DAT-004, DAT-006]
+    rules: [SUP-006, DAT-004, DAT-006, DAT-011, DAT-013, DAT-014, DAT-017, DAT-018, DAT-019]
     gaps:
       - id: GAP-015
         gap: "No deployment pipeline: ADR-0023 decided on manual promotion to production, but nothing deploys an app yet. When it does, it applies migrations with a bundle before the new version takes traffic (DAT-004), and should run the previous release's tests against the new schema (ADR-0054, Option 4)."
@@ -267,7 +273,7 @@ areas:
     sources:
       - "https://diataxis.fr/, retrieved 2026-11-07"
       - "ADR-0016"
-    rules: [ARC-005, ARC-015, ARC-006, DOD-001, OPS-004]
+    rules: [ARC-015, DOD-001, OPS-004, OPS-012]
     gaps:
       - id: GAP-017
         gap: "No runbooks: nothing says how to operate, recover or roll back an app. Closed by ADR-0047: every app gets docs/runbook.md from a template, a how-to guide for each operating task, and the shared app checks run Test-Runbook.ps1 on it (OPS-004, proposed)."
@@ -279,7 +285,7 @@ areas:
       - "https://www.w3.org/TR/WCAG22/, retrieved 2026-11-07"
       - "https://learn.microsoft.com/en-us/dotnet/architecture/maui/mvvm, retrieved 2026-11-07"
       - "ADR-0008"
-    rules: [ARC-003, ARC-004, ARC-006, UI-001, UI-002]
+    rules: [ARC-004, UI-001, UI-002, UI-003, UI-004, MAU-005, BLZ-025]
     gaps:
       - id: GAP-018
         gap: "No rule requires WCAG 2.2 AA or checks it: only the plan checklist asks about accessibility (ARC-006, the plan-checklist skill). GAP-004 adds the tests. Closed by ADR-0046: UI-001 (proposed) in docs/standards/ui.md, which the plan-checklist skill points at; its automated check waits for GAP-004."
@@ -299,12 +305,14 @@ areas:
       - "ADR-0010"
       - "ADR-0026"
       - "owner, 2026-10-26"
-    rules: [GIT-001, GIT-002, GIT-003, GIT-004, GIT-005, COM-001, COM-002, COM-003, COM-004, COM-005, COM-006, COM-007, DOD-002, DOD-003, DOD-004, DOD-005, DOD-006]
+    rules: [GIT-001, GIT-002, GIT-003, GIT-004, GIT-005, GIT-006, GIT-008, SEC-026, COM-001, COM-002, COM-003, COM-004, COM-005, COM-006, COM-007, COM-009, DOD-002, DOD-003, DOD-005, DOD-007, DOD-008, DOD-009, DOD-010, DOD-011, DOD-012]
     gaps:
       - id: GAP-044
-        gap: "The asks in .claude/settings.json match a command's text, so a quoted or escaped spelling, joined short options such as git push -qf, or a command inside ( ), @( ) or $( ) gets past them (ADR-0075, Known limits). A PreToolUse hook that resolves each command with PowerShell's own parser (and Bash's) before it runs, and asks for what the rules would ask for, would close them; so would Claude Code's sandbox, once it supports the PowerShell tool on Windows."
-        status: proposed
-        needs: "a hook script with Pester tests, a hooks entry in .claude/settings.json, and an ADR"
+        gap: "The asks in .claude/settings.json matched a command's text, so a quoted or escaped spelling, joined short options such as git push -qf, or a command inside ( ), @( ) or $( ) got past them (ADR-0075, Known limits). ADR-0077 closed it with the command guard, a PreToolUse hook that resolved each command before the asks saw it. Closed for good by the owner's decision of 2026-11-30 (ADR-0102): he removed the guard and every allow, ask and deny rule, so there are no asks left to get past. The asks are AGENTS.md's \"Always ask\", which agents follow; GitHub's rulesets still block force-pushing or deleting main and moving a release tag."
+        status: closed
+      - id: GAP-051
+        gap: "The command guard (ADR-0077) didn't resolve a command run from a string (bash -c, pwsh -Command, Invoke-Expression, eval), some Bash array and [[ ]] forms, a variable filled through variable:, or what a file holds when a program reads it for itself (gh pr create --body-file ./.env), and read only the project's ask rules (ADR-0077, Known limits). Closed by the owner's decision of 2026-11-30 (ADR-0102): he removed the guard and every permission rule, after PR 170's attempt to cut the guard's routine asks kept finding holes in round after round, so there's no guard left whose holes to close."
+        status: closed
 ---
 
 # Quality scorecard
@@ -319,61 +327,59 @@ Each area in the front matter above has:
 
 ## The score
 
-`tools/Test-Scorecard.ps1 -Update` writes this table from the rules. A rule counts as **advisory** when every part of its `enforcement` is advisory: only the agents' instructions and code review stand behind it. A rule with any gate part counts as **checked by a tool**, even when another part is advisory or the gate runs only in the kit, so that number is an upper bound (ADR-0063). Proposed rules aren't in force yet, so they're counted apart. A rule can serve more than one area, so the rows add up to more than the overall line, which counts each rule once.
+`tools/Test-Scorecard.ps1 -Update` writes this table from the rules. A rule counts as **advisory** when every part of its `enforcement` is advisory: only the agents' instructions and code review stand behind it. A rule with any gate part counts as **checked by a tool**, even when another part is advisory or the gate runs only in the kit, so that number is an upper bound (ADR-0063). Every rule in force is counted by its strength, must, should or consider (ADR-0090). A rule can serve more than one area, so the rows add up to more than the overall line, which counts each rule once.
 
 <!-- scorecard-table:start -->
-| Area | Rules in force | Checked by a tool | Advisory | Proposed rules | Open gaps |
-|---|---|---|---|---|---|
-| Architecture | 13 | 8 | 5 | 4 | 4 |
-| Craft | 20 | 11 | 9 | 1 | 0 |
-| Proportion | 1 | 0 | 1 | 1 | 0 |
-| Code | 21 | 15 | 6 | 0 | 0 |
-| Tests | 9 | 4 | 5 | 2 | 4 |
-| Security | 19 | 10 | 9 | 4 | 2 |
-| Reliability | 12 | 5 | 7 | 2 | 1 |
-| Observability | 2 | 1 | 1 | 0 | 1 |
-| API design | 8 | 4 | 4 | 3 | 0 |
-| Performance | 4 | 2 | 2 | 1 | 0 |
-| Supply chain and build | 13 | 9 | 4 | 3 | 1 |
-| Delivery | 1 | 1 | 0 | 2 | 3 |
-| Docs and decisions | 4 | 2 | 2 | 1 | 0 |
-| UI and accessibility | 3 | 1 | 2 | 2 | 1 |
-| Process | 17 | 6 | 11 | 0 | 1 |
+| Area | Rules in force | Must | Should | Consider | Checked by a tool | Advisory | Open gaps |
+|---|---|---|---|---|---|---|---|
+| Architecture | 24 | 8 | 16 | 0 | 7 | 17 | 4 |
+| Craft | 17 | 10 | 7 | 0 | 7 | 10 | 0 |
+| Proportion | 4 | 3 | 1 | 0 | 1 | 3 | 0 |
+| Code | 39 | 13 | 26 | 0 | 10 | 29 | 0 |
+| Tests | 13 | 7 | 6 | 0 | 6 | 7 | 2 |
+| Security | 48 | 35 | 13 | 0 | 11 | 37 | 2 |
+| Reliability | 33 | 18 | 14 | 1 | 3 | 30 | 1 |
+| Observability | 2 | 2 | 0 | 0 | 1 | 1 | 1 |
+| API design | 10 | 2 | 8 | 0 | 5 | 5 | 0 |
+| Performance | 23 | 9 | 14 | 0 | 2 | 21 | 0 |
+| Supply chain and build | 16 | 9 | 7 | 0 | 10 | 6 | 2 |
+| Delivery | 9 | 6 | 3 | 0 | 1 | 8 | 3 |
+| Docs and decisions | 4 | 3 | 1 | 0 | 3 | 1 | 0 |
+| UI and accessibility | 7 | 2 | 5 | 0 | 2 | 5 | 1 |
+| Process | 25 | 20 | 5 | 0 | 7 | 18 | 0 |
 
-**Overall:** 130 rules in force, 70 checked by a tool and 60 advisory; 163 proposed; 18 open gaps.
+**Overall:** 265 rules in force (141 must, 123 should, 1 consider), 71 checked by a tool and 194 advisory; 16 open gaps.
 
-| Ruleset | Rules in force | Proposed rules |
-|---|---|---|
-| Core (every app type) | 104 | 64 |
-| ASP.NET Core Web API | 130 | 111 |
-| Blazor Web App | 128 | 132 |
-| .NET MAUI | 104 | 88 |
+| Ruleset | Rules in force | Must | Should | Consider |
+|---|---|---|---|---|
+| Core (every app type) | 153 | 86 | 66 | 1 |
+| ASP.NET Core Web API | 214 | 116 | 97 | 1 |
+| Blazor Web App | 233 | 124 | 108 | 1 |
+| .NET MAUI | 177 | 95 | 81 | 1 |
 
 Open gaps:
 
-- **GAP-026** (Architecture, proposed; needs a CI change): Nightly mutation testing (mutation.reusable.yml) and the Dependabot lock-file refresh (dependabot-lockfiles.yml) run on Linux against the whole solution, so they can't build one with MAUI or desktop projects; they need the solution filter the .NET CI uses, or a Windows runner for the lock files (ADR-0059).
+- **GAP-026** (Architecture, proposed; needs a CI change): Nightly mutation testing (mutation.reusable.yml) and the Dependabot lock-file refresh (dependabot-lockfiles.reusable.yml, which apps call too) run on Linux against the whole solution, so they can't build one with MAUI or desktop projects; they need the solution filter the .NET CI uses, or a Windows runner for the lock files (ADR-0059).
 - **GAP-028** (Architecture, proposed; needs a MAUI workload on the owner's machine to make the fixture's lock files, and a CI change): No MAUI sample or fixture runs the shared CI's Windows and macOS jobs, so they're proven only when the first MAUI app does: the iOS compile on Windows without a Mac, the macOS runner's default Xcode, the runners' Android SDK, and the checks that move to Windows (code shape, duplicate code with PMD's batch launcher, the SBOM) are untested (ADR-0059).
 - **GAP-031** (Architecture, proposed): The new-app intake (ADR-0058) treats a MAUI app like a web app: its hosting card offers only web hosts, with no app-store distribution or its prices, and its UI and functional test kinds default to browser and WebApplicationFactory tools, which don't test a MAUI app (ADR-0059).
 - **GAP-048** (Architecture, proposed; needs per type: rules sourced from its docs/inventory pages, a ruleset ADR and an app-types.yml entry): No rulesets yet for the app types ADR-0084 lists as not supported: WPF, Windows Forms, WinUI 3, Blazor Hybrid, Razor Pages and MVC, and workers and console apps. Their Microsoft Learn pages are inventoried in docs/inventory/, marked as not a supported type yet, and the rules first written for them were removed from docs/standards. Each type needs its rules sourced from its inventory pages (the source-a-rule skill), its own ruleset ADR and an entry in docs/standards/app-types.yml. The owner, 2026-11-18: "We want to be sure to author the rules for the 'unsupported' app types in the future. Please don't let us forget that!"
-- **GAP-025** (Tests, proposed; needs packages (EF Core SQL Server, Testcontainers.MsSql), Docker for local tests): The sample app still uses SQLite with EnsureCreated, so nothing proves DAT-002 (migrations) or DAT-005 (tests on the production engine) end to end: it should move to SQL Server with EF Core migrations, and test with Testcontainers. Initialize-DevMachine.ps1 should then report whether Docker is running, which local tests will need.
-- **GAP-037** (Tests, proposed; needs shared checks of the OpenAPI document and of SEC-008's key-free token rejections, and a second host in the app's AppHost part (ADR-0081)): Some rules are gated only by the kit's sample, so in an app they're advisory: parts a shared check could still take on, with a hook in the app's part of AppHost. The OpenAPI document's checks: API-002's declared errors as Problem Details, API-003's snapshot and SEC-013's schemas. SEC-008's token rejections that need no app key, and its bearer scheme in the document. A second host, such as a web UI beside an API, which the host checks don't start. Narrowed by ADR-0081's update of 2026-11-16: the architecture tests (part 1) and tools/AppTests/Functional's host checks, compiled into every *.FunctionalTests project, gate ARC-001, ARC-003, CRF-006, CRF-007, CRF-021 (CRF-014 on that date, before the owner's tightening of it moved to CRF-021), SEC-013's endpoint part, API-002, API-003, CRF-013, OPS-001, OPS-002, OPS-003, OPS-005, SEC-007 and SEC-011 in apps. The app's own behavior (API-004, API-006, API-007, SEC-009, SEC-010, OPS-006), SEC-011's rate limit and /health's database check stay with the app's own tests by design; TST-003 is GAP-027's and UI-001 is UI-002's.
-- **GAP-027** (Tests, proposed; needs a kit check and a CI change): No check enforces TST-003's test matrix in an app: a production project without its test projects goes unnoticed until review. TST-003's enforcement plans the check; it waits for ARC-009 (ADR-0052), which settles which projects an app has, to be accepted.
-- **GAP-049** (Tests, proposed; needs a CI job that exports and checks an app of each supported type (web-api, blazor, maui)): No check proves the kit's output: CI should generate a fresh app of each supported type from the kit (Export-KitApp, no GitHub repo), build it, and run every gate, its secret scan included (a quote the kit skips only by a `.gitleaksignore` fingerprint would still fail an app's scan, ADR-0024), so a kit change that would produce an app failing its own rules fails the kit's CI first. Today only the sample app is tested this way.
+- **GAP-052** (Tests, proposed; needs a FunctionalTests project for fixtures/WebUi's host, unblocked by PR 153; then a change to tools/Test-TestMatrix.ps1 that requires one for a web UI host): TST-003's test matrix check (ADR-0099) doesn't require a FunctionalTests project for a web UI host, though the brief's matrix asks for one per host and the shared host checks run on a web UI host too (ADR-0081's update of 2026-11-25): the kit's blazor reference app, fixtures/WebUi, which the blazor fresh-app job uses as its probe, has none, so a blazor-only app's host checks (OPS-001, OPS-002, OPS-003, OPS-005, SEC-011, API-002, CRF-013) don't run. The shared host checks skip the token checks for a host that signs nobody in since PR 153 (AppHost's SignsUsersIn), which is what a fixture FunctionalTests project needed.
+- **GAP-049** (Tests, proposed; needs the maui leg: a MAUI probe and its fresh-app jobs on Windows and macOS, after GAP-028): No check proves the kit's output: CI should generate a fresh app of each supported type from the kit (Export-KitApp, no GitHub repo), build it, and run every gate, its secret scan included (a quote the kit skips only by a `.gitleaksignore` fingerprint would still fail an app's scan, ADR-0024), so a kit change that would produce an app failing its own rules fails the kit's CI first. Narrowed by ADR-0095: the kit's CI exports a fresh web-api app and a fresh blazor app with tools/New-FreshApp.ps1, each with the kit's own reference app of its type as its probe (the sample, and the web UI fixture), and runs an app's three required checks on each through the shared workflows' app-bundle input; the jobs aren't required, but a red one blocks a merge. Open for the maui leg: it needs the Windows and macOS jobs proven first (GAP-028), and the owner put MAUI after the practice run.
 - **GAP-041** (Security, proposed; needs a Dockerfile for the sample on a chiseled base image, a Trivy scan in CI, and an ADR): Containers: the brief promised chiseled, non-root images and an image scan (Trivy), but no app builds an image yet. It belongs with the deployment pipeline (GAP-015) (rules audit, 2026-11-12).
 - **GAP-042** (Security, proposed; needs a log-capturing test in the sample, and a deployment that uses Key Vault): SEC-012's first checks a tool can make don't exist yet: that logs hold no secrets or personal data (a test that captures a request's logs and finds neither the token nor the user's data), and that a deployed app reads its secrets from Key Vault with managed identity, which waits for the deployment pipeline (GAP-015) (rules audit, 2026-11-12). Microsoft's logging pages offer redaction (Microsoft.Extensions.Compliance.Redaction, with [LoggerMessage] parameters classified as sensitive) as the way to keep such data out; it would be a new dependency, chosen with the test (.NET best-practices pass, 2026-11-16).
-- **GAP-030** (Reliability, proposed; needs a change to the safe-migrations check): Test-SafeMigrations.ps1 checks every EF Core migration in an app, but DAT-003 exempts a database on the user's device, such as a MAUI app's SQLite file: a MAUI app's ordinary migration that drops or renames a column fails the app checks, with advice (expand, then contract) that doesn't fit a single-version device database (ADR-0059).
+- **GAP-030** (Reliability, proposed; needs a change to the safe-migrations check): Test-SafeMigrations.ps1 checks every EF Core migration in an app, but DAT-003 exempts a database on the user's device, such as a MAUI app's SQLite file: a MAUI app's ordinary migration that drops or renames a column is reported by the app checks (a warning while DAT-003 is a should, and skipped in an app whose profile answers has-server-database=no or names only maui; ADR-0089, ADR-0090), with advice (expand, then contract) that doesn't fit a single-version device database (ADR-0059).
 - **GAP-043** (Observability, proposed; needs an SLO per app in its plan or runbook, and alert rules in its hosting's infrastructure code): No service level objectives or alerts: an app sends telemetry (OPS-001) but nothing says what good service is (an availability and latency objective) or who is told when it's missed. They belong with the deployment pipeline and its hosting (GAP-015) (rules audit, 2026-11-12).
 - **GAP-046** (Supply chain and build, proposed; needs Dependabot's multi-ecosystem groups to put a nuget and a docker update in one PR and leave the nuget entry's other packages out, retested on a scratch repo; then the kit's and the app template's dependabot.yml): Dependabot moves Microsoft.Playwright (nuget) and the Playwright image pin (docker) in separate PRs, and CI fails each until both move, so a person brings the two into one PR by hand (ADR-0061's update of 2026-11-16). Dependabot's multi-ecosystem groups would open one PR for both, but GitHub's page doesn't say what happens to the NuGet entry's packages outside the group's patterns, so adopting it could change every NuGet update. Tested on a scratch repo on 2026-11-16 (ADR-0061's update): a NuGet package outside the group's patterns landed in the group's PR, and the PR's description named a Playwright bump its diff didn't make, so the kit keeps the by-hand step; whether the group joins the two moves wasn't shown. The same test's image PR said Dependabot couldn't apply its cooldown, for lack of a publication date from the registry; the kit's own first image PR got it too (PR 121, opened 2026-11-24, six days after its image was built), so the Playwright image's update waits no cooldown: its version waits for Microsoft.Playwright's, which it must match, but its digest is the one read on the image's first days, so it's re-read when moved onto the package PR (docs/standards/testing.md).
+- **GAP-050** (Supply chain and build, proposed; needs rules sourced from those pages, a pack check in CI, an author signing certificate (a paid option: its price is to be checked and listed when this is planned, ARC-012), and the owner's reservation of an ID prefix on nuget.org): Nothing covers packaging a NuGet package well, which the kit's v0.2.0 move to a dotnet tool will need, and so will any app that ships a library: no rule or check asks for Source Link (debuggers fetch the exact source from the commit), a symbol package (.snupkg) pushed beside it, the package metadata nuget.org shows (license expression, project URL, readme, icon, tags), an author signature, a deterministic, reproducible build (the SDK builds deterministically by default and CI sets ContinuousIntegrationBuild in Directory.Build.props, but nothing checks a packed package), or a reserved nuget.org ID prefix, so nobody else can publish under the kit's names. Sources to read when it's planned: NuGet's package authoring best practices (https://learn.microsoft.com/nuget/create-packages/package-authoring-best-practices: Source Link, metadata, prefix reservation), .NET's library guidance on Source Link and NuGet (https://learn.microsoft.com/dotnet/standard/library-guidance/sourcelink, https://learn.microsoft.com/dotnet/standard/library-guidance/nuget: symbol packages, deterministic builds) and NuGet's package signing pages (author signing). It overlaps ADR-0085's gap note, which lists those library-guidance pages as audited but not re-read. Its trigger is the v0.2.0 dotnet tool; the owner approved recording it (2026-11-25).
 - **GAP-015** (Delivery, proposed; needs cloud resources and cost): No deployment pipeline: ADR-0023 decided on manual promotion to production, but nothing deploys an app yet. When it does, it applies migrations with a bundle before the new version takes traffic (DAT-004), and should run the previous release's tests against the new schema (ADR-0054, Option 4).
 - **GAP-016** (Delivery, proposed; needs cloud resources and cost): No infrastructure as code for an app's cloud resources.
 - **GAP-024** (Delivery, proposed; needs infrastructure as code first (GAP-016)): No check that an app's cloud database keeps its free-tier guard on (DAT-006): the guard is a setting in infrastructure code, which apps don't have yet (GAP-016).
 - **GAP-032** (UI and accessibility, proposed; needs a native UI test tool (an ADR and packages), and CI runners with emulators or devices): No automated UI tests for MAUI or desktop apps: UI-001 and its accessibility checks stay manual there, with each platform's tools, and nothing drives a native UI the way Playwright drives a browser (Appium for MAUI, or a Windows UI Automation driver for desktop). See also GAP-031: the intake offers a MAUI app browser test tools (ADR-0061).
-- **GAP-044** (Process, proposed; needs a hook script with Pester tests, a hooks entry in .claude/settings.json, and an ADR): The asks in .claude/settings.json match a command's text, so a quoted or escaped spelling, joined short options such as git push -qf, or a command inside ( ), @( ) or $( ) gets past them (ADR-0075, Known limits). A PreToolUse hook that resolves each command with PowerShell's own parser (and Bash's) before it runs, and asks for what the rules would ask for, would close them; so would Claude Code's sandbox, once it supports the PowerShell tool on Windows.
 <!-- scorecard-table:end -->
 
 ## Keeping it current
 
-- Every rule in force must be named by at least one area here, or the check fails in CI. A proposed rule can wait until it's accepted.
+- Every rule in force must be named by at least one area here, or the check fails in CI.
 - Closing a gap is its own pull request: it adds or changes rules and marks the gap `closed`. Gaps that need cost or cloud resources wait for the owner's OK in both modes; in review mode, so do gaps that need a package or a CI change (ADR-0035).
 - After changing a rule or an area, run `./tools/Test-Scorecard.ps1 -Update` and commit the table.
 

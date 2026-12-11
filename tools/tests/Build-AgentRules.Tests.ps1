@@ -6,9 +6,9 @@ Describe 'Build-AgentRules.ps1' {
         . (Join-Path $PSScriptRoot '..' 'Build-AgentRules.ps1')
 
         function New-Rule {
-            param([string] $Id, [string] $Statement, [string] $Status = 'accepted', [string[]] $Paths = @('**'), [object] $Scope = 'core')
+            param([string] $Id, [string] $Statement, [string] $Status = 'accepted', [string[]] $Paths = @('**'), [object] $Scope = 'core', [string] $Strength = 'must')
             [ordered]@{
-                id = $Id; statement = $Statement; why = 'Because.'; layer = 'owner'; status = $Status
+                id = $Id; statement = $Statement; why = 'Because.'; layer = 'owner'; status = $Status; strength = $Strength
                 sources = @('owner, 2026-11-01'); enforcement = 'advisory: test'; scope = $Scope; paths = $Paths
             }
         }
@@ -41,8 +41,8 @@ Describe 'Build-AgentRules.ps1' {
 
             $content | Should -Not -Match '^---'
             $content | Should -Match '(?m)^# Git$'
-            $content | Should -Match '(?m)^- GIT-001: Merge with a merge commit\.$'
-            $content | Should -Match '(?m)^- GIT-002: Use GitHub Flow\.$'
+            $content | Should -Match '(?m)^- GIT-001 \(must\): Merge with a merge commit\.$'
+            $content | Should -Match '(?m)^- GIT-002 \(must\): Use GitHub Flow\.$'
         }
 
         It 'writes each path-scoped rule to .claude/rules/TOPIC-ID.md with only its own paths' {
@@ -55,10 +55,10 @@ Describe 'Build-AgentRules.ps1' {
             $second = (Get-File '.claude/rules/code-style-sty-002.md').Content
 
             $first | Should -Match "(?s)^---`npaths:`n  - '\*\*/\*\.cs'`n  - '\.editorconfig'`n---`n"
-            $first | Should -Match '(?m)^- STY-001: Follow the baseline\.$'
+            $first | Should -Match '(?m)^- STY-001 \(must\): Follow the baseline\.$'
             $first | Should -Not -Match 'STY-002'
             $second | Should -Match "(?s)^---`npaths:`n  - '\*\*/\*\.cs'`n---`n"
-            $second | Should -Match '(?m)^- STY-002: Never use var\.$'
+            $second | Should -Match '(?m)^- STY-002 \(must\): Never use var\.$'
             Get-AgentRuleFile -StandardsPath $script:standards | Where-Object Path -EQ '.claude/rules/code-style.md' | Should -BeNullOrEmpty
         }
 
@@ -70,8 +70,8 @@ Describe 'Build-AgentRules.ps1' {
 
             $content = (Get-File '.claude/rules/testing-tst-003.md').Content
 
-            $content | Should -Match '(?m)^- TST-003: Every kind\.$'
-            $content | Should -Match '(?m)^- TST-007: Same paths\.$'
+            $content | Should -Match '(?m)^- TST-003 \(must\): Every kind\.$'
+            $content | Should -Match '(?m)^- TST-007 \(must\): Same paths\.$'
             Get-AgentRuleFile -StandardsPath $script:standards | Where-Object Path -EQ '.claude/rules/testing-tst-007.md' | Should -BeNullOrEmpty
         }
 
@@ -82,8 +82,8 @@ Describe 'Build-AgentRules.ps1' {
             (Get-File '.github/instructions/git-git-009.instructions.md').Content | Should -Match "(?m)^applyTo: 'docs/it''s/\*\*'$"
         }
 
-        It 'leaves out rules that are <Status>, because only accepted rules are in force' -ForEach @(
-            @{ Status = 'proposed' }, @{ Status = 'retired' }
+        It 'leaves out a retired rule, which isn''t in force' -ForEach @(
+            @{ Status = 'retired' }
         ) {
             New-StandardsFile -Topic 'git' -Title 'Git' -Rules @(
                 (New-Rule -Id 'GIT-001' -Statement 'In force.')
@@ -93,8 +93,35 @@ Describe 'Build-AgentRules.ps1' {
             (Get-File '.claude/rules/git.md').Content | Should -Not -Match 'GIT-003'
         }
 
-        It 'writes no file for a topic with no accepted rules' {
-            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @((New-Rule -Id 'GIT-003' -Statement 'Proposed.' -Status 'proposed'))
+        # ADR-0090: every rule in force goes to the agents, should and consider rules too, each line with its strength, so
+        # an agent and the reviewer know how strongly it applies.
+        It 'writes a <Strength> rule with its strength' -ForEach @(@{ Strength = 'should' }, @{ Strength = 'consider' }) {
+            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @((New-Rule -Id 'GIT-004' -Statement 'Advice.' -Strength $Strength))
+
+            (Get-File '.claude/rules/git.md').Content | Should -Match "(?m)^- GIT-004 \($Strength\): Advice\.$"
+        }
+
+        # ADR-0090 decision 17 (the owner, 2026-11-29): the carried-over rules' origins are traced, so the "must for now,
+        # origin not yet traced" label is gone, and every rule is written with its plain strength, whatever records the
+        # owner's approval.
+        It 'writes a must rule as plain must, whether its origin or ratified records the approval, in <Where>' -ForEach @(
+            @{ Where = 'the Claude Code rules'; Path = '.claude/rules/git.md' }
+            @{ Where = 'the Copilot instructions'; Path = '.github/instructions/git.instructions.md' }
+        ) {
+            $traced = New-Rule -Id 'GIT-001' -Statement 'Merge.'
+            $traced['origin'] = @([ordered]@{ part = 'Merge'; by = 'owner'; words = 'Merge.'; said = '2026-11-01, here' })
+            $carried = New-Rule -Id 'GIT-002' -Statement 'Branch.'
+            $carried['ratified'] = 'ADR-0090'
+            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @($traced, $carried)
+
+            $content = (Get-File $Path).Content
+            $content | Should -Match '(?m)^- GIT-001 \(must\): Merge\.$'
+            $content | Should -Match '(?m)^- GIT-002 \(must\): Branch\.$'
+            $content | Should -Not -Match 'origin not yet traced'
+        }
+
+        It 'writes no file for a topic with no rules in force' {
+            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @((New-Rule -Id 'GIT-003' -Statement 'Retired.' -Status 'retired'))
 
             @(Get-AgentRuleFile -StandardsPath $script:standards).Count | Should -Be 0
         }
@@ -124,7 +151,18 @@ Describe 'Build-AgentRules.ps1' {
 
             $filled = Update-RuleBlock -Text $text -StandardsPath $script:standards
 
-            $filled | Should -BeExactly "## Git`n`n$script:open`n- GIT-001: Merge with a merge commit.`n- GIT-003: Never force-push.`n<!-- end rules -->`n`nHand-written note.`n"
+            $filled | Should -BeExactly "## Git`n`n$script:open`n- GIT-001 (must): Merge with a merge commit.`n- GIT-003 (must): Never force-push.`n<!-- end rules -->`n`nHand-written note.`n"
+        }
+
+        # ADR-0090 decision 17: AGENTS.md's blocks write the plain strength too.
+        It 'writes a rule that was carried over by ADR-0090 as plain must' {
+            $carried = New-Rule -Id 'GIT-001' -Statement 'Merge.'
+            $carried['ratified'] = 'ADR-0090'
+            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @($carried)
+
+            $filled = Update-RuleBlock -Text "$script:open`n<!-- end rules -->`n" -StandardsPath $script:standards
+
+            $filled | Should -Match '(?m)^- GIT-001 \(must\): Merge\.$'
         }
 
         # AGENTS.md's "Generated files" note quotes the marker in a sentence; only a marker that starts a line opens a block.
@@ -213,8 +251,8 @@ types:
 
             $content = (Get-AgentRuleFile -StandardsPath $script:standards -AppType 'maui' | Where-Object Path -EQ '.claude/rules/data.md').Content
 
-            $content | Should -Match '(?m)^- DAT-001: Everywhere\.$'
-            $content | Should -Match '(?m)^- DAT-003: MAUI and Blazor\.$'
+            $content | Should -Match '(?m)^- DAT-001 \(must\): Everywhere\.$'
+            $content | Should -Match '(?m)^- DAT-003 \(must\): MAUI and Blazor\.$'
             $content | Should -Not -Match 'DAT-002'
         }
 
@@ -255,6 +293,28 @@ types:
             { Get-AppType -RepoRoot $root -Known 'web-api', 'maui' } | Should -Throw "*silverlight*"
         }
 
+        # ADR-0090 decision 8: an app gets only the rules whose when holds for it; a condition its profile answers
+        # unknown, or doesn't answer, holds.
+        It 'leaves out a rule whose when the app profile answers no, and keeps it when the answer is <Answer>' -ForEach @(
+            @{ Answer = 'yes'; Line = 'Conditions: has-sign-in=yes' }
+            @{ Answer = 'unknown'; Line = 'Conditions: has-sign-in=unknown' }
+            @{ Answer = 'missing'; Line = 'Conditions: has-database=no' }
+        ) {
+            $signIn = New-Rule -Id 'SEC-008' -Statement 'Sign in with OIDC.'
+            $signIn['when'] = @('has-sign-in')
+            New-StandardsFile -Topic 'security' -Title 'Security' -Rules @($signIn)
+            $no = Join-Path $TestDrive "profile-$(New-Guid).md"
+            Set-Content -Path $no -Value "App types: web-api`nConditions: has-sign-in=no`n"
+            $other = Join-Path $TestDrive "profile-$(New-Guid).md"
+            Set-Content -Path $other -Value "App types: web-api`n$Line`n"
+
+            $without = Get-AgentRuleFile -StandardsPath $script:standards -AppProfile (Read-AppProfile -Path $no) | Where-Object Path -EQ '.claude/rules/security.md'
+            $with = (Get-AgentRuleFile -StandardsPath $script:standards -AppProfile (Read-AppProfile -Path $other) | Where-Object Path -EQ '.claude/rules/security.md').Content
+
+            $without | Should -BeNullOrEmpty
+            $with | Should -Match 'SEC-008'
+        }
+
         It 'gives a MAUI app no web-only rule when it builds' {
             Mock Write-Host {}
             $root = Join-Path $TestDrive "repo-$(New-Guid)"
@@ -282,21 +342,33 @@ types:
                 New-StandardsFile -Topic 'data' -Title 'Data' -Rules @(
                     (New-Rule -Id 'DAT-001' -Statement 'Everywhere.')
                     (New-Rule -Id 'DAT-002' -Statement 'Web only.' -Scope @('web-api'))
-                    (New-Rule -Id 'DAT-003' -Statement 'MAUI, proposed.' -Scope @('maui', 'web-api') -Status 'proposed')
+                    (New-Rule -Id 'DAT-003' -Statement 'MAUI, a should.' -Scope @('maui', 'web-api') -Strength 'should')
                     (New-Rule -Id 'DAT-004' -Statement 'Retired.' -Scope @('maui') -Status 'retired')
                 )
             }
         }
 
-        It 'fills a type''s block with every rule naming it, in force or proposed, and leaves the text around it alone' {
+        It 'fills a type''s block with every rule in force naming it, with its strength, and leaves the text around it alone' {
             New-RulesetStandards
             $text = "# ADR`n`n<!-- ruleset: maui -->`nold`n<!-- end ruleset -->`n`nAfter.`n"
 
             $filled = Update-RulesetBlock -Text $text -StandardsPath $script:standards
 
-            $filled | Should -Match '(?m)^- \[DAT-003\]\(\.\./standards/data\.md\) \(proposed\): MAUI, proposed\.$'
+            $filled | Should -Match '(?m)^- \[DAT-003\]\(\.\./standards/data\.md\) \(should\): MAUI, a should\.$'
             $filled | Should -Not -Match 'DAT-001|DAT-002|DAT-004|old'
             $filled | Should -Match '(?m)^After\.$'
+        }
+
+        # ADR-0090 decision 17: the ruleset ADRs write the plain strength too.
+        It 'writes a rule that was carried over by ADR-0090 as plain must, in a ruleset''s block' {
+            New-RulesetStandards
+            $rules = (Read-FrontMatter -Path (Join-Path $script:standards 'data.md'))['rules']
+            foreach ($rule in $rules | Where-Object { $_['id'] -eq 'DAT-001' }) { $rule['ratified'] = 'ADR-0090' }
+            New-StandardsFile -Topic 'data' -Title 'Data' -Rules @($rules)
+
+            $filled = Update-RulesetBlock -Text "<!-- ruleset: core -->`n<!-- end ruleset -->`n" -StandardsPath $script:standards
+
+            $filled | Should -Match '(?m)^- \[DAT-001\]\(\.\./standards/data\.md\) \(must\): Everywhere\.$'
         }
 
         It 'fills the core ruleset''s block with the rules for every type' {
@@ -304,7 +376,7 @@ types:
 
             $filled = Update-RulesetBlock -Text "<!-- ruleset: core -->`n<!-- end ruleset -->`n" -StandardsPath $script:standards
 
-            $filled | Should -Match '(?m)^- \[DAT-001\]\(\.\./standards/data\.md\) \(accepted\): Everywhere\.$'
+            $filled | Should -Match '(?m)^- \[DAT-001\]\(\.\./standards/data\.md\) \(must\): Everywhere\.$'
             $filled | Should -Not -Match 'DAT-002|DAT-003'
         }
 
@@ -364,6 +436,156 @@ types:
             Join-Path $root '.github' 'copilot-instructions.md' | Should -Exist
         }
 
+        # ADR-0090: a gate reads its rule's strength, scope and when, so it fails a must, warns on a should, and skips an
+        # app the rule doesn't apply to.
+        It 'writes every rule''s strength, scope and when to tools/rule-strength.json, sorted by id, and -Check finds it stale' {
+            $root = New-Repo
+            $later = New-Rule -Id 'GIT-002' -Statement 'Later.' -Scope @('web-api', 'blazor')
+            $later['strength'] = 'should'; $later['when'] = @('has-sign-in')
+            $gone = New-Rule -Id 'GIT-003' -Statement 'Gone.' -Status 'retired'
+            $gone.Remove('strength')
+            New-StandardsFile -Topic 'git' -Title 'Git' -Rules @($later, (New-Rule -Id 'GIT-001' -Statement 'Merge.'), $gone)
+            New-StandardsFile -Topic 'architecture' -Title 'Architecture' -Rules @((New-Rule -Id 'ARC-009' -Statement 'No empty projects.'))
+            $path = Join-Path $root 'tools' 'rule-strength.json'
+
+            Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
+
+            $path | Should -Exist
+            $text = Get-Content -Raw -LiteralPath $path
+            $json = $text | ConvertFrom-Json -AsHashtable
+            @($json.Keys) | Should -Be @('ARC-009', 'GIT-001', 'GIT-002', 'GIT-003')
+            $json['GIT-001'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"must","scope":["core"],"when":[]}'
+            $json['GIT-002'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"should","scope":["web-api","blazor"],"when":["has-sign-in"]}'
+            $json['GIT-003'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"retired","scope":["core"],"when":[]}'
+            Set-Content -LiteralPath $path -Value ($text -replace '"should"', '"must"') -NoNewline
+            Invoke-AgentRuleBuild -RepoRoot $root -Check | Should -Be 1
+            Should -Invoke Write-Host -ParameterFilter { "$Object" -match 'out of date: tools/rule-strength\.json' }
+        }
+
+        # ADR-0090 decision 17 (the owner, 2026-11-29): a proposal has no gate, so a check that still reports its ID skips
+        # it with a notice; its entry says so, with the scope it names (core when it names none).
+        It 'writes each proposal in docs/proposals to tools/rule-strength.json with the strength proposal' {
+            $root = New-Repo
+            $proposals = Join-Path $root 'docs' 'proposals'
+            New-Item -ItemType Directory -Path $proposals | Out-Null
+            $frontMatter = ConvertTo-Yaml ([ordered]@{ topic = 'security'; proposals = @(
+                        [ordered]@{ id = 'SEC-001'; statement = 'No secrets in the repo.'; strength = 'must'; origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = '2026-11-01, PR 2' }) }
+                        [ordered]@{ id = 'SEC-011'; statement = 'Cap request bodies.'; strength = 'should'; scope = @('web-api'); origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = '2026-11-01, PR 2' }) }
+                    ) })
+            Set-Content -Path (Join-Path $proposals 'security.md') -Value "---`n$frontMatter---`n`n# Security proposals`n"
+
+            Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
+
+            $json = Get-Content -Raw -LiteralPath (Join-Path $root 'tools' 'rule-strength.json') | ConvertFrom-Json -AsHashtable
+            @($json.Keys) | Should -Be @('GIT-001', 'SEC-001', 'SEC-011')
+            $json['SEC-001'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"proposal","scope":["core"],"when":[]}'
+            $json['SEC-011'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"proposal","scope":["web-api"],"when":[]}'
+            Get-Content -Raw -LiteralPath (Join-Path $root '.claude' 'rules' 'security.md') -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        }
+
+        # A proposal keeps the id of the rule it came from, which leaves docs/standards; one id in both would leave a
+        # check unable to tell whether its finding fails or skips (review round 3 of PR 169).
+        It 'stops when a proposal has the id of a rule' {
+            $root = New-Repo
+            $proposals = Join-Path $root 'docs' 'proposals'
+            New-Item -ItemType Directory -Path $proposals | Out-Null
+            $frontMatter = ConvertTo-Yaml ([ordered]@{ topic = 'git'; proposals = @(
+                        [ordered]@{ id = 'GIT-001'; statement = 'Merge.'; strength = 'must'; origin = @([ordered]@{ part = 'p'; by = 'agent'; proposed = '2026-11-01, PR 2' }) }
+                    ) })
+            Set-Content -Path (Join-Path $proposals 'git.md') -Value "---`n$frontMatter---`n`n# Git proposals`n"
+
+            Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 1
+
+            Should -Invoke Write-Host -ParameterFilter { "$Object" -match 'Proposal GIT-001 has the id of a rule or another proposal' }
+            Join-Path $root 'tools' 'rule-strength.json' | Should -Not -Exist
+        }
+
+        It 'writes a rule''s diagnostics to tools/rule-strength.json when it lists any' {
+            $root = New-Repo
+            $listed = New-Rule -Id 'STY-007' -Statement 'Naming.' -Strength 'should'
+            $listed['diagnostics'] = @('IDE0063', 'IDE0047')
+            New-StandardsFile -Topic 'code-style' -Title 'Code style' -Rules @($listed)
+
+            Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
+
+            $json = Get-Content -Raw -LiteralPath (Join-Path $root 'tools' 'rule-strength.json') | ConvertFrom-Json -AsHashtable
+            $json['STY-007'] | ConvertTo-Json -Compress | Should -BeExactly '{"strength":"should","scope":["core"],"when":[],"diagnostics":["IDE0063","IDE0047"],"layer":"owner"}'
+            $json['GIT-001'].Contains('diagnostics') | Should -BeFalse
+        }
+
+        # ADR-0090 decision 13: a should rule's analyzer findings stay warnings under TreatWarningsAsErrors and CI's
+        # -warnaserror, unless a must rule also lists the ID, since the owner's rules rank above outside authorities.
+        Context 'should rules'' diagnostics in Directory.Build.props' {
+            BeforeAll {
+                $opener = "  <!-- should rules' diagnostics, generated by Build-AgentRules.ps1 from docs/standards (ADR-0090): don't edit -->"
+                $close = "  <!-- end should rules' diagnostics -->"
+
+                function New-DiagnosticsRepo {
+                    param([string] $Props)
+                    $root = New-Repo
+                    $naming = New-Rule -Id 'STY-007' -Statement 'Naming.' -Strength 'should'
+                    $naming['diagnostics'] = @('IDE1006', 'IDE0063', 'CS8602')
+                    $kit = New-Rule -Id 'STY-014' -Statement 'Departures.'
+                    $kit['diagnostics'] = @('IDE1006')
+                    $regex = New-Rule -Id 'CS-023' -Statement 'Regex.' -Strength 'should'
+                    $regex['diagnostics'] = @('SYSLIB1045', 'IDE0063')
+                    New-StandardsFile -Topic 'code-style' -Title 'Code style' -Rules @($naming, $kit, $regex)
+                    if ($null -ne $Props) { Set-Content -LiteralPath (Join-Path $root 'Directory.Build.props') -Value $Props -NoNewline }
+                    $root
+                }
+            }
+
+            It 'fills the block with the IDs only should rules list, sorted, and leaves the rest of the file alone' {
+                $root = New-DiagnosticsRepo -Props "<Project>`n  <!-- before -->`n$opener`n  stale`n$close`n  <!-- after -->`n</Project>`n"
+
+                Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
+
+                $text = (Get-Content -Raw -LiteralPath (Join-Path $root 'Directory.Build.props')) -replace "`r`n", "`n"
+                $text | Should -BeExactly ("<Project>`n  <!-- before -->`n$opener`n  <PropertyGroup>`n" +
+                    "    <WarningsNotAsErrors>`$(WarningsNotAsErrors);CS8602;IDE0063;SYSLIB1045</WarningsNotAsErrors>`n" +
+                    "    <MSBuildWarningsNotAsErrors>`$(MSBuildWarningsNotAsErrors);CS8602;IDE0063;SYSLIB1045</MSBuildWarningsNotAsErrors>`n" +
+                    "  </PropertyGroup>`n$close`n  <!-- after -->`n</Project>`n")
+            }
+
+            It 'writes no property when no should rule lists a diagnostic of its own' {
+                $root = New-Repo
+                Set-Content -LiteralPath (Join-Path $root 'Directory.Build.props') -Value "<Project>`n$opener`n$close`n</Project>`n" -NoNewline
+
+                Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
+
+                $text = (Get-Content -Raw -LiteralPath (Join-Path $root 'Directory.Build.props')) -replace "`r`n", "`n"
+                $text | Should -BeExactly "<Project>`n$opener`n  <!-- No should rule lists a diagnostic of its own. -->`n$close`n</Project>`n"
+            }
+
+            It '-Check finds a stale block' {
+                $root = New-DiagnosticsRepo -Props "<Project>`n$opener`n$close`n</Project>`n"
+
+                Invoke-AgentRuleBuild -RepoRoot $root -Check | Should -Be 1
+
+                Should -Invoke Write-Host -ParameterFilter { "$Object" -match 'out of date: Directory\.Build\.props' }
+            }
+
+            It 'stops on an opener with no end line, and writes nothing' {
+                $root = New-DiagnosticsRepo -Props "<Project>`n$opener`n</Project>`n"
+
+                Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 1
+
+                Should -Invoke Write-Host -ParameterFilter { "$Object" -match "Directory\.Build\.props.*end should rules' diagnostics" }
+                Join-Path $root '.claude' 'rules' 'git.md' | Should -Not -Exist
+            }
+        }
+
+        # An app keeps the kit's scripts in .kit/tools, so the file sits beside them there (ADR-0032).
+        It 'writes the rule strengths to .kit/tools in an app' {
+            $root = New-Repo
+            New-Item -ItemType Directory -Path (Join-Path $root '.kit' 'tools') | Out-Null
+
+            Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
+
+            Join-Path $root '.kit' 'tools' 'rule-strength.json' | Should -Exist
+            Join-Path $root 'tools' 'rule-strength.json' | Should -Not -Exist
+        }
+
         It 'writes the code-review instructions when docs/code-review.md exists, and none when it doesn''t' {
             $root = New-Repo
             Invoke-AgentRuleBuild -RepoRoot $root | Out-Null
@@ -385,9 +607,9 @@ types:
 
             Invoke-AgentRuleBuild -RepoRoot $root | Should -Be 0
 
-            Get-Content -Raw (Join-Path $root 'AGENTS.md') | Should -Match '(?m)^- GIT-001: Merge\.$'
-            Get-Content -Raw (Join-Path $root 'templates' 'app' 'AGENTS.md') | Should -Match '(?m)^- GIT-001: Merge\.$'
-            Get-Content -Raw (Join-Path $root '.github' 'copilot-instructions.md') | Should -Match '(?m)^- GIT-001: Merge\.$'
+            Get-Content -Raw (Join-Path $root 'AGENTS.md') | Should -Match '(?m)^- GIT-001 \(must\): Merge\.$'
+            Get-Content -Raw (Join-Path $root 'templates' 'app' 'AGENTS.md') | Should -Match '(?m)^- GIT-001 \(must\): Merge\.$'
+            Get-Content -Raw (Join-Path $root '.github' 'copilot-instructions.md') | Should -Match '(?m)^- GIT-001 \(must\): Merge\.$'
             Get-Content -Raw (Join-Path $root 'AGENTS.md') | Should -Not -Match 'an old copy'
         }
 
@@ -396,7 +618,7 @@ types:
             $agents = Join-Path $root 'AGENTS.md'
             Set-Content -Path $agents -Value "# Agent instructions`n`n<!-- rules from docs/standards/git.md: generated -->`n- GIT-001: Merge.`n<!-- end rules -->`n" -NoNewline
             Invoke-AgentRuleBuild -RepoRoot $root | Out-Null
-            $stale = (Get-Content -Raw $agents) -replace 'GIT-001: Merge\.', 'GIT-001: An edit by hand.'
+            $stale = (Get-Content -Raw $agents) -replace 'GIT-001 \(must\): Merge\.', 'GIT-001 (must): An edit by hand.'
             Set-Content -Path $agents -Value $stale -NoNewline
 
             Invoke-AgentRuleBuild -RepoRoot $root -Check | Should -Be 1
@@ -565,7 +787,7 @@ types:
             $content = (Get-File '.github/instructions/git.instructions.md').Content
 
             $content | Should -Match "(?s)^---`napplyTo: '\*\*'`n---`n"
-            $content | Should -Match '(?m)^- GIT-001: Merge\.$'
+            $content | Should -Match '(?m)^- GIT-001 \(must\): Merge\.$'
         }
 
         It 'writes path-scoped rules with comma-separated applyTo globs' {

@@ -124,12 +124,13 @@ function Test-SharedPath {
 }
 
 # docker's arguments: run the image with Playwright's recommended --init and --ipc=host (Chromium runs out of shared
-# memory without it), the runner's network and user, the runner's SDK first on PATH, and the folders the command reads
-# and writes shared at the same paths. Tests that start containers of their own (Testcontainers) reach the runner's
-# Docker through its socket; on the runner's network, those containers' ports are on localhost, which
-# TESTCONTAINERS_HOST_OVERRIDE tells Testcontainers, since inside a container it would look for them at a network
-# gateway. With -KeepTestcontainersHost, the runner's own value is passed on instead. The web UI fixture's ContainerTests
-# proves it in the kit's CI (GAP-047).
+# memory without it), the runner's user, the runner's SDK first on PATH, and the folders the command reads and writes
+# shared at the same paths. The container keeps Docker's own network, not the runner's: each container a test starts
+# adds an interface to the runner's network, and Chromium takes that for a network change and fails any request still
+# connecting with net::ERR_NETWORK_CHANGED. Tests that start containers of their own (Testcontainers) reach the runner's
+# Docker through its socket, and Testcontainers finds those containers' ports itself, at the network's gateway; with
+# -KeepTestcontainersHost, the runner's own TESTCONTAINERS_HOST_OVERRIDE is passed on. The web UI fixture's
+# ContainerTests proves both in the kit's CI (GAP-047).
 function Get-PlaywrightContainerArgument {
     param(
         [Parameter(Mandatory)] [string] $Image,
@@ -147,13 +148,13 @@ function Get-PlaywrightContainerArgument {
     foreach ($folder in @($HomePath, $WorkingDirectory) + $Share) {
         if (-not (Test-SharedPath -Path $folder -Shared $shared)) { $shared.Add($folder) }
     }
-    'run', '--rm', '--init', '--ipc=host', '--network', 'host', '--user', $User
+    'run', '--rm', '--init', '--ipc=host', '--user', $User
     if ($DockerSocketGroup) { '--group-add', $DockerSocketGroup, '-v', '/var/run/docker.sock:/var/run/docker.sock' }
     foreach ($folder in $shared) { '-v', "${folder}:${folder}" }
     if (-not (Test-SharedPath -Path $DotnetRoot -Shared $shared)) { '-v', "${DotnetRoot}:${DotnetRoot}:ro" }
     '-w', $WorkingDirectory
     '-e', "HOME=$HomePath", '-e', "DOTNET_ROOT=$DotnetRoot"
-    '-e', $(if ($KeepTestcontainersHost) { 'TESTCONTAINERS_HOST_OVERRIDE' } else { 'TESTCONTAINERS_HOST_OVERRIDE=localhost' })
+    if ($KeepTestcontainersHost) { '-e', 'TESTCONTAINERS_HOST_OVERRIDE' }
     foreach ($name in $script:PassedVariables) { '-e', $name }
     $Image
     $script:SdkFirst

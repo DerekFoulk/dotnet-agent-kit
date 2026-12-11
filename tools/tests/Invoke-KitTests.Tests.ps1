@@ -90,6 +90,70 @@ Describe 'Fixture' {
         Get-Content -LiteralPath (Join-Path $folder 'args.txt') | Should -Contain '-NonInteractive' -Because 'a prompt would hang the run'
     }
 
+    # ADR-0090 decision 13: a kit test that checks the kit against a rule carries the rule's ID as a tag. A failed test
+    # whose rules are all should rules is a warning, so the run passes, and any other failure fails it. Failed still
+    # counts every failure, since Invoke-Mutant reads it: a mutant a should rule's test notices is killed.
+    Context 'a test tagged with rule IDs' {
+        BeforeAll {
+            $strengths = Join-Path $TestDrive 'rule-strength.json'
+            @{
+                'SUP-011' = @{ strength = 'should'; scope = @('core'); when = @() }
+                'SEC-017' = @{ strength = 'must'; scope = @('core'); when = @() }
+            } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $strengths
+
+            # The launcher's result, and what it wrote to the host.
+            function Invoke-Tagged([string] $Body) {
+                $records = @(& $launcher -Path (New-TestFile -Body $Body) -Output None -StrengthPath $strengths 6>&1)
+                [pscustomobject]@{
+                    Result = $records | Where-Object { $_ -isnot [System.Management.Automation.InformationRecord] } | Select-Object -Last 1
+                    Host   = ($records | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } | ForEach-Object { "$_" }) -join "`n"
+                    Exit   = $LASTEXITCODE
+                }
+            }
+        }
+
+        It 'warns, and exits 0, when the only failed test is tagged with should rules, <Case>' -ForEach @(
+            @{ Case = 'on the test'; Body = "Describe 'Fixture' { It 'pins workloads' -Tag 'SUP-011' { 1 | Should -Be 2 }; It 'passes' { 1 | Should -Be 1 } }" }
+            @{ Case = 'on its block'; Body = "Describe 'Fixture' -Tag 'SUP-011' { It 'pins workloads' { 1 | Should -Be 2 }; It 'passes' { 1 | Should -Be 1 } }" }
+        ) {
+            $run = Invoke-Tagged $Body
+
+            $run.Result.Failed | Should -Be 1
+            $run.Result.Warned | Should -Be 1
+            $run.Result.ExitCode | Should -Be 0 -Because $run.Host
+            $run.Exit | Should -Be 0
+            $run.Host | Should -Match '::warning::SUP-011: Fixture\.pins workloads failed'
+        }
+
+        It 'exits 1 when a failed test is tagged with <Case>' -ForEach @(
+            @{ Case = 'a must rule'; Tags = "'SEC-017'" }
+            @{ Case = 'a must rule and a should rule'; Tags = "'SUP-011', 'SEC-017'" }
+            @{ Case = 'an ID the strengths file doesn''t list'; Tags = "'SUP-0110'" }
+        ) {
+            $run = Invoke-Tagged "Describe 'Fixture' { It 'breaks' -Tag $Tags { 1 | Should -Be 2 }; It 'passes' { 1 | Should -Be 1 } }"
+
+            $run.Result.Warned | Should -Be 0
+            $run.Result.ExitCode | Should -Be 1 -Because $run.Host
+            $run.Exit | Should -Be 1
+        }
+
+        # So the kit's CI judges a should rule's failed test the same way (ADR-0090 decision 13).
+        It 'is how the kit''s CI runs its script tests' {
+            Import-Module powershell-yaml
+            $workflow = ConvertFrom-Yaml (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot '..' '..' '.github' 'workflows' 'kit-checks.reusable.yml'))
+            $step = @($workflow['jobs'].Values | ForEach-Object { @($_['steps']) } | Where-Object { $_['name'] -eq 'Script tests (Pester)' })
+
+            $step | Should -HaveCount 1
+            $step[0]['run'] | Should -Be "./tools/Invoke-KitTests.ps1 -Output Detailed`n"
+        }
+
+        It 'reads a tag that isn''t a rule ID, such as Build, as no rule' {
+            $run = Invoke-Tagged "Describe 'Fixture' -Tag 'Build' { It 'breaks' { 1 | Should -Be 2 } }"
+
+            $run.Result.ExitCode | Should -Be 1
+        }
+    }
+
     It 'throws when a path doesn''t exist' {
         { & $launcher -Path (Join-Path $TestDrive "missing-$(New-Guid).Tests.ps1") -Output None } | Should -Throw '*Cannot find path*'
     }

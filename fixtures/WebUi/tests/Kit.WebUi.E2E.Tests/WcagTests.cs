@@ -28,6 +28,7 @@ public sealed class WcagTests
         """;
 
     [Fact]
+    [Trait("Rule", "UI-003")]
     public async Task FindsAFailureOfEachWcagVersionAndLevelItChecks()
     {
         await using AppUnderTest app = await AppUnderTest.StartAsync();

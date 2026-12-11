@@ -29,11 +29,14 @@ Describe 'Export-KitApp' {
             Copy-Item -LiteralPath $source -Destination $target
         }
         # Reviews 4 and 5 of PR 32: an ask for every kit script the app does get, so the export test fails if the
-        # export ever filters with the wrong list of app tools (the real settings name only New-KitApp under tools/).
+        # export ever filters with the wrong list of app tools. The kit's own settings have no permission rules
+        # since ADR-0102, so the fixture adds the list where there is none.
         . $script
         $script:KitTools | Should -Not -BeNullOrEmpty
         $fixtureSettings = Join-Path $kit '.claude/settings.json'
         $settings = Get-Content -Raw -LiteralPath $fixtureSettings | ConvertFrom-Json -AsHashtable
+        if (-not $settings.Contains('permissions')) { $settings['permissions'] = [ordered]@{} }
+        if (-not $settings['permissions'].Contains('ask')) { $settings['permissions']['ask'] = @() }
         $settings['permissions']['ask'] += @($script:KitTools | ForEach-Object { "PowerShell(./tools/$_ -Fixture*)" })
         [IO.File]::WriteAllText($fixtureSettings, ($settings | ConvertTo-Json -Depth 100))
         git -C $kit init -q -b main
@@ -119,6 +122,32 @@ Describe 'Export-KitApp' {
         $checks | Should -Match ([regex]::Escape("uses: DerekFoulk/dotnet-agent-kit/.github/workflows/app-checks.reusable.yml@$commit # unreleased"))
     }
 
+    # ADR-0096: an app releases as the kit does, so it takes SemVer numbers from its own Conventional Commits.
+    It 'gives the app the kit''s release workflow and release-please config, which the kit manages' {
+        $release = Join-Path $app '.github/workflows/release.yml'
+        Test-Path -LiteralPath $release | Should -BeTrue -Because 'every app gets a release workflow'
+        Get-Content -Raw $release | Should -Match ([regex]::Escape("uses: DerekFoulk/dotnet-agent-kit/.github/workflows/release-please.reusable.yml@$commit # unreleased"))
+
+        # One release policy, the kit's own config (CRF-003): the app's is a copy the sync keeps current.
+        $config = @($map | Where-Object Target -EQ 'release-please-config.json')
+        $config | Should -HaveCount 1
+        $config[0].Source | Should -Be 'release-please-config.json'
+        $config[0].Owner | Should -Be 'Kit'
+        @($map | Where-Object Target -EQ '.github/workflows/release.yml').Owner | Should -Be 'Kit'
+    }
+
+    # release-please writes the version it released to its manifest, so the file is the app's from the start: the
+    # kit's own manifest holds the kit's version, never an app's.
+    It 'starts the app''s release-please manifest at 0.0.0, so its first release is 0.1.0, and leaves it to the app' {
+        $path = Join-Path $app '.release-please-manifest.json'
+        Test-Path -LiteralPath $path | Should -BeTrue -Because 'release-please reads the current version from it'
+        $manifest = Get-Content -Raw $path | ConvertFrom-Json -AsHashtable
+
+        @($manifest.Keys) | Should -Be @('.')
+        $manifest['.'] | Should -Be '0.0.0'
+        @($map | Where-Object Target -EQ '.release-please-manifest.json').Owner | Should -Be 'App'
+    }
+
     It 'starts with a solution that has no projects' {
         Test-Path -LiteralPath (Join-Path $app 'Contoso.Orders.slnx') | Should -BeTrue -Because 'the solution should be exported'
         $solution = [xml](Get-Content -Raw (Join-Path $app 'Contoso.Orders.slnx'))
@@ -137,7 +166,7 @@ Describe 'Export-KitApp' {
         $kitAgents = Get-Content -Raw (Join-Path $checkout 'AGENTS.md')
         $appAgents = Get-Content -Raw (Join-Path $app 'AGENTS.md')
 
-        foreach ($title in 'Whose rules win', 'Working modes', 'How to work', 'Talking to the owner', 'Git', 'Always ask', 'Also ask in review mode') {
+        foreach ($title in 'Whose rules win', 'Working modes', 'How to work', 'Talking to the owner', 'Git', 'Agent rules', 'Always ask', 'Also ask in review mode') {
             Get-Section $appAgents $title | Should -Be (Get-Section $kitAgents $title)
         }
         $appAgents | Should -Match '<!-- kit:begin'
@@ -264,8 +293,8 @@ Describe 'Export-KitApp' {
         Test-Path -LiteralPath $profilePath | Should -BeTrue -Because 'the export writes the profile it was given'
         Get-Content -Raw $profilePath | Should -Be $profileText
         $rules = (Get-ChildItem -LiteralPath (Join-Path $mauiApp '.claude/rules') -File | Get-Content -Raw) -join "`n"
-        $rules | Should -Match '(?m)^- GIT-001:'
-        $rules | Should -Not -Match '(?m)^- API-002:'
+        $rules | Should -Match '(?m)^- GIT-001 \('
+        $rules | Should -Not -Match '(?m)^- API-002 \('
         & pwsh -NoProfile -File (Join-Path $mauiApp '.kit/tools/Build-AgentRules.ps1') -RepoRoot $mauiApp -Check | Out-Null
         $LASTEXITCODE | Should -Be 0
     }
@@ -300,6 +329,16 @@ Describe 'Export-KitApp' {
         $LASTEXITCODE | Should -Be 0 -Because $output
     }
 
+    # The shared .NET CI runs it on the app's solution from the start, before any project exists (TST-003, GAP-027).
+    It 'gets the test matrix check, which its new solution passes' {
+        $check = Join-Path $app '.kit/tools/Test-TestMatrix.ps1'
+        Test-Path -LiteralPath $check | Should -BeTrue -Because 'the app''s AGENTS.md lists it'
+
+        $output = & pwsh -NoProfile -File $check -Solution (Join-Path $app 'Contoso.Orders.slnx') 2>&1 | Out-String
+
+        $LASTEXITCODE | Should -Be 0 -Because $output
+    }
+
     # GAP-022: an app runs the code shape check (CRF-011) and the duplicate code check (CRF-003) on its own machine, as
     # the shared CI does: the export puts the kit's Kit.CodeShape source in .kit/tools, with the kit's build files in
     # .kit, so the tool builds there as it does from the kit's download. A copy of the app gets a project that nests
@@ -312,10 +351,13 @@ Describe 'Export-KitApp' {
             [IO.File]::WriteAllText((Join-Path $script:withCode 'Contoso.Orders.slnx'), "<Solution>`n  <Project Path=""src/Deep.csproj"" />`n</Solution>`n")
         }
 
+        # The rule's strength comes from a fixture, so the test doesn't hang on whether CRF-011 is a must yet (ADR-0090).
         It 'fails a breach of a code shape limit, building the kit''s tool from .kit' {
+            $statuses = Join-Path $TestDrive 'crf-011-must.json'
+            Set-Content -LiteralPath $statuses -Value '{ "CRF-011": { "strength": "must", "scope": ["core"], "when": [] }, "STY-005": { "strength": "must", "scope": ["core"], "when": [] } }'
             Push-Location -LiteralPath $script:withCode
             try {
-                $output = & pwsh -NoProfile -File (Join-Path $script:withCode '.kit/tools/Test-CodeShape.ps1') -Solution 'Contoso.Orders.slnx' 2>&1 | Out-String
+                $output = & pwsh -NoProfile -File (Join-Path $script:withCode '.kit/tools/Test-CodeShape.ps1') -Solution 'Contoso.Orders.slnx' -RuleStrengthPath $statuses 2>&1 | Out-String
                 $exit = $LASTEXITCODE
             }
             finally { Pop-Location }
@@ -426,6 +468,25 @@ Describe 'Export-KitApp' {
         Test-Path -LiteralPath (Join-Path $app '.kit/tools/package-licenses.json') | Should -BeTrue
     }
 
+    # ADR-0090: the checks read their rule's strength from the file beside them, which the app's own rule
+    # build writes the same as the kit's.
+    It "gets the kit's rule strengths, and the module that reads them, beside the checks" {
+        Test-Path -LiteralPath (Join-Path $app '.kit/tools/rule-strength.json') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $app '.kit/tools/KitRuleStrength.psm1') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $app '.kit/tools/rule-status.json') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $app 'tools/rule-strength.json') | Should -BeFalse
+    }
+
+    # ADR-0090 decision 17: the shared tests an app compiles name some proposals (DAT-007, CRF-006), so its own
+    # rule-strength.json, which its Build-AgentRules writes, lists them as proposals, and a finding skips with a notice
+    # rather than throwing on an unknown id.
+    It 'gets the kit''s proposals, so its rule-strength.json lists each one as a proposal' {
+        Join-Path $app 'docs' 'proposals' 'code-style.md' | Should -Exist
+        $strengths = Get-Content -Raw -LiteralPath (Join-Path $app '.kit' 'tools' 'rule-strength.json') | ConvertFrom-Json -AsHashtable
+
+        $strengths['STY-015']['strength'] | Should -BeExactly 'proposal'
+    }
+
     It 'gets the database guide that DAT-001 and the plan checklist point to' {
         Test-Path -LiteralPath (Join-Path $app 'docs/database-guide.md') | Should -BeTrue
         Get-Content -Raw -LiteralPath (Join-Path $app 'docs/standards/data.md') | Should -Match 'docs/database-guide\.md'
@@ -468,6 +529,31 @@ Describe 'Export-KitApp' {
         # The app adds its own packages here, so the app owns the file.
         $manifest = Get-Content -Raw (Join-Path $app '.kit/manifest.json') | ConvertFrom-Json -AsHashtable
         @($manifest['files'] | ForEach-Object { $_['path'] }) | Should -Not -Contain 'Directory.Packages.props'
+    }
+
+    # Test drive, 2026-11-29: the shared host checks an app's FunctionalTests compile test its ServiceDefaults project
+    # (OPS-001, ADR-0081), but the app had neither the project's code nor its packages' versions, which sat in the
+    # "Sample app" group the export drops. The app gets the sample's project as a kit-managed template to make its own
+    # from (ADR-0037), the same files (CRF-003), and a version for every package the project references.
+    It 'gives the app the sample''s ServiceDefaults project as a template, with a version for every package it references' {
+        $template = Join-Path $app '.kit' 'templates' 'ServiceDefaults'
+        $sample = Join-Path $checkout 'sample' 'src' 'Bookmarks.ServiceDefaults'
+        $files = [ordered]@{ 'ServiceDefaults.csproj' = 'Bookmarks.ServiceDefaults.csproj'; 'ServiceDefaultsExtensions.cs' = 'ServiceDefaultsExtensions.cs' }
+
+        foreach ($file in $files.Keys) {
+            Test-Path -LiteralPath (Join-Path $template $file) | Should -BeTrue -Because "an app makes its ServiceDefaults project from $file"
+            [IO.File]::ReadAllText((Join-Path $template $file)) | Should -BeExactly ([IO.File]::ReadAllText((Join-Path $sample $files[$file])))
+        }
+        $props = [xml](Get-Content -Raw (Join-Path $app 'Directory.Packages.props'))
+        $references = @(([xml](Get-Content -Raw (Join-Path $template 'ServiceDefaults.csproj'))).SelectNodes('//PackageReference') | ForEach-Object Include)
+        $references.Count | Should -BeGreaterThan 0
+        foreach ($package in $references) {
+            $props.SelectSingleNode("//PackageVersion[@Include='$package']") | Should -Not -BeNullOrEmpty -Because "the ServiceDefaults project references $package"
+        }
+        # Kit-managed, so the sync keeps the template current; the project an app makes from it is the app's.
+        $manifest = Get-Content -Raw (Join-Path $app '.kit/manifest.json') | ConvertFrom-Json -AsHashtable
+        $managed = @($manifest['files'] | ForEach-Object { $_['path'] })
+        foreach ($file in $files.Keys) { $managed | Should -Contain ".kit/templates/ServiceDefaults/$file" }
     }
 
     # GAP-033 (ADR-0061): the shared CI runs an app's browser tests in the Playwright image its own pin names, and the
@@ -736,7 +822,8 @@ Describe 'Export-KitApp' {
         $kitSettings = Get-Content -Raw -LiteralPath (Join-Path $checkout '.claude/settings.json') | ConvertFrom-Json -AsHashtable
         $appSettings = Get-Content -Raw -LiteralPath (Join-Path $app '.claude/settings.json') | ConvertFrom-Json -AsHashtable
 
-        foreach ($list in 'allow', 'ask', 'deny') {
+        @($appSettings['permissions'].Keys) | Should -Be @($kitSettings['permissions'].Keys)
+        foreach ($list in $kitSettings['permissions'].Keys) {
             # The kit-only scripts with rules: New-KitApp, and Install-PlaywrightBrowser, which apps run only in CI.
             $expected = @($kitSettings['permissions'][$list] | Where-Object { $_ -notmatch 'New-KitApp|Install-PlaywrightBrowser' })
             @($appSettings['permissions'][$list]) | Should -Be $expected -Because "the app keeps every other $list rule, in order"
@@ -808,6 +895,33 @@ Describe 'Export-KitApp' {
             Should -Match '"ask": \[\]'
     }
 
+    # A hook that runs a kit script, as the command guard did until ADR-0102, runs the app's copy under .kit/tools.
+    It 'points a hook that runs a kit script at the app''s copy in .kit/tools, and keeps the rest of it' {
+        $kit = [ordered]@{
+            permissions = [ordered]@{ allow = @() }
+            hooks       = [ordered]@{ PreToolUse = @([ordered]@{ matcher = 'Bash|PowerShell'; hooks = @(
+                            [ordered]@{ type = 'command'; command = 'pwsh'; args = @('-NoProfile', '-File', '${CLAUDE_PROJECT_DIR}/tools/Invoke-KitHook.ps1'); timeout = 30 }
+                            [ordered]@{ type = 'command'; command = '"${CLAUDE_PROJECT_DIR}/tools/Set-AgentMode.ps1"' }
+                            [ordered]@{ type = 'command'; command = 'node'; args = @('${CLAUDE_PROJECT_DIR}/scripts/tools/x.js') }) })
+            }
+        } | ConvertTo-Json -Depth 10
+
+        $app = Get-KitAppSettingsText -SettingsText $kit -AppTools 'Invoke-KitHook.ps1', 'Set-AgentMode.ps1' | ConvertFrom-Json -AsHashtable
+        $hooks = $app['hooks']['PreToolUse'][0]['hooks']
+
+        $hooks[0]['args'] | Should -Be @('-NoProfile', '-File', '${CLAUDE_PROJECT_DIR}/.kit/tools/Invoke-KitHook.ps1')
+        $hooks[0]['command'] | Should -BeExactly 'pwsh'
+        $hooks[0]['timeout'] | Should -Be 30
+        $hooks[1]['command'] | Should -BeExactly '"${CLAUDE_PROJECT_DIR}/.kit/tools/Set-AgentMode.ps1"'
+        $hooks[2]['args'] | Should -Be @('${CLAUDE_PROJECT_DIR}/scripts/tools/x.js') -Because 'only the root tools folder is the kit''s'
+        $app['hooks']['PreToolUse'][0]['matcher'] | Should -BeExactly 'Bash|PowerShell'
+    }
+
+    It 'stops when a hook runs a kit script the app doesn''t get, since it would fail on every call' {
+        $kit = '{"permissions":{},"hooks":{"PreToolUse":[{"hooks":[{"type":"command","command":"pwsh","args":["-File","${CLAUDE_PROJECT_DIR}/tools/New-KitApp.ps1"]}]}]}}'
+        { Get-KitAppSettingsText -SettingsText $kit -AppTools 'Set-AgentMode.ps1' } | Should -Throw '*New-KitApp.ps1*'
+    }
+
     It 'keeps a date-like string exactly as written, whatever the machine''s time zone' {
         # Review 5 of PR 32: ConvertFrom-Json read ISO dates as DateTime, and ConvertTo-Json wrote them back in
         # local time, so exports on machines in different time zones differed.
@@ -819,12 +933,23 @@ Describe 'Export-KitApp' {
         $app['env']['B'] | Should -BeExactly '2026-11-09T10:00:00.1234567Z'
     }
 
-    It 'stops with a clear error when the kit''s settings have no permissions object, in <Case>' -ForEach @(
-        @{ Case = 'an object without one'; Text = '{"x":1}' }
+    # ADR-0102: the kit's settings hold only "$schema", with no permission rules and no hooks, and an app gets the same.
+    It 'gives the app the kit''s settings as they are when they have no permissions object' {
+        $kit = '{ "$schema": "https://json.schemastore.org/claude-code-settings.json" }'
+
+        { $script:appSettingsText = Get-KitAppSettingsText -SettingsText $kit -AppTools 'Set-AgentMode.ps1' } | Should -Not -Throw
+        $app = $script:appSettingsText | ConvertFrom-Json -AsHashtable
+
+        @($app.Keys) | Should -Be @('$schema')
+        $app['$schema'] | Should -BeExactly 'https://json.schemastore.org/claude-code-settings.json'
+    }
+
+    It 'stops with a clear error when the kit''s settings or their permissions aren''t an object, in <Case>' -ForEach @(
         @{ Case = 'a permissions list'; Text = '{"permissions":[]}' }
+        @{ Case = 'a null permissions'; Text = '{"permissions":null}' }
         @{ Case = 'a top-level list'; Text = '[]' }
     ) {
-        { Get-KitAppSettingsText -SettingsText $Text -AppTools 'Set-AgentMode.ps1' } | Should -Throw '*has no "permissions" object*'
+        { Get-KitAppSettingsText -SettingsText $Text -AppTools 'Set-AgentMode.ps1' } | Should -Throw '*isn''t a JSON object, or its "permissions" isn''t one*'
     }
 
     # Review 2 of PR 32: ConvertTo-Json's -Depth 10 wrote anything deeper as a type name, with only a warning.

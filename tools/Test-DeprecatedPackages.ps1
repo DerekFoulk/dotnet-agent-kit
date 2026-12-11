@@ -1,7 +1,7 @@
 #Requires -Version 7.6
 <#
 .SYNOPSIS
-    Fails when a project references a deprecated NuGet package (SUP-007, ADR-0016).
+    Fails when a project references a deprecated NuGet package (SUP-015, ADR-0016).
 
 .DESCRIPTION
     `dotnet list package --deprecated` exits 0 even when it lists deprecated packages, so this script reads
@@ -80,7 +80,7 @@ function Invoke-DeprecatedPackageCheck {
         Write-Host "  $problem" -ForegroundColor Red
     }
     if ($problems.Count -gt 0) {
-        Write-Host "`n$($problems.Count) deprecated-package problem(s). A deprecated package needs replacing, or an ADR (SUP-007)." -ForegroundColor Red
+        Write-Host "`n$($problems.Count) deprecated-package problem(s). A deprecated package needs replacing (SUP-015), or an ADR (ADR-0016)." -ForegroundColor Red
         return 1
     }
 

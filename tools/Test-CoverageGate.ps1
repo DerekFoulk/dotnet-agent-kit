@@ -32,11 +32,8 @@ $script:CoverageRules = @(
 )
 $script:OverallMinimum = 90
 
-# Test-side code, never counted: test projects (names ending in "Tests") and benchmarks projects (KitSolution.psm1,
+# Test-side code, never counted: test projects and benchmarks projects (KitSolution.psm1's Test-TestSideProject,
 # ADR-0062), which measure production code and ship nothing.
-function Test-TestSideAssembly([string] $Name) {
-    $Name -like '*Tests' -or (Test-BenchmarksProject -Name $Name)
-}
 
 function Test-GeneratedFile {
     param([Parameter(Mandatory)] [string] $FileName)
@@ -63,7 +60,7 @@ function Get-CoverageSummary {
         # <lines />) as a string, which has none of the children's properties.
         foreach ($package in @($xml.SelectNodes('/coverage/packages/package'))) {
             $name = [string] $package.name
-            if (Test-TestSideAssembly $name) { continue }
+            if (Test-TestSideProject -Name $name) { continue }
             foreach ($class in @($package.SelectNodes('classes/class'))) {
                 $file = [string] $class.filename
                 if (Test-GeneratedFile -FileName $file) { continue }
@@ -131,7 +128,7 @@ function Invoke-CoverageGate {
             Where-Object { $exempt -notcontains $_ }
         foreach ($name in $expected) {
             if (Test-BenchmarksProject -Name $name) { Write-Host ('{0,-32} left out (benchmarks project, ADR-0062)' -f $name) }
-            if (Test-TestSideAssembly $name) { continue }
+            if (Test-TestSideProject -Name $name) { continue }
             if ($summary.Package -notcontains $name) {
                 $failed = $true
                 Write-Host ('{0,-32} FAIL: no coverage at all; no test loads it' -f $name)

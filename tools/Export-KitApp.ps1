@@ -6,9 +6,10 @@
 .DESCRIPTION
     The app gets the kit's build files, agent files, rules and checking scripts exactly as they are at the
     chosen commit, so an app pinned to a kit version has that version's files. Two exceptions:
-    Directory.Packages.props leaves out the sample app's packages, and .claude/settings.json leaves out the
+    Directory.Packages.props leaves out the sample app's packages, and .claude/settings.json leaves out any
     allow and ask rules for kit scripts the app doesn't get (./tools/New-KitApp), since they could never fire
-    there. The files come from a clean checkout of the commit (a temporary git worktree), never from the kit's
+    there. Since ADR-0102 the kit's settings have no permission rules and no hooks, so an app's have none either.
+    The files come from a clean checkout of the commit (a temporary git worktree), never from the kit's
     working tree, so an unfinished local edit can't slip into an app.
 
     New-KitApp (PR D2b) calls this, then creates the GitHub repo. It passes -AppProfile, the intake's
@@ -36,7 +37,12 @@ $script:KitCopies = @(
     '.globalconfig', 'CodeMetricsConfig.txt', 'BannedSymbols.txt', 'BannedSymbols.Pure.txt',
     'CLAUDE.md', '.mcp.json', '.vscode/mcp.json', '.vscode/settings.json',
     '.claude/agents/reviewer.md', '.claude/skills/', 'docs/standards/', '.githooks/',
-    '.github/pull_request_template.md', 'docs/adr/0000-template.md', 'docs/database-guide.md', 'docs/code-review.md'
+    # The kit's proposals (ADR-0090 decision 17): the app's Build-AgentRules lists them in rule-strength.json, so a
+    # shared test that names one skips it with a notice instead of throwing on an unknown id.
+    'docs/proposals/',
+    '.github/pull_request_template.md', 'docs/adr/0000-template.md', 'docs/database-guide.md', 'docs/code-review.md',
+    # The kit's release policy, which every app releases by (ADR-0096).
+    'release-please-config.json'
 )
 
 # Kit skills an app doesn't get, though it gets the rest of .claude/skills/: new-app runs New-KitApp, which only the
@@ -49,6 +55,10 @@ $script:KitOnlySkills = @('.claude/skills/new-app/', '.claude/skills/discover-gu
 $script:KitMoves = [ordered]@{
     # The test-project settings the kit's sample uses (xUnit v3, coverage); an app's tests live in tests/.
     'sample/Directory.Build.props' = 'tests/Directory.Build.props'
+    # The sample's ServiceDefaults project, the template an app makes its own src/<Name>.ServiceDefaults from (ADR-0037):
+    # the sync keeps the template current, and the project made from it is the app's.
+    'sample/src/Bookmarks.ServiceDefaults/Bookmarks.ServiceDefaults.csproj' = '.kit/templates/ServiceDefaults/ServiceDefaults.csproj'
+    'sample/src/Bookmarks.ServiceDefaults/ServiceDefaultsExtensions.cs' = '.kit/templates/ServiceDefaults/ServiceDefaultsExtensions.cs'
 }
 
 # The checking scripts an app's agents and hook run locally, kept under .kit/tools.
@@ -56,9 +66,9 @@ $script:KitTools = @(
     'Test-ConventionalTitle.ps1', 'Test-RedGreenOrder.ps1', 'Test-AdrSections.ps1', 'Test-CoverageGate.ps1',
     'Test-DeprecatedPackages.ps1', 'KitReview.psm1', 'Initialize-DevMachine.ps1', 'Build-AgentRules.ps1',
     'KitFrontMatter.psm1', 'Set-AgentMode.ps1', 'Test-Runbook.ps1', 'Test-ArchitectureDiagram.ps1',
-    'Test-EmptyProjects.ps1', 'Test-SafeMigrations.ps1', 'Get-UiProject.ps1', 'KitSolution.psm1',
+    'Test-EmptyProjects.ps1', 'Test-TestMatrix.ps1', 'Test-SafeMigrations.ps1', 'Get-UiProject.ps1', 'KitSolution.psm1',
     'Test-BenchmarkBudget.ps1', 'Test-LoadBudget.ps1', 'Test-CodeShape.ps1', 'Test-Duplication.ps1',
-    'Test-PackageLicenses.ps1', 'package-licenses.json'
+    'Test-PackageLicenses.ps1', 'package-licenses.json', 'KitRuleStrength.psm1', 'rule-strength.json'
 )
 
 # Kit tool source an app builds on its own machine, kept under .kit at its kit path: Kit.CodeShape, which the code
@@ -76,11 +86,12 @@ $script:KitToolSources = @('tools/CodeShape/src/', 'tools/AppTests/')
 $script:KitBuildRoot = @('Directory.Build.props', 'Directory.Packages.props', 'CodeMetricsConfig.txt', 'BannedSymbols.txt')
 
 # Templates the app owns from the start: the sync job never changes them. The app fills in its runbook (OPS-004) and
-# its architecture diagram (ARC-013), and
-# names its load test in performance.yml (ADR-0062); Dependabot still moves that file's kit pin.
+# its architecture diagram (ARC-021), and
+# names its load test in performance.yml (ADR-0062); Dependabot still moves that file's kit pin. release-please writes
+# each release's version to .release-please-manifest.json (ADR-0096).
 $script:AppOwnedTemplates = @('README.md', 'App.slnx', 'docs/corrections-log.md', 'docs/runbook.md', 'docs/architecture/modules.md',
     '.github/dependabot.yml',
-    '.github/workflows/performance.yml')
+    '.github/workflows/performance.yml', '.release-please-manifest.json')
 
 # Where the app's own Build-AgentRules writes the rule files it generates from the kit's standards. The kit
 # manages them, but they're rebuilt, never edited, so the sync job never merges them.
@@ -231,26 +242,56 @@ function Test-KitOnlyRule {
     $false
 }
 
+# Points each command hook that runs a kit script, "${CLAUDE_PROJECT_DIR}/tools/<script>" in its command or args, at
+# the app's copy in .kit/tools, where Get-KitAppFileMap puts the kit's tools. Throws for a script the app
+# doesn't get, since the hook would then fail on every call. Settings of another shape are left as they are.
+function Update-KitAppHookPath {
+    param([Parameter(Mandatory)] [Collections.IDictionary] $Settings, [Parameter(Mandatory)] [string[]] $AppTools)
+
+    if ($Settings['hooks'] -isnot [Collections.IDictionary]) { return }
+    $pattern = '\$\{CLAUDE_PROJECT_DIR\}/tools/(?<name>[\w.-]+)'
+    $rewrite = {
+        param([string] $Text)
+        [regex]::Replace($Text, $pattern, {
+                param($match)
+                $name = $match.Groups['name'].Value
+                if ($name -notin $AppTools) { throw "A hook in the kit's .claude/settings.json runs tools/$name, which an app doesn't get." }
+                '${CLAUDE_PROJECT_DIR}/.kit/tools/' + $name
+            })
+    }
+    foreach ($groups in @($Settings['hooks'].Values | Where-Object { $_ -is [Collections.IList] })) {
+        foreach ($group in @($groups | Where-Object { $_ -is [Collections.IDictionary] -and $_['hooks'] -is [Collections.IList] })) {
+            foreach ($hook in @($group['hooks'] | Where-Object { $_ -is [Collections.IDictionary] })) {
+                if ($hook['command'] -is [string]) { $hook['command'] = & $rewrite $hook['command'] }
+                if ($hook['args'] -is [Collections.IList]) { $hook['args'] = @($hook['args'] | ForEach-Object { if ($_ -is [string]) { & $rewrite $_ } else { $_ } }) }
+            }
+        }
+    }
+}
+
 # The kit's .claude/settings.json for an app: every setting as it is, except the allow and ask rules that are
-# kit-only. Worked out from the tools an app gets, so a rule for a new kit-only script is dropped without being
-# listed anywhere. Deny rules are never dropped: they only ever protect.
+# kit-only, if it has any. Worked out from the tools an app gets, so a rule for a new kit-only script is dropped
+# without being listed anywhere. Deny rules are never dropped: they only ever protect.
 function Get-KitAppSettingsText {
     param([Parameter(Mandatory)] [string] $SettingsText, [Parameter(Mandatory)] [string[]] $AppTools)
 
     # -DateKind String: otherwise ISO dates become DateTime and are written back in this machine's time zone.
     $settings = $SettingsText | ConvertFrom-Json -AsHashtable -DateKind String
-    if ($settings -isnot [Collections.IDictionary] -or $settings['permissions'] -isnot [Collections.IDictionary]) {
-        throw "The kit's .claude/settings.json has no ""permissions"" object."
+    if ($settings -isnot [Collections.IDictionary] -or ($settings.Contains('permissions') -and $settings['permissions'] -isnot [Collections.IDictionary])) {
+        throw "The kit's .claude/settings.json isn't a JSON object, or its ""permissions"" isn't one."
     }
+    # Since ADR-0102 the kit's settings have no "permissions" object, and an app's have none either.
+    $permissions = if ($settings.Contains('permissions')) { $settings['permissions'] } else { @{} }
     foreach ($list in 'allow', 'ask') {
-        if ($settings['permissions'].Contains($list)) {
-            $rules = $settings['permissions'][$list]
+        if ($permissions.Contains($list)) {
+            $rules = $permissions[$list]
             if ($rules -isnot [Collections.IList] -or @($rules | Where-Object { $_ -isnot [string] -or $_ -eq '' }).Count) {
                 throw "In the kit's .claude/settings.json, ""permissions.$list"" isn't a list of rules."
             }
-            $settings['permissions'][$list] = @($settings['permissions'][$list] | Where-Object { -not (Test-KitOnlyRule -Rule $_ -AppTools $AppTools) })
+            $permissions[$list] = @($rules | Where-Object { -not (Test-KitOnlyRule -Rule $_ -AppTools $AppTools) })
         }
     }
+    Update-KitAppHookPath -Settings $settings -AppTools $AppTools
     # 100 is ConvertTo-Json's maximum. Anything deeper would be written as a type name with only a warning, so the
     # warning stops the export instead.
     $json = $settings | ConvertTo-Json -Depth 100 -WarningAction SilentlyContinue -WarningVariable truncated
@@ -258,6 +299,14 @@ function Get-KitAppSettingsText {
         throw "In the kit's .claude/settings.json, a setting is nested deeper than 100 levels, more than ConvertTo-Json can write."
     }
     "$($json -replace "`r`n", "`n")`n"
+}
+
+# A labelled package group in Directory.Packages.props, with the comment line above it and one blank line after it, as
+# a regex. New-FreshApp adds the "Sample app" group back for its web-api probe with the same pattern (ADR-0095).
+function Get-KitPackageGroupPattern {
+    param([Parameter(Mandatory)] [string] $Label)
+
+    '(?ms)(^[ \t]*<!--[^\r\n]*-->\r?\n)?^[ \t]*<ItemGroup Label="{0}">.*?</ItemGroup>\r?\n(\r?\n)?' -f [regex]::Escape($Label)
 }
 
 # Drops the package groups that are only the kit's, each with the comment line above it, from Directory.Packages.props:
@@ -268,10 +317,9 @@ function Get-KitAppSettingsText {
 function Remove-KitSamplePackage {
     param([Parameter(Mandatory)] [string] $PropsText)
 
-    $group = '(?ms)(^[ \t]*<!--[^\r\n]*-->\r?\n)?^[ \t]*<ItemGroup Label="{0}">.*?</ItemGroup>\r?\n(\r?\n)?'
-    $sample = $group -f 'Sample app'
+    $sample = Get-KitPackageGroupPattern -Label 'Sample app'
     if (-not [regex]::IsMatch($PropsText, $sample)) { throw "The kit's Directory.Packages.props has no ItemGroup labelled 'Sample app'." }
-    $text = [regex]::Replace([regex]::Replace($PropsText, $sample, ''), ($group -f 'Kit tools'), '')
+    $text = [regex]::Replace([regex]::Replace($PropsText, $sample, ''), (Get-KitPackageGroupPattern -Label 'Kit tools'), '')
     [xml] $text | Out-Null # still well-formed
     $text
 }

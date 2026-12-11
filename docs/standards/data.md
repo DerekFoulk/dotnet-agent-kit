@@ -2,11 +2,12 @@
 topic: data
 rules:
   - id: DAT-001
-    statement: "Every app that stores data picks its database with docs/database-guide.md, answering in order where the data lives, what shape it has, then any preference; the plan names the database, its price label (Free, Free tier or Paid) and why, and a paid option is listed beside the free default, never dropped (ARC-012, the cost rule)."
+    statement: "Every app that stores data picks its database with docs/database-guide.md, answering in order where the data lives, what shape it has, then any preference; the plan names the database, its price label (Free, Free tier or Paid) and why, and a paid option is listed beside the free default, never dropped (ARC-025)."
     why: "The database is the hardest part of an app to change later, and the cheapest one that fits is the one to start with; asking the same questions in the same order makes the choice repeatable and cheap to review (owner, 2026-11-10; GAP-008)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["owner, 2026-11-10", "ADR-0053", "https://learn.microsoft.com/azure/architecture/guide/technology-choices/data-store-decision-tree, retrieved 2026-11-11"]
     enforcement:
       - kind: advisory
@@ -19,12 +20,17 @@ rules:
     why: "Migrations are the reviewable, repeatable record of every schema change, so every environment reaches the same schema the same way (owner, 2026-11-10). EF Core's own guidance (DAT-011) leaves EnsureCreated to data that can be dropped and says not to mix it with migrations; the kit goes further and picks EF Core and migrations for every server relational database. A database on the user's device is the app's own choice: .NET MAUI's local database docs use sqlite-net-pcl, not EF Core (MAU rules)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
+    when: [has-server-database, has-relational-database]
     sources: ["owner, 2026-11-10", "ADR-0053"]
     enforcement:
+      - kind: gate
+        in: [kit]
+        how: "ci: the sample's IntegrationTests fail when its model has a change no migration covers (HasPendingModelChanges), and every test database the sample's tests use is built by its migrations, never EnsureCreated; DAT-017, a must, enforces the HasPendingModelChanges test too, so a failure still fails (its Rule trait, ADR-0090 decision 13)"
       - kind: advisory
-        in: [kit, app]
-        how: "code review checks for EnsureCreated and for a HasPendingModelChanges test, until the sample follows (GAP-025)"
+        in: [app]
+        how: "code review checks for EnsureCreated and for a HasPendingModelChanges test, which the sample's InfrastructureRegistrationTests show"
     scope: [web-api, blazor]
     paths: ["**/*Infrastructure*/**", "**/Migrations/**", "**/Program.cs"]
   - id: DAT-011
@@ -32,7 +38,8 @@ rules:
     why: "EF Core's page says that if any tables exist, EnsureCreated won't initialize the schema, so it can't carry existing data through a model change; migrations update the schema incrementally while preserving existing data."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/ef/core/managing-schemas/migrations/, retrieved 2026-11-17", "https://learn.microsoft.com/ef/core/managing-schemas/ensure-created, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/managing-schemas/migrations/"
@@ -64,12 +71,17 @@ rules:
     why: "During a deployment, and after a rollback, the old version runs against the new schema; a migration that drops or renames what it reads breaks it (GAP-008). The expand, migrate, contract split is Microsoft's (DAT-013); the comment on each risky call and the CI check that demands it are the kit's (ADR-0054)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
+    when: [has-server-database]
     sources: ["ADR-0054"]
     enforcement:
       - kind: gate
+        in: [kit]
+        how: "ci: kit-checks.reusable.yml runs Test-SafeMigrations.ps1 on the sample's migrations"
+      - kind: gate
         in: [app]
-        how: "ci: Test-SafeMigrations.ps1 in app-checks.reusable.yml fails on each call in a migration's Up to an operation in the script's $UnsafeOperations list (drops, renames, alters, data changes and raw SQL) that has no DAT-003 comment with a reason. Gates aren't per app type (ADR-0084), so the check also runs on a .NET MAUI app's migrations of its device database, which this rule leaves out: such a call needs a DAT-003 comment saying the database is on the device. A fix for device databases is GAP-030"
+        how: "ci: Test-SafeMigrations.ps1 in app-checks.reusable.yml fails on each call in a migration's Up to an operation in the script's $UnsafeOperations list (drops, renames, alters, data changes and raw SQL) that has no DAT-003 comment with a reason. Gates aren't per app type (ADR-0084), so the check also runs on a .NET MAUI app's migrations of its device database, which this rule leaves out: such a call needs a DAT-003 comment saying the database is on the device. A fix for device databases is GAP-030; while this rule is a should, each finding is a warning on the pull request instead of a failure (ADR-0089, ADR-0090)"
       - kind: advisory
         in: [app]
         how: "whether the reason is true, and a tightened constraint (a new foreign key, unique or check constraint the running version's writes could break), which code review checks"
@@ -80,7 +92,9 @@ rules:
     why: "Migrating at startup races when several instances start at once on versions of EF Core before 9, needs the app to run with rights to change the schema, and hides a failed migration inside a failed start (GAP-008). EF Core's page leaves startup migration open as a tradeoff (DAT-014); the kit shuts it for server databases and requires the deployment to apply migrations before the new version takes traffic (ADR-0054)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
+    when: [has-database]
     sources: ["ADR-0054"]
     enforcement:
       - kind: advisory
@@ -93,12 +107,17 @@ rules:
     why: "A fake behaves differently from the real engine (case sensitivity, translations, transactions, raw SQL), so tests pass and production fails. EF Core recommends testing against the production database system and discourages the in-memory provider (DAT-012); it still allows a SQLite in-memory fake when a repository layer isn't viable, and ASP.NET Core's integration-test page calls SQLite the recommended choice for in-memory testing. The kit rules SQLite out as a stand-in for another engine, because it differs from that engine in the same ways (GAP-008, ADR-0054), and runs local development on the same engine, so what a developer sees is what production does (owner O8, rules audit 2026-11-12: \"Anything that we can run in docker should probably run in docker\")."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
+    when: [has-server-database]
     sources: ["ADR-0054", "owner, 2026-11-12", "https://learn.microsoft.com/azure/cosmos-db/emulator-linux, retrieved 2026-11-11"]
     enforcement:
+      - kind: gate
+        in: [kit]
+        how: "ci: the sample's integration and functional tests run on SQL Server in a container (Testcontainers.MsSql, the image pinned in sample/tests/SqlServer/Dockerfile), each on a new database with the migrations applied, and fail in CI when Docker is missing; its load test runs on the same image, with the migrations applied first (performance.reusable.yml); the check that the helper fails a CI run without Docker names no rule, so a failure of it fails every run, since the tests the helper keeps from skipping include must rules' (the owner, 2026-11-28: 'Always fail'; ADR-0090 decision 15)"
       - kind: advisory
         in: [kit, app]
-        how: "code review checks the test projects' database setup and the app's local development setup (a container or the emulator, not SQLite or the in-memory provider), until the sample proves it (GAP-025)"
+        how: "code review checks the test projects' database setup and the app's local development setup (a container or the emulator, not SQLite or the in-memory provider), as sample/tests/SqlServer and sample/README.md show"
     scope: [web-api, blazor]
     paths: ["**/*Tests*/**", "**/*AppHost*/**", "**/compose*.yaml", "**/docker-compose*.yml"]
   - id: DAT-012
@@ -106,7 +125,8 @@ rules:
     why: "A database fake can pass where the production engine fails, for example on case-sensitive comparison, provider-specific functions or raw SQL; EF Core's own testing guidance weighs the options in this order."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/ef/core/testing/choosing-a-testing-strategy, retrieved 2026-11-17", "https://learn.microsoft.com/aspnet/core/test/integration-tests?view=aspnetcore-10.0, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/testing/choosing-a-testing-strategy"
@@ -131,11 +151,13 @@ rules:
     scope: core
     paths: ["**/*Tests*/**"]
   - id: DAT-006
-    statement: "A cloud database starts on its free offer where the guide names one, with the setting that keeps it inside the free amount (Azure SQL Database: the free limit with AutoPause, which stops billing; Azure Cosmos DB: the free tier with a total throughput limit of 1000 RU/s, which caps throughput but not storage past 25 GB), plus a Cost Management budget alert, the only signal for what a setting can't stop; turning a guard off or moving to a paid tier is the owner's call (ARC-012, the cost rule)."
+    statement: "A cloud database starts on its free offer where the guide names one, with the setting that keeps it inside the free amount (Azure SQL Database: the free limit with AutoPause, which stops billing; Azure Cosmos DB: the free tier with a total throughput limit of 1000 RU/s, which caps throughput but not storage past 25 GB), plus a Cost Management budget alert, the only signal for what a setting can't stop; turning a guard off or moving to a paid tier is the developer's call (ARC-012, the cost rule)."
     why: "A free offer that silently starts billing is the most common surprise cost; the guard is a setting chosen when the resource is created, and a budget only alerts, it doesn't stop spending (owner, 2026-11-10; SEC-003)."
     layer: owner
     basis: preference
-    status: proposed
+    status: accepted
+    strength: should
+    when: [has-cloud-database]
     sources: ["owner, 2026-11-10", "ADR-0053", "https://learn.microsoft.com/azure/azure-sql/database/free-offer, retrieved 2026-11-11", "https://learn.microsoft.com/azure/cosmos-db/free-tier, retrieved 2026-11-11", "https://learn.microsoft.com/azure/cosmos-db/limit-total-account-throughput, retrieved 2026-11-11", "https://learn.microsoft.com/azure/cost-management-billing/costs/tutorial-acm-create-budgets, retrieved 2026-11-11"]
     enforcement:
       - kind: advisory
@@ -143,38 +165,13 @@ rules:
         how: "the guard is a setting in infrastructure code, which apps don't have yet (GAP-016), so its check waits (GAP-024); creating a cloud resource is the owner's call in any case (SEC-003)"
     scope: [web-api, blazor]
     paths: ["**/*.bicep", "**/infra/**"]
-  - id: DAT-007
-    statement: "A connection to any cloud or server database, not only Azure SQL Database, retries transient failures with its provider's execution strategy (EnableRetryOnFailure for SQL Server and Azure SQL, or the provider's own), and where a retried commit could insert a row twice, keys are generated by the client."
-    why: "A cloud database drops connections and throttles as a matter of course. Microsoft's Azure SQL Database page asks for retry logic, and EF Core's connection resiliency page says how (DAT-015); the owner extended retries to every cloud or server database, and made client-generated keys the rule wherever a retried commit could add a row twice (rules audit, owner 2026-11-12)."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-12"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "code review checks the provider's registration and any explicit transaction; the sample's SQLite provider has no execution strategy, so the check waits for the sample's move to SQL Server (GAP-025)"
-    scope: [web-api, blazor]
-    paths: ["**/*Infrastructure*/**"]
-  - id: DAT-008
-    statement: "An entity that two users or requests can change at the same time carries a concurrency token (a rowversion with IsRowVersion, or IsConcurrencyToken on a property the app changes), and a conflict is reported to the caller (a 409 in an HTTP API) or retried with fresh values, never silently overwritten."
-    why: "Without a token, the last write wins and an earlier change is lost with no error; with one, EF Core detects the conflict at SaveChanges, and DAT-016 says how the app must handle it. Which entities need a token, and the 409 for an HTTP API, are the kit's (rules audit, owner 2026-11-12)."
-    layer: owner
-    basis: preference
-    status: accepted
-    sources: ["owner, 2026-11-12"]
-    enforcement:
-      - kind: advisory
-        in: [kit, app]
-        how: "code review checks every entity that can be updated; the sample's bookmarks are only created, so it has none yet"
-    scope: core
-    paths: ["**/*Infrastructure*/**", "**/*Domain*/**"]
   - id: DAT-009
     statement: "In EF Core data access, it's important not to rush into optimization without data showing a problem. It's important to limit the amount of data going back and forth on the wire: we should only load what's needed. A no-tracking query should be used when the entities retrieved don't need to be updated. It's usually worth giving thought to limiting the number of results, and for pagination that moves one page at a time, consider keyset pagination. When you know in advance which related entities you need, it is always better to use eager loading, and it is recommended to avoid lazy loading. Avoid ToList or ToArray before another LINQ operator. It's important to always use asynchronous APIs rather than synchronous ones, and avoid mixing the two in one application. Raw SQL should generally be a last resort."
     why: "EF Core's defaults are correct but not always fast, and the costly mistakes (N+1 queries, tracking what's only read, filtering in memory) don't show in a small test database (rules audit, owner 2026-11-12)."
     layer: outside
     basis: authority
     status: accepted
+    strength: should
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/ef/core/performance/efficient-querying, retrieved 2026-11-17", "https://learn.microsoft.com/ef/core/querying/tracking, retrieved 2026-11-17", "https://learn.microsoft.com/ef/core/performance/, retrieved 2026-11-17"]
     quotes:
@@ -226,6 +223,7 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/ef/core/querying/sql-queries, retrieved 2026-11-17", "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html, retrieved 2026-11-17"]
     quotes:
@@ -264,7 +262,8 @@ rules:
     why: "During a deployment, and after a rollback, the old version runs against the new schema; the split keeps both versions working (GAP-008). The kit's check of each risky call in a migration is DAT-003."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/azure/aks/zero-downtime-migration, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/azure/aks/zero-downtime-migration"
@@ -273,7 +272,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [app]
-        how: "code review checks that a breaking schema change is split across releases; Test-SafeMigrations.ps1 (DAT-003) fails each drop, rename, alter, data change or raw SQL in a migration's Up that has no DAT-003 reason"
+        how: "code review checks that a breaking schema change is split across releases; Test-SafeMigrations.ps1 (DAT-003) reports each drop, rename, alter, data change or raw SQL in a migration's Up that has no DAT-003 reason, as a warning while DAT-003 is a should (ADR-0089, ADR-0090)"
     scope: [web-api, blazor]
     paths: ["**/Migrations/**"]
   - id: DAT-014
@@ -281,7 +280,8 @@ rules:
     why: "A bundle runs without the SDK or the source and a script can be reviewed first, while startup migration needs the application to have elevated access to change the schema. The kit's tighter rule for server databases, that startup migration is never used outside local development, is DAT-004."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying"
@@ -314,6 +314,8 @@ rules:
     layer: outside
     basis: authority
     status: accepted
+    strength: should
+    when: [has-database]
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/azure/azure-sql/database/troubleshoot-common-connectivity-issues, retrieved 2026-11-17", "https://learn.microsoft.com/ef/core/miscellaneous/connection-resiliency, retrieved 2026-11-17"]
     quotes:
@@ -342,17 +344,21 @@ rules:
         retrieved: "2026-11-17"
         text: "Enabling retry on failure causes EF to internally buffer the resultset, which may significantly increase memory requirements for queries returning large resultsets."
     enforcement:
+      - kind: gate
+        in: [kit]
+        how: "ci: the sample's InfrastructureRegistrationTests check that its database is SQL Server with an execution strategy that retries transient failures; with DAT-015 a should, a failure warns (ADR-0090 decision 13)"
       - kind: advisory
         in: [kit, app]
-        how: "code review checks the provider's registration and any explicit transaction; the sample's SQLite provider has no execution strategy, so the check waits for the sample's move to SQL Server (GAP-025)"
+        how: "code review checks the provider's registration and any explicit transaction"
     scope: [web-api, blazor]
     paths: ["**/*Infrastructure*/**"]
   - id: DAT-016
     statement: "To implement optimistic concurrency in EF Core, the application must properly handle the case where a concurrency conflict occurs and SaveChanges throws a DbUpdateConcurrencyException: it must catch and handle the exception appropriately, possibly by retrying the entire operation on the new data."
-    why: "EF Core configures a property as a concurrency token and arranges for the update to fail on save if the data has changed since it was queried; without handling that failure, a conflict surfaces as an unhandled exception (rules audit, owner 2026-11-12). Which entities carry a token, and the 409 for an HTTP API, are DAT-008."
+    why: "EF Core configures a property as a concurrency token and arranges for the update to fail on save if the data has changed since it was queried; without handling that failure, a conflict surfaces as an unhandled exception (rules audit, owner 2026-11-12). Which entities carry a token, that a conflict is never silently overwritten, and the 409 for an HTTP API, are proposal DAT-008."
     layer: outside
     basis: authority
     status: accepted
+    strength: must
     ratified: "owner, 2026-11-12"
     sources: ["https://learn.microsoft.com/ef/core/saving/concurrency, retrieved 2026-11-17"]
     quotes:
@@ -376,7 +382,8 @@ rules:
     why: "A migration may drop a column when the intent was to rename it, or may fail for various reasons when applied to a database; a model change that no migration covers is what the CI check finds before deployment."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying, retrieved 2026-11-17", "https://learn.microsoft.com/ef/core/managing-schemas/migrations/managing, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/managing-schemas/migrations/applying"
@@ -394,7 +401,7 @@ rules:
     enforcement:
       - kind: advisory
         in: [kit, app]
-        how: "code review checks that a migration was read and its model snapshot kept; no CI step runs has-pending-model-changes yet, and the HasPendingModelChanges test in DAT-002 waits for the sample (GAP-025)"
+        how: "code review checks that a migration was read and its model snapshot kept; in place of a has-pending-model-changes step, the sample's IntegrationTests run HasPendingModelChanges, the same comparison of the model with the last migration's snapshot (DAT-002), and an app adds that test; that test names DAT-017 in its Rule trait, so a failure fails though DAT-002 is a should (ADR-0090 decision 13)"
     scope: core
     paths: ["**/Migrations/**", ".github/workflows/**"]
   - id: DAT-018
@@ -402,7 +409,9 @@ rules:
     why: "EF Core's page says mobile, browser, desktop, function and RID-specific projects can require a workload or native host that dotnet ef can't execute. This applies only where an app chooses EF Core: .NET MAUI's local database docs use sqlite-net-pcl, not EF Core."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
+    unconditional: "'when the application project is platform-specific' is about the project, and the statement carries it ('In a platform-specific app that uses EF Core migrations')"
     sources: ["https://learn.microsoft.com/ef/core/managing-schemas/migrations/projects, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/managing-schemas/migrations/projects"
@@ -425,7 +434,9 @@ rules:
     why: "EF Core's tooling and bundles rely on the synchronous delegate; seeding in normal app execution can cause concurrency issues when several instances run, and needs permission to change the schema."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
+    unconditional: "'even if your application normally uses asynchronous APIs' widens the rule to every app rather than limiting it"
     sources: ["https://learn.microsoft.com/ef/core/modeling/data-seeding, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/modeling/data-seeding"
@@ -448,7 +459,8 @@ rules:
     why: "Code that touches both is more complicated and must keep foreign keys and navigations consistent in every case."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/ef/core/change-tracking/relationship-changes, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/change-tracking/relationship-changes"
@@ -471,7 +483,8 @@ rules:
     why: "An empty collection already says that no related entities exist, so a null list adds a second way to say it."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/ef/core/miscellaneous/nullable-reference-types, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/miscellaneous/nullable-reference-types"
@@ -488,7 +501,8 @@ rules:
     why: "The page says the constant version continuously pollutes the cache and causes other queries to be re-compiled, slowing them down as well."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: should
     sources: ["https://learn.microsoft.com/ef/core/performance/advanced-performance-topics, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/performance/advanced-performance-topics"
@@ -508,7 +522,8 @@ rules:
     why: "A benchmark on a database that doesn't look like production may not represent actual performance in production."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/ef/core/performance/performance-diagnosis, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/performance/performance-diagnosis"
@@ -531,7 +546,8 @@ rules:
     why: "Tests that share one database interfere with each other when they run in parallel or leave committed data behind, and the failures look random."
     layer: outside
     basis: authority
-    status: proposed
+    status: accepted
+    strength: must
     sources: ["https://learn.microsoft.com/ef/core/testing/testing-with-the-database, retrieved 2026-11-17"]
     quotes:
       - source: "https://learn.microsoft.com/ef/core/testing/testing-with-the-database"
@@ -556,9 +572,9 @@ rules:
 
 # Data
 
-How an app stores its data: which database it picks (DAT-001, `docs/database-guide.md`, ADR-0053), how its schema changes (DAT-002 to DAT-004, ADR-0054, and EF Core's own guidance in DAT-011, DAT-013, DAT-014, DAT-017 and DAT-018), how its tests and local development reach the database (DAT-005, with EF Core's testing guidance in DAT-012 and DAT-024), how a cloud database stays free until the owner decides otherwise (DAT-006), and how the code reaches the data: resilient connections (DAT-007, DAT-015), no lost updates (DAT-008, DAT-016), efficient queries (DAT-009, DAT-022, DAT-023), parameterized SQL (DAT-010), seeding (DAT-019) and the model (DAT-020, DAT-021).
+How an app stores its data: which database it picks (DAT-001, `docs/database-guide.md`, ADR-0053), how its schema changes (DAT-002 to DAT-004, ADR-0054, and EF Core's own guidance in DAT-011, DAT-013, DAT-014, DAT-017 and DAT-018), how its tests and local development reach the database (DAT-005, with EF Core's testing guidance in DAT-012 and DAT-024), how a cloud database stays free until the owner decides otherwise (DAT-006), and how the code reaches the data: resilient connections (DAT-015), no lost updates (DAT-016), efficient queries (DAT-009, DAT-022, DAT-023), parameterized SQL (DAT-010), seeding (DAT-019) and the model (DAT-020, DAT-021).
 
-A rule with `basis: authority` states only what its cited page says, at the page's own strength, and stores the sentence that says it. The kit's and the owner's tightenings are `basis: preference` rules beside them: DAT-002 (EF Core and migrations for every server relational database) and DAT-003 (the `// DAT-003:` comment) beside DAT-011 and DAT-013, DAT-004 (never migrate a server database at startup) beside DAT-014, DAT-005 (no fakes) beside DAT-012, DAT-007 (retries for every cloud or server database) beside DAT-015, and DAT-008 (a token on every entity that can change at once) beside DAT-016. EF Core rules apply to an app that uses EF Core. A database on the user's device is reached however the app chooses; .NET MAUI's local database docs use sqlite-net-pcl, so a MAUI app is under them only if it picks EF Core.
+A rule with `basis: authority` states only what its cited page says, at the page's own strength, and stores the sentence that says it. The kit's and the owner's tightenings are `basis: preference` rules beside them: DAT-002 (EF Core and migrations for every server relational database) and DAT-003 (the `// DAT-003:` comment) beside DAT-011 and DAT-013, DAT-004 (never migrate a server database at startup) beside DAT-014, and DAT-005 (no fakes) beside DAT-012; an agent's widenings of DAT-015 and DAT-016, retries for every cloud or server database and a token on every entity that can change at once, are proposals DAT-007 and DAT-008 in `docs/proposals/data.md`. EF Core rules apply to an app that uses EF Core. A database on the user's device is reached however the app chooses; .NET MAUI's local database docs use sqlite-net-pcl, so a MAUI app is under them only if it picks EF Core.
 
 ## Changing the schema safely
 
@@ -575,7 +591,7 @@ While a release rolls out, and again after a rollback, the version that was runn
    migrationBuilder.DropColumn(name: "Notes", table: "Orders");
    ```
 
-`Test-SafeMigrations.ps1` runs in the shared app checks (`app-checks.reusable.yml`). An app runs it as `./.kit/tools/Test-SafeMigrations.ps1 -Path .`. It reads each migration's `Up` method and fails on each call to an operation that removes or changes what the running version uses, unless that call has a `// DAT-003:` comment with a reason. The operations are listed once, in the script's `$UnsafeOperations`: drops, renames and alters, changes to existing data, and raw `Sql`, which could do anything. It can't tell whether the reason is true, or whether a new constraint (a foreign key, unique or check constraint) would reject the running version's writes; code review checks those. It reads the C# as text, so a migration that builds its operations in a helper method isn't checked.
+`Test-SafeMigrations.ps1` runs in the shared app checks (`app-checks.reusable.yml`). An app runs it as `./.kit/tools/Test-SafeMigrations.ps1 -Path .`. It reads each migration's `Up` method and reports each call to an operation that removes or changes what the running version uses, unless that call has a `// DAT-003:` comment with a reason: it warns while DAT-003 is a `should`, fails if it becomes a `must`, and skips an app whose profile answers `has-server-database=no` (ADR-0089, ADR-0090). The operations are listed once, in the script's `$UnsafeOperations`: drops, renames and alters, changes to existing data, and raw `Sql`, which could do anything. It can't tell whether the reason is true, or whether a new constraint (a foreign key, unique or check constraint) would reject the running version's writes; code review checks those. It reads the C# as text, so a migration that builds its operations in a helper method isn't checked.
 
 Generate each migration with `dotnet ef migrations add <Name>`, read it before committing, and keep the model snapshot that comes with it. A test that calls `context.Database.HasPendingModelChanges()` fails when someone changes the model and forgets the migration.
 
@@ -597,10 +613,18 @@ These need Docker on the developer's machine. GitHub's `ubuntu-latest` runners h
 
 The free offers and the setting that keeps each free are in `docs/database-guide.md`. Creating a cloud resource is the owner's call (SEC-003), so an agent writes the setting into the plan, or the infrastructure code once apps have it (GAP-016), and the owner creates the resource.
 
-## Not yet in the sample
+## In the sample
 
-The sample app still uses SQLite, with `EnsureCreated` at startup. Moving it to SQL Server with migrations and Testcontainers, to prove DAT-002 and DAT-005 the way the sample proves the other rules, is GAP-025.
+The sample app runs on SQL Server, and proves DAT-002, DAT-004, DAT-005 and DAT-015 (GAP-025, ADR-0098):
+
+- **Migrations:** `sample/src/Bookmarks.Infrastructure/Migrations` holds them, scaffolded by `dotnet ef migrations add`. `InfrastructureRegistrationTests` fails when the model has a change no migration covers (`HasPendingModelChanges`), and `MigrationTests` takes them back off. EF Core writes migrations in its own style, so `.editorconfig` marks the files `dotnet ef` writes there (`<timestamp>_<Name>.cs`, and so its Designer file; the snapshot carries its own `<auto-generated />`) as generated code, and the analyzers leave them alone. A file of the app's own in that folder is analyzed like any other.
+- **No schema at startup:** `Program.cs` never calls `EnsureCreated` or `Migrate`, and `StartupTests` starts the app with a database nothing answers for. The load test applies the migrations with `dotnet ef database update` before the app starts (`performance.reusable.yml`'s `load-test-sql-server-pin`); a deployment will use a bundle (DAT-004), which waits for one (GAP-015, ADR-0098).
+- **The real engine:** the integration and functional tests start one SQL Server container per test process (`sample/tests/SqlServer`, `Testcontainers.MsSql`, the image pinned by digest in its `Dockerfile`), and give each test or host a new database with the migrations applied. Without Docker, a local run skips them and says to start Docker; a CI run fails them. `Initialize-DevMachine.ps1` reports whether Docker is running.
+- **What the engine changed:** SQL Server's default collation ignores case, so the owner id and the URL use a binary one (SEC-009: "Alice" never reads alice's bookmarks). It compares a `uniqueidentifier` by its last six bytes first, so pages are ordered by creation time with the key as the tie-breaker (API-004). And it caps an index key at 1,700 bytes (900 clustered), so the table is clustered on the owner and creation time, with a nonclustered key: the key's random bits would put each insert at a random place, and the URL is too long to be a key column. SQLite hid all three.
+- **Retries:** the registration uses SQL Server's retrying execution strategy, and the service makes each key itself, so a retried commit can't add a second row. When a commit succeeds but its acknowledgement is lost, the retry fails on the key, and the caller gets a 500 for a bookmark that was saved; asking again answers 409, since the URL is already there. EF Core's connection resiliency page describes the case.
+
+To run it yourself, start SQL Server from the pinned image in Docker, put its connection string in the API's user secrets (`dotnet user-secrets set ConnectionStrings:Bookmarks "<connection string>" --project sample/src/Bookmarks.Api`), and apply the migrations with `dotnet ef database update --project sample/src/Bookmarks.Infrastructure --startup-project sample/src/Bookmarks.Api` (after `dotnet tool restore`, which installs the pinned `dotnet-ef`). `sample/README.md` has the commands.
 
 ## Pending ratification
 
-DAT-001 to DAT-006 were added in auto mode (ADR-0035), so they stay `proposed` until you accept them, as do DAT-011 to DAT-014 and DAT-017 to DAT-024, which re-source those rules and add EF Core's guidance (2026-11-17). DAT-007 to DAT-010, and DAT-015 and DAT-016, which split from DAT-007 and DAT-008, came from the rules audit, which you accepted on 2026-11-12.
+DAT-001 to DAT-006 were added in auto mode (ADR-0035), so they're `should` until you make one a `must`, and DAT-011 to DAT-014 and DAT-017 to DAT-024, which re-source those rules and add EF Core's guidance (2026-11-17), have their pages' strength (ADR-0090). DAT-009 and DAT-010, and DAT-015 and DAT-016, which split from DAT-007 and DAT-008, came from the rules audit, which you accepted on 2026-11-12 (Pacific time). DAT-007 and DAT-008 were the kit's own: an agent proposed them in that audit and widened them in PR 88, merged in auto mode, and your 'Yes, accept them' answered the whole table at once, so on 2026-11-29 your policy (ADR-0090 decision 17) made them proposals in `docs/proposals/data.md`; what EF Core's and Azure SQL's pages say stays in DAT-015 and DAT-016.
