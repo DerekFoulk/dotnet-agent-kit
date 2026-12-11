@@ -161,7 +161,8 @@ Describe 'New-ShippedSolutionFilter.ps1' {
         @((Get-Content -Raw -LiteralPath $filter | ConvertFrom-Json).solution.projects) | Should -Be @('src/App/App.csproj')
     }
 
-    # Review 3 of PR 48: the list matches CycloneDX 6.3.1's Utils.IsSupportedProjectType, .xsproj (X#) included.
+    # Review 3 of PR 48: the list matches Utils.IsSupportedProjectType in the CycloneDX version the kit pins
+    # (.config/dotnet-tools.json), .xsproj (X#) included.
     It 'asks MSBuild about a <Extension> project, a type CycloneDX reads' -ForEach @(
         @{ Extension = '.csproj' }, @{ Extension = '.fsproj' }, @{ Extension = '.vbproj' }, @{ Extension = '.xsproj' }
     ) {
