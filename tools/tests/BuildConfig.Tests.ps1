@@ -246,6 +246,22 @@ Describe 'Repo build configuration' -Tag 'Build' {
         $sdk.allowPrerelease | Should -BeFalse
     }
 
+    # SUP-005: every SDK-style project targets the .NET of the SDK global.json pins (a multi-target one among its
+    # others), so the target framework moves with the SDK (ADR-0105). A newer SDK still builds a project left on an
+    # older .NET, so only this check notices one.
+    It 'targets the .NET of the pinned SDK in every SDK-style C# and F# project (ADR-0105)' {
+        $major = ([version] (Get-Content -Raw -Path (Join-Path $repoRoot 'global.json') | ConvertFrom-Json).sdk.version).Major
+        $offTarget = foreach ($project in @(git -C $repoRoot ls-files '*.csproj' '*.fsproj')) {
+            [xml] $xml = Get-Content -Raw -LiteralPath (Join-Path $repoRoot $project)
+            if (-not $xml.DocumentElement.GetAttribute('Sdk')) { continue }
+            $frameworks = @($xml.SelectNodes('/Project/PropertyGroup/TargetFramework | /Project/PropertyGroup/TargetFrameworks') |
+                    ForEach-Object { $_.InnerText -split ';' } | Where-Object { $_ })
+            if (@($frameworks | Where-Object { $_ -match "^net$major\.0(-.+)?$" }).Count -eq 0) { "${project}: $($frameworks -join ';')" }
+        }
+
+        ($offTarget -join "`n") | Should -BeNullOrEmpty -Because "each project should target net$major.0, the pinned SDK's .NET"
+    }
+
     # SUP-012: nuget.config requires every package to carry a signature from a trusted signer, nuget.org's repository
     # signature. The clean fixture restores nuget.org's packages under that policy; this one restores an unsigned
     # package from a local folder, which the policy must refuse.
