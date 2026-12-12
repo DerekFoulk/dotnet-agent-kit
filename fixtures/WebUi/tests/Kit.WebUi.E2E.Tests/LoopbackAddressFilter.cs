@@ -14,8 +14,8 @@ namespace Kit.WebUi.E2E.Tests;
 /// <remarks>
 /// A startup filter runs while the app builds its pipeline, on the app's own thread, before Kestrel binds. The factory's
 /// UseKestrel(0) set the same address after the app had built its host instead, racing the app's Program, which starts
-/// Kestrel on a thread of its own, and it threw whenever Kestrel bound first (dotnet/aspnetcore#67340). ASP.NET Core
-/// moved UseKestrel(port) to a startup filter like this one after .NET 10 (dotnet/aspnetcore#70520).
+/// Kestrel on a thread of its own, and it threw whenever Kestrel bound first (dotnet/aspnetcore#67340), in .NET 10 and
+/// 11 alike. ASP.NET Core moves UseKestrel(port) to a startup filter like this one in .NET 12 (dotnet/aspnetcore#70520).
 /// </remarks>
 internal sealed class LoopbackAddressFilter(IServer server) : IStartupFilter
 {
