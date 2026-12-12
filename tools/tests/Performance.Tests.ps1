@@ -54,6 +54,18 @@ Describe 'Performance tests (GAP-012)' {
             @($json.Items.PackageReference.Identity) | Should -Contain 'BenchmarkDotNet'
         }
 
+        # ADR-0105: BenchmarkDotNet 0.15.8, its latest stable release, doesn't know .NET 11. Its default toolchain, which
+        # builds each benchmark into a process of its own, throws before any runs ("GetRuntimeVersion not implemented
+        # for NotRecognized"), while its in-process toolchain runs them on .NET 11. Drop this test with the setting it
+        # checks once a stable BenchmarkDotNet knows the target .NET.
+        It 'runs <Project>''s benchmarks in process, which BenchmarkDotNet 0.15.8 can do on .NET 11' -ForEach @(
+            @{ Project = 'sample/tests/Bookmarks.Benchmarks/Bookmarks.Benchmarks.csproj' }
+        ) {
+            $json = dotnet msbuild (Join-Path $root $Project) -nologo -getItem:AssemblyAttribute | ConvertFrom-Json
+
+            @($json.Items.AssemblyAttribute.Identity) | Should -Contain 'BenchmarkDotNet.Attributes.InProcessAttribute'
+        }
+
         It 'gives every benchmarks project a benchmark-budget.json' {
             $script:BenchmarkProjects.Count | Should -BeGreaterThan 0
             foreach ($project in $script:BenchmarkProjects) {
