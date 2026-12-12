@@ -32,7 +32,7 @@ Three facts shape how far that goes:
 
 As Option 2, with these limits:
 - pip: patch and minor updates, as for NuGet (a 0.x package and a major stay the owner's), from PRs that only move pins: a PR that adds or removes a package is the owner's. A package with a calendar version (`certifi` 2026.11.20, `gevent` 26.9.0) promises no compatibility, so its updates are the owner's too.
-- Docker: a new digest under a tag that names a major (`2025-latest`) is a patch, when the image's labels show the same major and the same OS release in the old and new digests (a moving tag can switch its base OS); a tag change is classed by its version, as SemVer counts it; a change to anything else in the tag (its variant or OS), a tag that isn't a version, or a new digest under `latest`, is the owner's.
+- Docker: a new digest under a tag that names a major (`2025-latest`) is a patch, when the image's labels show the same major and the same OS release in the old and new digests (a moving tag can switch its base OS); a tag change is classed by its version, as SemVer counts it, only when the image's project follows SemVer (a Python minor can remove modules, so it's the owner's); a change to anything else in the tag (its variant or OS), a tag that isn't a version, or a new digest under `latest`, is the owner's.
 - Docker: the PR's last Dependabot commit is at least 7 days old, so the image has been public that long, the wait Dependabot gives every other update.
 - Out of scope: the gitleaks image (the secret scan's, a hard limit), the Playwright image (moves with `Microsoft.Playwright`, ADR-0061) and Maven (PMD), which the owner's yes didn't name.
 
