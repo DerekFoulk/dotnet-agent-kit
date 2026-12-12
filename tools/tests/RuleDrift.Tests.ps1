@@ -193,6 +193,13 @@ Describe 'Rules stated in several places agree' {
             Get-Between $finishWork '\*\*The version change is a patch or minor\.\*\*' '\r?\n' |
                 Should -Match 'calendar version[^.]*is the owner''s'
         }
+
+        # Python's minors can remove modules (PEP 594), so a tag's version reads as SemVer only where its project says
+        # it follows SemVer (review 3 of ADR-0106's PR).
+        It 'finish-work step 5 reads a Docker tag''s version as SemVer only for a project that follows it' {
+            Get-Between $finishWork '\*\*The version change is a patch or minor\.\*\*' '\r?\n' |
+                Should -Match 'A tag change is classed by the version in the tag, as SemVer counts it, only when the image''s project follows SemVer'
+        }
     }
 
     It 'the plan checklist''s Accessibility heading points at UI-001 in its standard' {
