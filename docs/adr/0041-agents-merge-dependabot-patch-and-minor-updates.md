@@ -76,6 +76,7 @@ The owner chose Option C on 2026-11-09 ("Option C it is"), after asking for more
 - DOD-006 is accepted. DOD-004, AGENTS.md "Done means" (kit and app template), "Working modes" and `finish-work` steps 4 and 5 now point a bot's PR to it.
 - Dependabot alerts and security updates are on in the kit, and `New-KitApp` turns both on for every app, private or public, after adding the ruleset. Security updates skip the cooldown, so the longer waits delay only routine updates.
 - This amends ADR-0035: auto mode's merge rights now include these Dependabot PRs, not only the agent's own, and its guardrails include the cooldown.
+- **Amended by ADR-0105 (2026-12-12):** agents may also merge Dependabot's patch and minor updates of pip packages and Docker images, with the owner's yes of that day. `finish-work` step 5 says how a Docker update is classed and that an image's new digest must be 7 days old; Maven (PMD), the gitleaks image and the Playwright image stay the owner's.
 - What gets harder: an agent must read the version change correctly. A grouped Dependabot PR, which bumps several packages, counts as major if any one bump is major. If the agent can't tell, the PR is the owner's.
 
 ## Pillars affected

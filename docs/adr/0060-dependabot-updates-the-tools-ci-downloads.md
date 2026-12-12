@@ -62,7 +62,7 @@ Option 1: Dependabot proposes both tools on its usual schedule with its usual wa
 
 Option 1, decided in auto mode (ADR-0035) on 2026-11-11, at the owner's request.
 
-- Merging a PMD or gitleaks update stays the owner's: ADR-0041 lets agents merge only NuGet, .NET tool and SDK updates.
+- Merging a PMD or gitleaks update stays the owner's: ADR-0041 lets agents merge only NuGet, .NET tool and SDK updates. (Update, 2026-12-12: ADR-0105 adds pip and Docker updates, but leaves Maven (PMD) and the gitleaks image the owner's.)
 - Option 4 waits, as GAP-029: today's guarantee is kept, not lowered, and the signature check adds a third party's key to pin and rotate. Revisit it if a PMD release key is published somewhere the kit already trusts, or if a pin ever has to be taken from an unverified source.
 - **Update (2026-11-16): Option 4 added, closing GAP-029** (in auto mode; owner, 2026-11-16: "Finish the free gaps"). The details follow.
   - **The key.** PMD's documentation publishes its release key: "PMD Release Signing Key <releases@pmd-code.org>", primary fingerprint `2EFA55D0785C31F956F2F87EA0B5CA1A4E086838`, signing subkey `1E046C19ED2873D8C08AF7B8A0632691B78E3422`. That page is on docs.pmd-code.org, not on GitHub, where the zip and its `.asc` are.
