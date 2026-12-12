@@ -132,6 +132,23 @@ Describe 'Rules stated in several places agree' {
         $guardrailCopies['AGENTS.md "Working modes"'] | Should -Match '`finish-work` skill'
     }
 
+    # Which Dependabot PRs an agent may merge in auto mode (ADR-0041, widened to pip and Docker by ADR-0105, owner,
+    # 2026-12-12): each copy names every ecosystem an agent merges and every kind that stays the owner's.
+    It 'every copy of the Dependabot merge scope names <Item>' -ForEach @(
+        @{ Item = 'NuGet' }, @{ Item = '\.NET tools' }, @{ Item = 'SDK' }, @{ Item = 'pip' }, @{ Item = 'Docker' }
+        @{ Item = 'major' }, @{ Item = '0\.x' }, @{ Item = 'Actions' }, @{ Item = 'PMD' }, @{ Item = 'gitleaks' }
+        @{ Item = 'Playwright' }
+    ) {
+        $scopeCopies = [ordered]@{
+            'AGENTS.md "Working modes"' = Get-Between $agents 'You may merge a Dependabot PR' '\(ADR-0041'
+            'finish-work step 5'        = Get-Between $finishWork 'If it''s Dependabot''s' 'Any other bot''s PR'
+            'README "CI"'     = Get-Between (Read-Text 'README.md') 'In auto mode an agent merges its patch and minor updates' '\(ADR-0041'
+        }
+        foreach ($copy in $scopeCopies.GetEnumerator()) {
+            $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item'"
+        }
+    }
+
     It 'the plan checklist''s Accessibility heading points at UI-001 in its standard' {
         # The checklist points at the rule instead of restating WCAG's criteria, so the two can't disagree (CRF-003).
         $checklist = Get-Between (Read-Text '.claude/skills/plan-checklist/SKILL.md') '## Accessibility' '\r?\n## '
