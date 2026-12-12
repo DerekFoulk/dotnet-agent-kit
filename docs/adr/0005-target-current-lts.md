@@ -1,7 +1,8 @@
 # ADR-0005: Target the current .NET LTS
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0105
 - **Date:** 2026-11-01
+- **Superseded by ADR-0105 (2026-12-12):** the owner chose the latest stable .NET, LTS or not, on 2026-12-04; the kit targets .NET 11.
 
 ## Context
 

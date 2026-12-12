@@ -48,7 +48,6 @@ Their descriptions total 6,181 characters. With the kit's own skills that's 8,00
 | `dotnet-trace-collect`, `dump-collect` | `dotnet-diag` | Install diagnostic tools on the machine (SEC-003), for production incidents, which the kit has no rules for yet |
 | `troubleshoot-binlog-mcp` | `dotnet-msbuild` | Uses a binlog MCP server, a connector the kit hasn't allowlisted (proposal SEC-004) |
 | `use-igniteui-blazor` | `dotnet-blazor` | A third-party commercial component library; a commercial repo may not use it (proposal SEC-005), and no kit app uses it |
-| `migrate-dotnet10-to-dotnet11`, `process-api-net11`, `system-text-json-net11` | `dotnet-upgrade`, `dotnet11` | .NET 11 isn't an LTS release; the kit targets the current LTS, and anything else needs an ADR (ARC-004, ADR-0005) |
 | `nuget-trusted-publishing` | `dotnet-advanced` | Publishes packages to nuget.org and changes repo and nuget.org settings; kit apps don't publish packages, and repo settings are the owner's (SEC-003) |
 
 ### Has scripts
@@ -81,7 +80,7 @@ The kit copies instructions only. A third-party script would run on the owner's 
 
 ### Fits, waiting for room in the budget
 
-These fit the kit's stack and rules. Each would push the listing past its budget, so one comes in when another goes out, or when the budget changes. The likeliest first: the MAUI skills when an app adds a MAUI client (ADR-0008), and the upgrade skills when a mature repo moves to the current LTS (ADR-0015).
+These fit the kit's stack and rules. Each would push the listing past its budget, so one comes in when another goes out, or when the budget changes. The likeliest first: the MAUI skills when an app adds a MAUI client (ADR-0008), and the upgrade skills when an existing app moves to a new .NET release (ADR-0015, ADR-0105).
 
 | Skill | Upstream plugin |
 |---|---|
@@ -89,6 +88,7 @@ These fit the kit's stack and rules. Each would push the listing past its budget
 | `collect-user-input`, `configure-auth`, `coordinate-components`, `fetch-and-send-data`, `plan-ui-change`, `support-prerendering`, `use-js-interop` | `dotnet-blazor` |
 | `convert-blazor-server-to-webapp` | `dotnet-aspnetcore` |
 | `migrate-dotnet8-to-dotnet9`, `migrate-dotnet9-to-dotnet10`, `dotnet-aot-compat` | `dotnet-upgrade` |
+| `migrate-dotnet10-to-dotnet11`, `process-api-net11`, `system-text-json-net11` (the kit targets .NET 11 since ADR-0105) | `dotnet-upgrade`, `dotnet11` |
 | `assertion-quality`, `test-anti-patterns`, `test-smell-detection`, `test-gap-analysis`, `grade-tests`, with `test-analysis-extensions`, which they read | `dotnet-test` |
 | `test-value-evidence`, `crap-score`, `detect-static-dependencies`, `testability-obstacle`, `generate-testability-wrappers`, `migrate-static-to-wrapper`, `platform-detection`, `mtp-hot-reload`, `scaffold-dotnet-test-project` | `dotnet-test` |
 | `csharp-refactoring`, `dotnet-breaking-changes` | `dotnet` |

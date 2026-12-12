@@ -106,17 +106,14 @@ proposals:
         by: agent
         proposed: "2026-11-01, ADR-0016"
   - id: ARC-022
-    statement: "The .NET target is the latest stable LTS release; a non-LTS target, Blazor Hybrid for a mobile app, and microservices each need an ADR."
-    why: "Parts of ARC-004 that agents wrote (ADR-0005, brief D5 and D8), approved only with PR 2, so under the owner's policy (2026-11-29) they're proposals until he adopts or drops them. His sentence about LTS described the SDK on his machine, not a target; his words on the target, the latest stable version, are SUP-005's, and the two differ whenever a standard-term release is current. ARC-004 keeps his native MAUI default, ARC-015 asks for a decision record for architectural decisions, and ARC-019 for a business requirement behind every design decision; Well-Architected's 'microservices aren't the best option for every application' describes and directs nothing."
+    statement: "Blazor Hybrid for a mobile app, and microservices, each need an ADR."
+    why: "Parts of ARC-004 that agents wrote (brief D8), approved only with PR 2, so under the owner's policy (2026-11-29) they're proposals until he adopts or drops them. He dropped the rest on 2026-12-04, the latest stable LTS target and an ADR for a non-LTS one (ADR-0005): 'we should support the latest .NET regardless of LTS or not' (ADR-0105, SUP-005). ARC-004 keeps his native MAUI default, ARC-015 asks for a decision record for architectural decisions, and ARC-019 for a business requirement behind every design decision; Well-Architected's 'microservices aren't the best option for every application' describes and directs nothing."
     strength: must
-    sources: ["ADR-0005", "ADR-0008", "https://learn.microsoft.com/azure/well-architected/reliability/simplify, retrieved 2026-11-17"]
+    sources: ["ADR-0008", "https://learn.microsoft.com/azure/well-architected/reliability/simplify, retrieved 2026-11-17"]
     origin:
-      - part: "The .NET target is the latest stable LTS release, so a non-LTS target is an exception"
+      - part: "Blazor Hybrid for a mobile app needs an ADR"
         by: agent
-        proposed: "2026-11-01, ADR-0005"
-      - part: "A non-LTS target and Blazor Hybrid each need an ADR"
-        by: agent
-        proposed: "2026-11-01, the kit's brief D5 and D8 (ADR-0005, ADR-0008)"
+        proposed: "2026-11-01, the kit's brief D8 (ADR-0008)"
       - part: "Microservices need an ADR"
         by: agent
         proposed: "2026-11-01, the kit's brief D8 (ADR-0008)"
