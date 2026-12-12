@@ -3,7 +3,7 @@ topic: supply-chain
 rules:
   - id: SUP-005
     statement: "Use the latest stable version of C# and .NET, not a prerelease."
-    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK; a latest stable .NET that isn't an LTS release still needs ARC-004's ADR. He made this rule a kit default, a must, on 2026-11-30. Pinning the SDK in global.json was the agent's, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17); it's rule SUP-019 since he adopted the exact pin on 2026-12-10."
+    why: "The owner tries to use the latest stable version of C# and .NET, as part of the platinum standard he asked for (2026-10-27), which rules out a prerelease SDK. On 2026-12-04 he said the latest stable .NET is the target whether or not it's an LTS release (ADR-0105, which supersedes ADR-0005's LTS target). He made this rule a kit default, a must, on 2026-11-30. Pinning the SDK in global.json was the agent's, retired from this rule 2026-11-29 by his policy (ADR-0090 decision 17); it's rule SUP-019 since he adopted the exact pin on 2026-12-10."
     layer: owner
     basis: preference
     status: accepted
@@ -17,15 +17,19 @@ rules:
         by: agent
         words: "I think they're all something that are my preferences- but I don't think that disqualifies them from being kit defaults... let's consider The rule of ten (CRF-012) a personal preference, then use the rest as kit defaults."
         approved: "2026-11-30, kit session local_35834b75 (Kit machine setup and handoff), relayed to PR 169's session"
-    sources: ["owner, 2026-11-30", "owner, 2026-10-27", "owner, 2026-11-29"]
+      - part: "The latest stable .NET, whether or not it's an LTS release"
+        by: owner
+        words: "we should support the latest .NET regardless of LTS or not"
+        said: "2026-12-04, kit session local_35834b75 (Kit machine setup and handoff)"
+    sources: ["owner, 2026-12-04", "owner, 2026-11-30", "owner, 2026-10-27", "owner, 2026-11-29"]
     scope: core
     enforcement:
       - kind: gate
         in: [kit]
-        how: "pester: tools/tests/BuildConfig.Tests.ps1 fails when the kit's global.json allows a prerelease SDK (ADR-0104)"
+        how: "pester: tools/tests/BuildConfig.Tests.ps1 fails when the kit's global.json allows a prerelease SDK (ADR-0104), or when a kit project doesn't target the .NET of the SDK global.json pins (ADR-0105)"
       - kind: advisory
         in: [kit, app]
-        how: "no prereleases: no check reads the projects' target frameworks, or an app's global.json, so code review checks that global.json allows no prerelease SDK and no project targets a prerelease .NET or C#; tools/Initialize-DevMachine.ps1 reports an SDK that doesn't satisfy global.json, with the fix"
+        how: "no prereleases: no check reads an app's projects' target frameworks or its global.json, or a project's C# version, so code review checks that global.json allows no prerelease SDK and no project targets a prerelease .NET or C#; and no check fails when a newer stable .NET ships while global.json stays behind, so 'latest' rests on Dependabot's PR for each new SDK (.github/dependabot.yml) and the owner merging it, since a major is his (ADR-0041); tools/Initialize-DevMachine.ps1 reports an SDK that doesn't satisfy global.json, with the fix"
     paths: ["global.json", "Directory.Build.props", "**/*.csproj"]
   - id: SUP-006
     statement: "Builds take their version only from git tags through MinVer; release-please's .release-please-manifest.json is the one version record outside tags, and no build reads it."

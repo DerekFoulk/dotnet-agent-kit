@@ -223,14 +223,25 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
 
         function Invoke-FixtureBuild {
-            param([Parameter(Mandatory)] [string] $Workspace, [string] $Project = '', [switch] $WarnAsError)
+            param([Parameter(Mandatory)] [string] $Workspace, [string] $Project = '', [switch] $WarnAsError, [switch] $ColdCache)
 
             # A failed build is an answer the tests read, so its exit code mustn't become pwsh's error.
             $PSNativeCommandUseErrorActionPreference = $false
             $target = if ($Project) { Join-Path $Workspace $Project } else { $Workspace }
             # -warnaserror as the shared CI builds (dotnet-ci.reusable.yml).
             $switches = @(if ($WarnAsError) { '-warnaserror' })
-            $output = dotnet build $target --configuration Release --nologo @switches 2>&1 | Out-String
+            # -ColdCache: an empty global packages folder of the build's own, under TestDrive. The build then leaves no
+            # build server running, since one keeps the packages' MSBuild tasks (MinVer's) loaded, and Windows can't
+            # delete a loaded file, so Pester couldn't remove TestDrive. The .NET 11 SDK starts the MSBuild server by
+            # default (https://learn.microsoft.com/visualstudio/msbuild/msbuild-server); --disable-build-servers makes
+            # the build ignore every persistent build server (https://learn.microsoft.com/dotnet/core/tools/dotnet-build).
+            $savedPackages = $env:NUGET_PACKAGES
+            if ($ColdCache) {
+                $env:NUGET_PACKAGES = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
+                $switches += '--disable-build-servers'
+            }
+            try { $output = dotnet build $target --configuration Release --nologo @switches 2>&1 | Out-String }
+            finally { $env:NUGET_PACKAGES = $savedPackages }
             [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
         }
     }
@@ -246,6 +257,22 @@ Describe 'Repo build configuration' -Tag 'Build' {
         $sdk.allowPrerelease | Should -BeFalse
     }
 
+    # SUP-005: every SDK-style project targets the .NET of the SDK global.json pins (a multi-target one among its
+    # others), so the target framework moves with the SDK (ADR-0105). A newer SDK still builds a project left on an
+    # older .NET, so only this check notices one.
+    It 'targets the .NET of the pinned SDK in every SDK-style C# and F# project (ADR-0105)' {
+        $major = ([version] (Get-Content -Raw -Path (Join-Path $repoRoot 'global.json') | ConvertFrom-Json).sdk.version).Major
+        $offTarget = foreach ($project in @(git -C $repoRoot ls-files '*.csproj' '*.fsproj')) {
+            [xml] $xml = Get-Content -Raw -LiteralPath (Join-Path $repoRoot $project)
+            if (-not $xml.DocumentElement.GetAttribute('Sdk')) { continue }
+            $frameworks = @($xml.SelectNodes('/Project/PropertyGroup/TargetFramework | /Project/PropertyGroup/TargetFrameworks') |
+                    ForEach-Object { $_.InnerText -split ';' } | Where-Object { $_ })
+            if (@($frameworks | Where-Object { $_ -match "^net$major\.0(-.+)?$" }).Count -eq 0) { "${project}: $($frameworks -join ';')" }
+        }
+
+        ($offTarget -join "`n") | Should -BeNullOrEmpty -Because "each project should target net$major.0, the pinned SDK's .NET"
+    }
+
     # SUP-012: nuget.config requires every package to carry a signature from a trusted signer, nuget.org's repository
     # signature. The clean fixture restores nuget.org's packages under that policy; this one restores an unsigned
     # package from a local folder, which the policy must refuse.
@@ -257,8 +284,8 @@ Describe 'Repo build configuration' -Tag 'Build' {
             $local = Join-Path $workspace 'local-packages'
             New-Item -ItemType Directory -Path $local | Out-Null
             $staging = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
-            New-Item -ItemType Directory -Path (Join-Path $staging 'lib' 'net10.0') | Out-Null
-            Set-Content -Path (Join-Path $staging 'lib' 'net10.0' '_._') -Value ''
+            New-Item -ItemType Directory -Path (Join-Path $staging 'lib' 'net11.0') | Out-Null
+            Set-Content -Path (Join-Path $staging 'lib' 'net11.0' '_._') -Value ''
             Set-Content -Path (Join-Path $staging 'Kit.Unsigned.nuspec') -Value @'
 <?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
@@ -290,10 +317,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
 
             # NuGet checks a signature when it extracts a package, so this build gets an empty global packages folder
             # of its own: a copy already extracted on the machine would skip the check, and this one stays out of it.
-            $savedPackages = $env:NUGET_PACKAGES
-            $env:NUGET_PACKAGES = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
-            try { $build = Invoke-FixtureBuild -Workspace $workspace }
-            finally { $env:NUGET_PACKAGES = $savedPackages }
+            $build = Invoke-FixtureBuild -Workspace $workspace -ColdCache
         }
 
         # .NET doesn't verify signatures during a restore on macOS (SUP-012's exception), so there the unsigned package
@@ -325,10 +349,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
         # passed every test. A cold cache extracts, and so checks, each of nuget.org's packages the fixture uses.
         It 'restores nuget.org''s packages under the policy with a cold cache' {
             $clean = New-FixtureWorkspace -Fixture 'Clean'
-            $savedPackages = $env:NUGET_PACKAGES
-            $env:NUGET_PACKAGES = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
-            try { $cold = Invoke-FixtureBuild -Workspace $clean }
-            finally { $env:NUGET_PACKAGES = $savedPackages }
+            $cold = Invoke-FixtureBuild -Workspace $clean -ColdCache
 
             $cold.ExitCode | Should -Be 0 -Because $cold.Output
         }
@@ -380,7 +401,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
 
         It 'takes its version from the v-prefixed git tag (MinVer)' {
-            $assembly = Join-Path $workspace 'bin' 'Release' 'net10.0' 'Clean.dll'
+            $assembly = Join-Path $workspace 'bin' 'Release' 'net11.0' 'Clean.dll'
             [System.Diagnostics.FileVersionInfo]::GetVersionInfo($assembly).ProductVersion | Should -Match '^1\.2\.3\+'
         }
 

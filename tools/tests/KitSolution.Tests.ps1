@@ -189,18 +189,18 @@ Describe 'Test-BenchmarksProject' {
 # output folder; the evaluation for one framework does. Callers evaluate again through the framework this returns.
 Describe 'Get-FirstTargetFramework' {
     It 'gives the first framework of a multi-target project' {
-        Get-FirstTargetFramework -Properties ([pscustomobject]@{ TargetFramework = ''; TargetFrameworks = 'net10.0;net9.0' }) |
-            Should -Be 'net10.0'
+        Get-FirstTargetFramework -Properties ([pscustomobject]@{ TargetFramework = ''; TargetFrameworks = 'net11.0;net9.0' }) |
+            Should -Be 'net11.0'
     }
 
     It 'skips an empty entry before the first framework' {
-        Get-FirstTargetFramework -Properties ([pscustomobject]@{ TargetFramework = ''; TargetFrameworks = ';net9.0;net10.0' }) |
+        Get-FirstTargetFramework -Properties ([pscustomobject]@{ TargetFramework = ''; TargetFrameworks = ';net9.0;net11.0' }) |
             Should -Be 'net9.0'
     }
 
     # Without both, a single-target project and a multi-target one look alike, so the answer would be a guess.
     It 'stops, naming the property, when the caller didn''t ask MSBuild for <Missing>' -ForEach @(
-        @{ Missing = 'TargetFramework'; Properties = [pscustomobject]@{ TargetFrameworks = 'net10.0;net9.0' } }
+        @{ Missing = 'TargetFramework'; Properties = [pscustomobject]@{ TargetFrameworks = 'net11.0;net9.0' } }
         @{ Missing = 'TargetFrameworks'; Properties = [pscustomobject]@{ TargetFramework = '' } }
     ) {
         { Get-FirstTargetFramework -Properties $Properties } |
@@ -214,12 +214,12 @@ Describe 'Get-FirstTargetFramework' {
     }
 
     It 'gives nothing for a single-target project' {
-        Get-FirstTargetFramework -Properties ([pscustomobject]@{ TargetFramework = 'net10.0'; TargetFrameworks = '' }) |
+        Get-FirstTargetFramework -Properties ([pscustomobject]@{ TargetFramework = 'net11.0'; TargetFrameworks = '' }) |
             Should -BeNullOrEmpty
     }
 
     It 'gives nothing when MSBuild already evaluated the project for one framework of several' {
-        Get-FirstTargetFramework -Properties ([pscustomobject]@{ TargetFramework = 'net9.0'; TargetFrameworks = 'net10.0;net9.0' }) |
+        Get-FirstTargetFramework -Properties ([pscustomobject]@{ TargetFramework = 'net9.0'; TargetFrameworks = 'net11.0;net9.0' }) |
             Should -BeNullOrEmpty
     }
 }

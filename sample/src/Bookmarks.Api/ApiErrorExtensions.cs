@@ -11,18 +11,13 @@ internal static class ApiErrorExtensions
 
     /// <summary>
     /// Adds the exception handler and status code pages. In Development a binding failure (bad JSON, a query value that
-    /// isn't a number) throws BadHttpRequestException; the handler keeps its 400 instead of its default 500. ASP.NET
-    /// Core 11 does this by itself.
+    /// isn't a number) throws BadHttpRequestException, and since ASP.NET Core 11 the handler keeps its 400 by itself
+    /// (API-014).
     /// </summary>
     public static WebApplication UseApiErrors(this WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.UseExceptionHandler(new ExceptionHandlerOptions
-        {
-            StatusCodeSelector = exception => exception is BadHttpRequestException badRequest
-                ? badRequest.StatusCode
-                : StatusCodes.Status500InternalServerError,
-        });
+        app.UseExceptionHandler();
         app.UseStatusCodePages();
         return app;
     }

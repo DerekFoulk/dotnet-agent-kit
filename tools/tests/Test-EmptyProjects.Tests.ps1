@@ -45,9 +45,9 @@ Describe 'Test-EmptyProjects.ps1' {
     It 'doesn''t count what the build writes under obj/ or bin/' {
         $solution = New-Solution @{
             'App.Domain' = @{
-                'obj/Debug/net10.0/App.Domain.AssemblyInfo.cs' = '[assembly: System.Reflection.AssemblyTitle("App.Domain")]'
-                'obj/Debug/net10.0/App.Domain.GlobalUsings.g.cs' = 'global using System;'
-                'bin/Debug/net10.0/Copied.cs' = 'class Copied { }'
+                'obj/Debug/net11.0/App.Domain.AssemblyInfo.cs' = '[assembly: System.Reflection.AssemblyTitle("App.Domain")]'
+                'obj/Debug/net11.0/App.Domain.GlobalUsings.g.cs' = 'global using System;'
+                'bin/Debug/net11.0/Copied.cs' = 'class Copied { }'
             }
         }
 

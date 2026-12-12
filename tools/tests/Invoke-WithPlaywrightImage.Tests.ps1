@@ -17,7 +17,7 @@ Describe 'Invoke-WithPlaywrightImage.ps1' {
         function New-Project([string] $Repo, [string] $Name, [string[]] $Libraries = @(), [string] $Frameworks) {
             $folder = Join-Path $Repo "src/$Name"
             New-Item -ItemType Directory -Force -Path (Join-Path $folder 'obj') | Out-Null
-            $target = if ($Frameworks) { "<TargetFrameworks>$Frameworks</TargetFrameworks>" } else { '<TargetFramework>net10.0</TargetFramework>' }
+            $target = if ($Frameworks) { "<TargetFrameworks>$Frameworks</TargetFrameworks>" } else { '<TargetFramework>net11.0</TargetFramework>' }
             "<Project Sdk=`"Microsoft.NET.Sdk`"><PropertyGroup>$target</PropertyGroup></Project>" |
                 Set-Content -LiteralPath (Join-Path $folder "$Name.csproj")
             $assets = [ordered]@{ version = 3; libraries = [ordered]@{} }
@@ -156,7 +156,7 @@ Describe 'Invoke-WithPlaywrightImage.ps1' {
         }
 
         # The image's own .NET SDK is the 10.0.1xx band of its base image, which can't match a global.json pin such
-        # as 10.0.403, so the container runs the SDK actions/setup-dotnet installed on the runner, which sets DOTNET_ROOT.
+        # as 11.0.101, so the container runs the SDK actions/setup-dotnet installed on the runner, which sets DOTNET_ROOT.
         It 'fails, saying what sets it, when DOTNET_ROOT isn''t set' {
             Get-Command Invoke-WithPlaywrightImage -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
             Remove-Item Env:DOTNET_ROOT
@@ -172,7 +172,7 @@ Describe 'Invoke-WithPlaywrightImage.ps1' {
         It 'reads a multi-targeted Playwright project' {
             Get-Command Invoke-WithPlaywrightImage -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
             $repo = Join-Path $TestDrive 'multi'
-            New-Project $repo 'App.E2E.Tests' -Libraries 'Microsoft.Playwright/1.64.1' -Frameworks 'net10.0;net9.0'
+            New-Project $repo 'App.E2E.Tests' -Libraries 'Microsoft.Playwright/1.64.1' -Frameworks 'net11.0;net9.0'
             $solution = New-Solution $repo 'App.E2E.Tests'
             $pin = New-Pin $repo "FROM mcr.microsoft.com/playwright/dotnet:v1.64.1-noble@$digest"
             Mock docker { $global:LASTEXITCODE = 0 }

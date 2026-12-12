@@ -492,6 +492,8 @@ A kit-managed file the app edited is merged three ways with the kit's change. If
 
 So an app may add its own lines to `.gitignore`, `global.json` or `.claude/settings.json`, and keep them across releases.
 
+A release that moves `global.json` to a new .NET major, as the move to .NET 11 does (ADR-0105), needs more than the pin. On the sync PR's branch, move each of the app's projects to the new target framework (`net11.0`); the kit's shared tests, which the sync compiles into the app's test projects, use the new release's APIs, so the PR doesn't build until then. Move the Microsoft packages in the app's `Directory.Packages.props` (ASP.NET Core, EF Core, `Microsoft.Extensions.*`) to the new release's versions too, as the kit's own did, since the sync never changes a version the app already lists. Then refresh the lock files (`dotnet restore --force-evaluate`) and fix what the new release's analyzers report, since warnings fail the build (STY-004). The release notes mark such a release as a breaking change; the sync's report doesn't flag it yet (issue 198).
+
 Before merging, check the pin against the release tag: the comment gives the `gh api` command. The sync's own tag check runs code from the pinned commit, so it catches a mistaken pin, not a malicious one; the `gh api` check is the one that counts. Don't merge a kit-pin PR without the sync's comment: kit-sync isn't a required check, so a failed sync doesn't block the merge, and the next GitHub Actions PR from Dependabot would then carry the whole sync. A sync PR is a GitHub Actions bump that usually changes the app's guardrails, so the owner merges it (ADR-0041). Run it by hand from a kit clone with its tags:
 
 ```powershell

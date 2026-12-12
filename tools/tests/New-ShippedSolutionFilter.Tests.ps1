@@ -13,7 +13,7 @@ Describe 'New-ShippedSolutionFilter.ps1' {
         function New-Project([string] $Repo, [string] $RelativePath, [string] $Body = '') {
             $path = Join-Path $Repo $RelativePath
             New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
-            "<Project Sdk=`"Microsoft.NET.Sdk`"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>$Body</Project>" |
+            "<Project Sdk=`"Microsoft.NET.Sdk`"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup>$Body</Project>" |
                 Set-Content -LiteralPath $path
         }
 

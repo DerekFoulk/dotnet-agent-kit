@@ -2,7 +2,7 @@
 
   <!-- A fixture for the kit's shared architecture tests: an API whose endpoints the check can't see. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
 
 </Project>

@@ -16,7 +16,7 @@ Describe 'Get-UiProject.ps1' {
             $entries = foreach ($project in $Projects) {
                 $file = Join-Path $dir $project.Path
                 New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null
-                "<Project Sdk=`"Microsoft.NET.Sdk`"><PropertyGroup><TargetFramework>net10.0</TargetFramework>$($project.Properties)</PropertyGroup></Project>" |
+                "<Project Sdk=`"Microsoft.NET.Sdk`"><PropertyGroup><TargetFramework>net11.0</TargetFramework>$($project.Properties)</PropertyGroup></Project>" |
                     Set-Content -LiteralPath $file
                 "<Project Path=`"$($project.Path)`" />"
             }

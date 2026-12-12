@@ -3,7 +3,7 @@
   <!-- A fixture for Test-CodeShape.Tests.ps1: a project with several target frameworks, whose outer evaluation has
        no Compile items. -->
   <PropertyGroup>
-    <TargetFrameworks>net10.0;net9.0</TargetFrameworks>
+    <TargetFrameworks>net11.0;net10.0</TargetFrameworks>
   </PropertyGroup>
 
 </Project>

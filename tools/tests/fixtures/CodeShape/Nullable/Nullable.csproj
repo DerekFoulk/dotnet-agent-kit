@@ -3,7 +3,7 @@
   <!-- A fixture for Test-CodeShape.Tests.ps1: a #nullable directive (STY-013), an unlabelled null-forgiving operator and
        a hand-made generated marker (proposal STY-021). -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
 
 </Project>
