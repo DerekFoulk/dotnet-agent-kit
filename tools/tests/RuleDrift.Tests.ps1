@@ -198,7 +198,7 @@ Describe 'Rules stated in several places agree' {
         # it follows SemVer (review 3 of ADR-0106's PR).
         It 'finish-work step 5 reads a Docker tag''s version as SemVer only for a project that follows it' {
             Get-Between $finishWork '\*\*The version change is a patch or minor\.\*\*' '\r?\n' |
-                Should -Match 'A tag change is classed by the version in the tag, as SemVer counts it, only when the image''s project follows SemVer'
+                Should -Match 'A tag change is classed by the version in the tag, as SemVer counts it, only when the image''s project follows SemVer[^;]*; otherwise it''s the owner''s, as Python''s `3\.12` . `3\.13` is, since a Python minor can remove modules'
         }
     }
 
