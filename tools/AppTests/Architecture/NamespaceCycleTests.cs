@@ -19,7 +19,7 @@ public sealed class NamespaceCycleTests
     /// </summary>
     public static TheoryData<string> Roots =>
         [.. AppLayers.All.Select(assembly => assembly.GetName().Name!)
-            .Select(name => name.Contains('.', StringComparison.Ordinal) ? name[..name.LastIndexOf('.')] : name)
+            .Select(name => name.Contains('.', StringComparison.Ordinal) ? name[..name.LastIndexOf('.', StringComparison.Ordinal)] : name)
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     [Theory(SkipTestWithoutData = true)]

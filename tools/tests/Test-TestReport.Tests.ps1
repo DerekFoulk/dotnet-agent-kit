@@ -19,7 +19,7 @@ Describe 'Test-TestReport.ps1' {
         # One xUnit v2+ XML report, as --report-xunit-xml writes it, in a module's own folder (per-module layout).
         function New-Report {
             param([string] $Results, [string] $Module = 'App.Tests', [object[]] $Tests = @(), [string] $Errors = '')
-            $folder = Join-Path $Results $Module 'net10.0_x64'
+            $folder = Join-Path $Results $Module 'net11.0_x64'
             New-Item -ItemType Directory -Path $folder -Force | Out-Null
             $body = foreach ($test in $Tests) {
                 $traits = if ($test['Rules']) {

@@ -762,7 +762,7 @@ Describe 'Shared CI for app repos' {
             $test | Should -HaveCount 1
             $dir = Join-Path $TestDrive "no-browser-$(New-Guid)"
             New-Item -ItemType Directory -Force -Path (Join-Path $dir 'src/Api/obj'), (Join-Path $dir 'bin') | Out-Null
-            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>' |
+            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>' |
                 Set-Content -LiteralPath (Join-Path $dir 'src/Api/Api.csproj')
             '{ "version": 3, "libraries": { "xunit.v3/4.0.3": { "type": "package" } } }' | Set-Content -LiteralPath (Join-Path $dir 'src/Api/obj/project.assets.json')
             '<Solution><Project Path="src/Api/Api.csproj" /></Solution>' | Set-Content -LiteralPath (Join-Path $dir 'App.slnx')
@@ -772,7 +772,7 @@ Describe 'Shared CI for app repos' {
             $exitWith = if ($_['DotnetExit']) { $_['DotnetExit'] } else { 0 }
             Set-Content -LiteralPath $fake -Value @(
                 "'fake dotnet: test --solution'"
-                '$folder = Join-Path $env:RUNNER_TEMP ''test-results'' ''App.Tests'' ''net10.0_x64'''
+                '$folder = Join-Path $env:RUNNER_TEMP ''test-results'' ''App.Tests'' ''net11.0_x64'''
                 'New-Item -ItemType Directory -Force -Path $folder | Out-Null'
                 "Set-Content -LiteralPath (Join-Path `$folder 'run.xunit.xml') -Value '<assemblies><assembly name=""App.Tests""><collection>$($Report -replace "'", "''")</collection></assembly></assemblies>'"
                 "exit $exitWith"

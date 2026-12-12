@@ -21,7 +21,7 @@ internal static class MemberCountRule
     {
         CompiledProject project = CompiledProject.Of(files);
         HashSet<SyntaxTree> handWritten = [.. project.HandWritten];
-        HashSet<INamedTypeSymbol> measured = new(SymbolEqualityComparer.Default);
+        HashSet<INamedTypeSymbol> measured = [with(SymbolEqualityComparer.Default)];
         foreach (SyntaxTree tree in project.HandWritten)
         {
             SemanticModel model = project.Compilation.GetSemanticModel(tree);

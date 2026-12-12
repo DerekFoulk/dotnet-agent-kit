@@ -19,20 +19,21 @@
   <!-- Sample app (owner approved, 2026-11-04). The label keeps these out of a new app's copy (ADR-0032). -->
   <ItemGroup Label="Sample app">
     <!-- Authentication (ADR-0048, auto mode): JWT bearer, named by Microsoft's "Configure JWT bearer authentication". -->
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
-    <!-- Safety net, transitive (ADR-0104, auto mode): JwtBearer's Microsoft.IdentityModel.Tokens asks for
-         Microsoft.Bcl.Cryptography 10.0.2 or later, and 10.0.0 to 10.0.15 carry CVE-2026-128145 (GHSA-jhxf-6qff-p2jg,
-         high), which NuGet's audit fails the build on. Transitive pinning (CentralPackageTransitivePinningEnabled,
-         above) lifts it to the patched version. Remove it once JwtBearer's dependencies ask for 10.0.16 or later. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <!-- Safety net, transitive (ADR-0104, ADR-0105, auto mode): JwtBearer's Microsoft.IdentityModel.Tokens asks for
+         Microsoft.Bcl.Cryptography 10.0.2 or later, and 10.0.0 to 10.0.15 and 11.0.0 carry CVE-2026-128145
+         (GHSA-jhxf-6qff-p2jg, high), which NuGet's audit fails the build on, net11.0 included. Transitive pinning
+         (CentralPackageTransitivePinningEnabled, above) lifts it to the patched version of the .NET the projects
+         target. Remove it once JwtBearer's dependencies ask for a patched version themselves. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <!-- The database (GAP-025, ADR-0053, ADR-0054): EF Core's SQL Server provider, and its design-time package, which
          dotnet ef needs in the startup project to scaffold and bundle migrations (DAT-002, DAT-004). Design moves with
          dotnet-ef in .config/dotnet-tools.json (tools/tests/Performance.Tests.ps1 checks they match). -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
     <!-- The database's health check (ADR-0037, auto mode), named by Microsoft's health-check docs. -->
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
     <!-- The sample's integration and functional tests on SQL Server, the engine it runs on (DAT-005, ADR-0054, GAP-025):
          Testcontainers for .NET's SQL Server module (MIT), at Testcontainers' version. -->
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
@@ -43,7 +44,7 @@
        which the export ships as .kit/templates/ServiceDefaults, and its FunctionalTests test that project through the
        kit's shared host checks (ADR-0081). -->
   <ItemGroup Label="Service defaults">
-    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.0.1" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.2" />
@@ -72,7 +73,7 @@
          for Playwright (MIT; its axe-core engine, Deque.AxeCore.Commons, is MPL-2.0). -->
     <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.14.0" />
     <PackageVersion Include="FluentAssertions" Version="8.11.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Playwright" Version="1.65.0" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="Moq" Version="4.21.0" />

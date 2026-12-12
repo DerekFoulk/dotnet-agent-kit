@@ -273,8 +273,8 @@ Describe 'Repo build configuration' -Tag 'Build' {
             $local = Join-Path $workspace 'local-packages'
             New-Item -ItemType Directory -Path $local | Out-Null
             $staging = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
-            New-Item -ItemType Directory -Path (Join-Path $staging 'lib' 'net10.0') | Out-Null
-            Set-Content -Path (Join-Path $staging 'lib' 'net10.0' '_._') -Value ''
+            New-Item -ItemType Directory -Path (Join-Path $staging 'lib' 'net11.0') | Out-Null
+            Set-Content -Path (Join-Path $staging 'lib' 'net11.0' '_._') -Value ''
             Set-Content -Path (Join-Path $staging 'Kit.Unsigned.nuspec') -Value @'
 <?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
@@ -396,7 +396,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
 
         It 'takes its version from the v-prefixed git tag (MinVer)' {
-            $assembly = Join-Path $workspace 'bin' 'Release' 'net10.0' 'Clean.dll'
+            $assembly = Join-Path $workspace 'bin' 'Release' 'net11.0' 'Clean.dll'
             [System.Diagnostics.FileVersionInfo]::GetVersionInfo($assembly).ProductVersion | Should -Match '^1\.2\.3\+'
         }
 

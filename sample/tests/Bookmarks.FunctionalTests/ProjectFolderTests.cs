@@ -16,7 +16,7 @@ public sealed class ProjectFolderTests : IDisposable
     public void FindReturnsTheNearestSrcFolderOfTheProjectAboveTheStart()
     {
         string expected = Directory.CreateDirectory(Path.Combine(_root.FullName, "src", ProjectName)).FullName;
-        string start = Directory.CreateDirectory(Path.Combine(_root.FullName, "tests", "Contoso.FunctionalTests", "bin", "Release", "net10.0")).FullName;
+        string start = Directory.CreateDirectory(Path.Combine(_root.FullName, "tests", "Contoso.FunctionalTests", "bin", "Release", "net11.0")).FullName;
 
         string found = ProjectFolder.Find(start, ProjectName);
 

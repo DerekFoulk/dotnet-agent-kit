@@ -3,7 +3,7 @@
   <!-- A fixture for the kit's shared architecture tests (Export-KitApp.Tests.ps1): an app's Architecture.Tests project
        with no tests of its own; tests/Directory.Build.props compiles the kit's in. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
 
   <ItemGroup>

@@ -92,8 +92,8 @@ Describe 'Test-CoverageGate.ps1' {
             New-CoberturaReport -Directory $dir -Packages @{
                 'Bookmarks.Api'          = @(
                     @{ File = 'src/Bookmarks.Api/BookmarkEndpoints.cs'; Lines = Get-Lines 4 0 }
-                    @{ File = 'src/Bookmarks.Api/obj/Release/net10.0/Generated/OpenApiXmlCommentSupport.generated.cs'; Lines = Get-Lines 1 9 }
-                    @{ File = 'src/Bookmarks.Api/obj/Release/net10.0/Program.g.cs'; Lines = Get-Lines 0 3 }
+                    @{ File = 'src/Bookmarks.Api/obj/Release/net11.0/Generated/OpenApiXmlCommentSupport.generated.cs'; Lines = Get-Lines 1 9 }
+                    @{ File = 'src/Bookmarks.Api/obj/Release/net11.0/Program.g.cs'; Lines = Get-Lines 0 3 }
                 )
                 'Bookmarks.Domain.Tests' = @(@{ File = 'tests/BookmarkTests.cs'; Lines = Get-Lines 0 5 })
             } | Out-Null

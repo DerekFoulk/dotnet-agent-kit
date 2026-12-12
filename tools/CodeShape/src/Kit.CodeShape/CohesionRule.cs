@@ -15,7 +15,7 @@ internal static class CohesionRule
     {
         CompiledProject project = CompiledProject.Of(files);
         CSharpCompilation compilation = project.Compilation;
-        HashSet<INamedTypeSymbol> measured = new(SymbolEqualityComparer.Default);
+        HashSet<INamedTypeSymbol> measured = [with(SymbolEqualityComparer.Default)];
         foreach (SyntaxTree tree in project.HandWritten)
         {
             SemanticModel model = compilation.GetSemanticModel(tree);

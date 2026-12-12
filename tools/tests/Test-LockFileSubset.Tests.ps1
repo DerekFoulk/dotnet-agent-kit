@@ -36,9 +36,9 @@ Describe 'Test-LockFileSubset.ps1' {
             New-Item -ItemType Directory -Path (Join-Path $repo 'src/App.Maui') -Force | Out-Null
             git init -q $repo
             ConvertTo-LockJson @{
-                'net10.0-android'                = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }
-                'net10.0-ios'                    = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }
-                'net10.0-windows10.0.19041.0'    = @{ 'CommunityToolkit.Mvvm' = '8.4.0'; 'Microsoft.WindowsAppSDK' = '1.8.0' }
+                'net11.0-android'                = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }
+                'net11.0-ios'                    = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }
+                'net11.0-windows10.0.19041.0'    = @{ 'CommunityToolkit.Mvvm' = '8.4.0'; 'Microsoft.WindowsAppSDK' = '1.8.0' }
             } | Set-Content -LiteralPath (Join-Path $repo 'src/App.Maui/packages.lock.json')
             git -C $repo add -A
             git -C $repo commit -q -m 'chore: lock'
@@ -53,18 +53,18 @@ Describe 'Test-LockFileSubset.ps1' {
 
         # What macOS writes: the same packages for each framework it builds, and no Windows framework.
         ConvertTo-LockJson @{
-            'net10.0-android' = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }
-            'net10.0-ios'     = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }
+            'net11.0-android' = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }
+            'net11.0-ios'     = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }
         } | Set-Content -LiteralPath (Join-Path $repo 'src/App.Maui/packages.lock.json')
 
         @(Get-LockFileSubsetProblem -RepoRoot $repo) | Should -BeNullOrEmpty
     }
 
     It 'reports <Case>' -ForEach @(
-        @{ Case = 'a framework whose packages differ from the committed ones'; Expected = '*src/App.Maui/packages.lock.json*net10.0-ios*different packages*'
-            Frameworks = @{ 'net10.0-android' = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }; 'net10.0-ios' = @{ 'CommunityToolkit.Mvvm' = '8.4.1' } } }
-        @{ Case = 'a framework the committed lock file doesn''t have'; Expected = '*src/App.Maui/packages.lock.json*net10.0-maccatalyst*doesn''t have*'
-            Frameworks = @{ 'net10.0-android' = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }; 'net10.0-maccatalyst' = @{ 'CommunityToolkit.Mvvm' = '8.4.0' } } }
+        @{ Case = 'a framework whose packages differ from the committed ones'; Expected = '*src/App.Maui/packages.lock.json*net11.0-ios*different packages*'
+            Frameworks = @{ 'net11.0-android' = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }; 'net11.0-ios' = @{ 'CommunityToolkit.Mvvm' = '8.4.1' } } }
+        @{ Case = 'a framework the committed lock file doesn''t have'; Expected = '*src/App.Maui/packages.lock.json*net11.0-maccatalyst*doesn''t have*'
+            Frameworks = @{ 'net11.0-android' = @{ 'CommunityToolkit.Mvvm' = '8.4.0' }; 'net11.0-maccatalyst' = @{ 'CommunityToolkit.Mvvm' = '8.4.0' } } }
     ) {
         $repo = New-LockRepo
         ConvertTo-LockJson $Frameworks | Set-Content -LiteralPath (Join-Path $repo 'src/App.Maui/packages.lock.json')
@@ -75,7 +75,7 @@ Describe 'Test-LockFileSubset.ps1' {
     It 'reports a lock file nobody committed' {
         $repo = New-LockRepo
         New-Item -ItemType Directory -Path (Join-Path $repo 'src/App.Core') | Out-Null
-        ConvertTo-LockJson @{ 'net10.0' = @{} } | Set-Content -LiteralPath (Join-Path $repo 'src/App.Core/packages.lock.json')
+        ConvertTo-LockJson @{ 'net11.0' = @{} } | Set-Content -LiteralPath (Join-Path $repo 'src/App.Core/packages.lock.json')
 
         @(Get-LockFileSubsetProblem -RepoRoot $repo) -join "`n" | Should -BeLike '*src/App.Core/packages.lock.json*isn''t committed*'
     }
@@ -85,9 +85,9 @@ Describe 'Test-LockFileSubset.ps1' {
         & pwsh -NoProfile -File $scriptPath -RepoRoot $repo *> $null
         $LASTEXITCODE | Should -Be 0
 
-        ConvertTo-LockJson @{ 'net10.0-ios' = @{ 'CommunityToolkit.Mvvm' = '9.0.0' } } | Set-Content -LiteralPath (Join-Path $repo 'src/App.Maui/packages.lock.json')
+        ConvertTo-LockJson @{ 'net11.0-ios' = @{ 'CommunityToolkit.Mvvm' = '9.0.0' } } | Set-Content -LiteralPath (Join-Path $repo 'src/App.Maui/packages.lock.json')
         $output = & pwsh -NoProfile -File $scriptPath -RepoRoot $repo 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 1
-        $output | Should -BeLike '*net10.0-ios*'
+        $output | Should -BeLike '*net11.0-ios*'
     }
 }

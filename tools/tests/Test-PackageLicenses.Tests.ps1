@@ -48,7 +48,7 @@ BeforeAll {
 "@
         }
         if (-not $NoLockFile) {
-            @{ version = 1; dependencies = @{ 'net10.0' = $dependencies } } | ConvertTo-Json -Depth 5 |
+            @{ version = 1; dependencies = @{ 'net11.0' = $dependencies } } | ConvertTo-Json -Depth 5 |
                 Set-Content -LiteralPath (Join-Path $project 'packages.lock.json')
         }
         $Policy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $repo 'kit-policy.json')
