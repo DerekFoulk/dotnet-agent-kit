@@ -223,14 +223,24 @@ Describe 'Repo build configuration' -Tag 'Build' {
         }
 
         function Invoke-FixtureBuild {
-            param([Parameter(Mandatory)] [string] $Workspace, [string] $Project = '', [switch] $WarnAsError)
+            param([Parameter(Mandatory)] [string] $Workspace, [string] $Project = '', [switch] $WarnAsError, [switch] $ColdCache)
 
             # A failed build is an answer the tests read, so its exit code mustn't become pwsh's error.
             $PSNativeCommandUseErrorActionPreference = $false
             $target = if ($Project) { Join-Path $Workspace $Project } else { $Workspace }
             # -warnaserror as the shared CI builds (dotnet-ci.reusable.yml).
             $switches = @(if ($WarnAsError) { '-warnaserror' })
-            $output = dotnet build $target --configuration Release --nologo @switches 2>&1 | Out-String
+            # -ColdCache: an empty global packages folder of the build's own, under TestDrive. The build then leaves no
+            # build server running, since one keeps the packages' MSBuild tasks (MinVer's) loaded, and Windows can't
+            # delete a loaded file, so Pester couldn't remove TestDrive. The .NET 11 SDK starts the MSBuild server by
+            # default (https://learn.microsoft.com/visualstudio/msbuild/msbuild-server).
+            $savedPackages = $env:NUGET_PACKAGES
+            if ($ColdCache) {
+                $env:NUGET_PACKAGES = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
+                $switches += '--disable-build-servers'
+            }
+            try { $output = dotnet build $target --configuration Release --nologo @switches 2>&1 | Out-String }
+            finally { $env:NUGET_PACKAGES = $savedPackages }
             [pscustomobject]@{ ExitCode = $LASTEXITCODE; Output = $output }
         }
     }
@@ -306,10 +316,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
 
             # NuGet checks a signature when it extracts a package, so this build gets an empty global packages folder
             # of its own: a copy already extracted on the machine would skip the check, and this one stays out of it.
-            $savedPackages = $env:NUGET_PACKAGES
-            $env:NUGET_PACKAGES = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
-            try { $build = Invoke-FixtureBuild -Workspace $workspace }
-            finally { $env:NUGET_PACKAGES = $savedPackages }
+            $build = Invoke-FixtureBuild -Workspace $workspace -ColdCache
         }
 
         # .NET doesn't verify signatures during a restore on macOS (SUP-012's exception), so there the unsigned package
@@ -341,10 +348,7 @@ Describe 'Repo build configuration' -Tag 'Build' {
         # passed every test. A cold cache extracts, and so checks, each of nuget.org's packages the fixture uses.
         It 'restores nuget.org''s packages under the policy with a cold cache' {
             $clean = New-FixtureWorkspace -Fixture 'Clean'
-            $savedPackages = $env:NUGET_PACKAGES
-            $env:NUGET_PACKAGES = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
-            try { $cold = Invoke-FixtureBuild -Workspace $clean }
-            finally { $env:NUGET_PACKAGES = $savedPackages }
+            $cold = Invoke-FixtureBuild -Workspace $clean -ColdCache
 
             $cold.ExitCode | Should -Be 0 -Because $cold.Output
         }
