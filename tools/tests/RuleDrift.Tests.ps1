@@ -133,19 +133,47 @@ Describe 'Rules stated in several places agree' {
     }
 
     # Which Dependabot PRs an agent may merge in auto mode (ADR-0041, widened to pip and Docker by ADR-0106, owner,
-    # 2026-12-12): each copy names every ecosystem an agent merges and every kind that stays the owner's.
-    It 'every copy of the Dependabot merge scope names <Item>' -ForEach @(
-        @{ Item = 'NuGet' }, @{ Item = '\.NET tools' }, @{ Item = 'SDK' }, @{ Item = 'pip' }, @{ Item = 'Docker' }
-        @{ Item = 'major' }, @{ Item = '0\.x' }, @{ Item = 'Actions' }, @{ Item = 'PMD' }, @{ Item = 'gitleaks' }
-        @{ Item = 'Playwright' }
-    ) {
-        $scopeCopies = [ordered]@{
-            'AGENTS.md "Working modes"' = Get-Between $agents 'You may merge a Dependabot PR' '\(ADR-0041'
-            'finish-work step 5'        = Get-Between $finishWork 'If it''s Dependabot''s' 'Any other bot''s PR'
-            'README "CI"'     = Get-Between (Read-Text 'README.md') 'In auto mode an agent merges its patch and minor updates' '\(ADR-0041'
+    # 2026-12-12): each copy has two lists, what an agent merges and what stays the owner's, read apart so a kind moved
+    # from one to the other fails too (review 1 of ADR-0106's PR).
+    Context 'the Dependabot merge scope' {
+        BeforeAll {
+            $readme = Read-Text 'README.md'
+            $dependabot = Read-Text '.github/dependabot.yml'
+            $agentLists = [ordered]@{
+                'AGENTS.md "Working modes"' = Get-Between $agents 'You may merge a Dependabot PR' ';'
+                'finish-work step 5'        = Get-Between $finishWork 'If it''s Dependabot''s, it''s only' '\(ADR-0041'
+                'README "Merging"'          = Get-Between $readme 'and Dependabot''s patch and minor updates of' '\(ADR-0041'
+                'README "CI"'               = Get-Between $readme 'In auto mode an agent merges its patch and minor updates of' ';'
+                'dependabot.yml header'     = Get-Between $dependabot 'Agents merge' 'in auto mode'
+            }
+            $ownerLists = [ordered]@{
+                'AGENTS.md "Working modes"' = Get-Between $agents 'You may merge a Dependabot PR[^;]*;' 'are the owner''s to merge'
+                # Step 5 names the owner's ecosystems after its heading, and majors, 0.x and Actions where it classes a version.
+                'finish-work step 5'        = (Get-Between $finishWork '\(ADR-0041, ADR-0106\)\.' 'All of these must hold') + ' ' + (Get-Between $finishWork '\*\*The version change is a patch or minor\.\*\*' 'For the SDK')
+                'README "Merging"'          = Get-Between $readme 'undo on the PR;' 'are yours'
+                'README "CI"'               = Get-Between $readme 'In auto mode an agent merges its patch and minor updates of[^;]*;' 'are the owner''s'
+                'dependabot.yml header'     = Get-Between $dependabot 'in auto mode \(ADR-0041, ADR-0106\);' 'are the owner''s'
+            }
         }
-        foreach ($copy in $scopeCopies.GetEnumerator()) {
-            $copy.Value | Should -Match $Item -Because "$($copy.Key) should name '$Item'"
+
+        It 'every copy names <Item> among what an agent merges' -ForEach @(
+            @{ Item = 'NuGet' }, @{ Item = '\.NET tool' }, @{ Item = 'SDK' }, @{ Item = 'pip' }, @{ Item = 'Docker' }
+        ) {
+            foreach ($copy in $agentLists.GetEnumerator()) {
+                $copy.Value | Should -Match $Item -Because "$($copy.Key) should let an agent merge '$Item' updates"
+            }
+        }
+
+        It 'every copy names <Item> among what stays the owner''s, and not among what an agent merges' -ForEach @(
+            @{ Item = 'major' }, @{ Item = '0\.x' }, @{ Item = 'Actions' }, @{ Item = 'PMD' }, @{ Item = 'gitleaks' }
+            @{ Item = 'Playwright' }
+        ) {
+            foreach ($copy in $ownerLists.GetEnumerator()) {
+                $copy.Value | Should -Match $Item -Because "$($copy.Key) should keep '$Item' the owner's"
+            }
+            foreach ($copy in $agentLists.GetEnumerator()) {
+                $copy.Value | Should -Not -Match $Item -Because "$($copy.Key) shouldn't let an agent merge '$Item'"
+            }
         }
     }
 

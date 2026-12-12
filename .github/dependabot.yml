@@ -107,7 +107,7 @@ updates:
 
   # The SQL Server image the sample's tests and load test run (GAP-025). Its tag moves (2025-latest), so updates come
   # as a new digest. It's on MCR too, so, like the Playwright image's, its updates may come with no cooldown (GAP-046):
-# before merging one, an agent checks the new digest is 7 days old (finish-work step 5, ADR-0106).
+  # before merging one, an agent waits until Dependabot's last commit to its PR is 7 days old (finish-work step 5, ADR-0106).
   - package-ecosystem: docker
     directory: /sample/tests/SqlServer
     schedule:
