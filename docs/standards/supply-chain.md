@@ -29,7 +29,7 @@ rules:
         how: "pester: tools/tests/BuildConfig.Tests.ps1 fails when the kit's global.json allows a prerelease SDK (ADR-0104), or when a kit project doesn't target the .NET of the SDK global.json pins (ADR-0105)"
       - kind: advisory
         in: [kit, app]
-        how: "no prereleases: no check reads an app's projects' target frameworks or its global.json, or a project's C# version, so code review checks that global.json allows no prerelease SDK and no project targets a prerelease .NET or C#; tools/Initialize-DevMachine.ps1 reports an SDK that doesn't satisfy global.json, with the fix"
+        how: "no prereleases: no check reads an app's projects' target frameworks or its global.json, or a project's C# version, so code review checks that global.json allows no prerelease SDK and no project targets a prerelease .NET or C#; and no check fails when a newer stable .NET ships while global.json stays behind, so 'latest' rests on Dependabot's PR for each new SDK (.github/dependabot.yml) and the owner merging it, since a major is his (ADR-0041); tools/Initialize-DevMachine.ps1 reports an SDK that doesn't satisfy global.json, with the fix"
     paths: ["global.json", "Directory.Build.props", "**/*.csproj"]
   - id: SUP-006
     statement: "Builds take their version only from git tags through MinVer; release-please's .release-please-manifest.json is the one version record outside tags, and no build reads it."
