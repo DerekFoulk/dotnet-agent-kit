@@ -14,9 +14,10 @@
 # default is 3 days. The Playwright image's entry has the wait too, but Dependabot applies none to it (GAP-046).
 # Security updates, on since 2026-11-09, don't wait. Shortening any wait here (a semver-minor-days or
 # semver-patch-days below 7 too), or narrowing it with an exclude or include list, is a guardrail change: an agent
-# merges it with its undo posted on the PR (AGENTS.md, "Working modes"). Agents merge NuGet, .NET tool and SDK patch and minor updates in auto mode; majors,
-# 0.x packages (BenchmarkDotNet among them), GitHub Actions bumps, and PMD, gitleaks, Playwright image, SQL Server image
-# and Locust (pip) bumps are the owner's, so a Microsoft.Playwright update, which moves with the Playwright image, is too.
+# merges it with its undo posted on the PR (AGENTS.md, "Working modes"). Agents merge NuGet, .NET tool, SDK, pip (Locust)
+# and Docker (SQL Server image) patch and minor updates in auto mode (ADR-0041, ADR-0106); majors, 0.x packages
+# (BenchmarkDotNet among them), GitHub Actions bumps, and PMD, gitleaks image and Playwright image bumps are the owner's,
+# so a Microsoft.Playwright update, which moves with the Playwright image, is too.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -105,7 +106,8 @@ updates:
       default-days: 7
 
   # The SQL Server image the sample's tests and load test run (GAP-025). Its tag moves (2025-latest), so updates come
-  # as a new digest. It's on MCR too, so, like the Playwright image's, its updates may come with no cooldown (GAP-046).
+  # as a new digest. It's on MCR too, so, like the Playwright image's, its updates may come with no cooldown (GAP-046):
+  # before merging one, an agent waits until Dependabot's last commit to its PR is 7 days old (finish-work step 5, ADR-0106).
   - package-ecosystem: docker
     directory: /sample/tests/SqlServer
     schedule:
