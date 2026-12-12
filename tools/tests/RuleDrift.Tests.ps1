@@ -175,6 +175,17 @@ Describe 'Rules stated in several places agree' {
                 $copy.Value | Should -Not -Match $Item -Because "$($copy.Key) shouldn't let an agent merge '$Item'"
             }
         }
+
+        # Dependabot applies no cooldown to MCR images (GAP-046), so this wait is the only one an image gets, and it
+        # counts from Dependabot's commit, not the build date or the PR's opening (reviews 1 and 2 of ADR-0106's PR).
+        It 'finish-work step 5 waits 7 days from Dependabot''s last commit before an image merges' {
+            $wait = Get-Between $finishWork '\*\*A Docker image''s PR has waited' '\r?\n'
+            $wait | Should -Match '7 days since its last Dependabot commit'
+            $wait | Should -Match '`committedDate` of the PR''s last commit'
+            $wait | Should -Match 'A rebase restarts the count'
+            Get-Between (Read-Text '.github/dependabot.yml') 'The SQL Server image the sample' 'package-ecosystem' |
+                Should -Match 'last commit to its PR is 7 days old' -Because 'the SQL Server entry points at the same wait'
+        }
     }
 
     It 'the plan checklist''s Accessibility heading points at UI-001 in its standard' {
