@@ -16,8 +16,8 @@
     digest, so Docker checks every layer against the digest. Its tag's version must be the projects' Microsoft.Playwright
     version, since Playwright finds only its own version's browsers.
 
-    The image's own .NET SDK is its base image's (the 10.0.1xx band in v1.65.0), which can't match an exact global.json
-    pin such as 11.0.101.
+    The image's own .NET SDK is its base image's (a .NET 10 SDK, 10.0.404 in v1.65.2), which can't match an exact
+    global.json pin such as 11.0.101.
     So the container runs the SDK actions/setup-dotnet installed on the runner (DOTNET_ROOT), shared read-only at the
     same path: the dotnet-install script Playwright's Docker page uses to put another SDK in the image, run once on the
     runner. The home folder, the working folder and every -Share folder are shared at the same paths, so the build's
