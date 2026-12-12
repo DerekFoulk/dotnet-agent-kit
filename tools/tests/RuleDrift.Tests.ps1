@@ -186,6 +186,13 @@ Describe 'Rules stated in several places agree' {
             Get-Between (Read-Text '.github/dependabot.yml') 'The SQL Server image the sample' 'package-ecosystem' |
                 Should -Match 'last commit to its PR is 7 days old' -Because 'the SQL Server entry points at the same wait'
         }
+
+        # Calendar versions (certifi 2026.11.20, gevent 26.9.0 in Locust's pins) promise no compatibility, so SemVer's
+        # patch and minor can't be read from them (review 2 of ADR-0106's PR).
+        It 'finish-work step 5 keeps a calendar-versioned update the owner''s' {
+            Get-Between $finishWork '\*\*The version change is a patch or minor\.\*\*' '\r?\n' |
+                Should -Match 'calendar version[^.]*is the owner''s'
+        }
     }
 
     It 'the plan checklist''s Accessibility heading points at UI-001 in its standard' {
