@@ -58,6 +58,11 @@
 
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Benchmarks'))">
     <PackageReference Include="BenchmarkDotNet" />
+    <!-- CRF-001 safety net (ADR-0105): BenchmarkDotNet 0.15.8, its latest stable release, doesn't know .NET 11, so its
+         default toolchain, which builds each benchmark into a process of its own, throws before any runs. Its
+         in-process toolchain ([InProcess], here for the whole assembly) runs them in the benchmarks process instead.
+         Remove this once a stable BenchmarkDotNet knows the target .NET. -->
+    <AssemblyAttribute Include="BenchmarkDotNet.Attributes.InProcessAttribute" />
   </ItemGroup>
 
 </Project>
