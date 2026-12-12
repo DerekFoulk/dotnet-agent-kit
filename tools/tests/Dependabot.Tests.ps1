@@ -3,7 +3,8 @@
 
 # Dependabot's version updates wait before proposing a new version (ADR-0041), so a release that's pulled or
 # found to be compromised in its first days never reaches a PR. Agents merge patch and minor updates of
-# NuGet packages, .NET tools and the SDK in auto mode; major updates and GitHub Actions stay the owner's.
+# NuGet packages, .NET tools, the SDK, pip packages and Docker images in auto mode (ADR-0106); major updates,
+# GitHub Actions, PMD and the gitleaks and Playwright images stay the owner's.
 
 Describe 'Dependabot configuration' {
     BeforeAll {

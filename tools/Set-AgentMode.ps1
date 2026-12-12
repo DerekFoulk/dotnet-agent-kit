@@ -5,8 +5,9 @@
 
 .DESCRIPTION
     Auto: the agent plans, builds and merges its own pull requests and Dependabot's patch and minor
-    updates of NuGet packages, .NET tools and the SDK (ADR-0041), and asks only for the "Always ask"
-    steps in AGENTS.md. Review: the owner approves plans and merges each PR, as before ADR-0035.
+    updates of NuGet packages, .NET tools, the SDK, pip packages and Docker images (ADR-0041, ADR-0106),
+    and asks only for the "Always ask" steps in AGENTS.md.
+    Review: the owner approves plans and merges each PR, as before ADR-0035.
 
     Review mode writes "review" to .agent-mode (gitignored), which every agent reads, and adds ask rules to the
     owner's own .claude/settings.local.json, so Claude Code asks before merging a PR, editing build or CI files,
@@ -94,7 +95,7 @@ if ($MyInvocation.InvocationName -ne '.') {
     try {
         if ($Mode) { Set-AgentMode -Mode $Mode -RepoRoot $RepoRoot }
         $current = Get-AgentMode -RepoRoot $RepoRoot
-        $meaning = if ($current -eq 'review') { 'the owner approves plans and merges each PR' } else { 'the agent works and merges its own PRs and Dependabot''s patch and minor updates of NuGet packages, .NET tools and the SDK, asking only for the "Always ask" steps' }
+        $meaning = if ($current -eq 'review') { 'the owner approves plans and merges each PR' } else { 'the agent works and merges its own PRs and Dependabot''s patch and minor updates of NuGet packages, .NET tools, the SDK, pip packages and Docker images, asking only for the "Always ask" steps' }
         Write-Host "Mode: $current ($meaning)."
     }
     catch {

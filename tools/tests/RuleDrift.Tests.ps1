@@ -132,6 +132,76 @@ Describe 'Rules stated in several places agree' {
         $guardrailCopies['AGENTS.md "Working modes"'] | Should -Match '`finish-work` skill'
     }
 
+    # Which Dependabot PRs an agent may merge in auto mode (ADR-0041, widened to pip and Docker by ADR-0106, owner,
+    # 2026-12-12): each copy has two lists, what an agent merges and what stays the owner's, read apart so a kind moved
+    # from one to the other fails too (review 1 of ADR-0106's PR).
+    Context 'the Dependabot merge scope' {
+        BeforeAll {
+            $readme = Read-Text 'README.md'
+            $dependabot = Read-Text '.github/dependabot.yml'
+            $agentLists = [ordered]@{
+                'AGENTS.md "Working modes"' = Get-Between $agents 'You may merge a Dependabot PR' ';'
+                'finish-work step 5'        = Get-Between $finishWork 'If it''s Dependabot''s, it''s only' '\(ADR-0041'
+                'README "Merging"'          = Get-Between $readme 'and Dependabot''s patch and minor updates of' '\(ADR-0041'
+                'README "CI"'               = Get-Between $readme 'In auto mode an agent merges its patch and minor updates of' ';'
+                'dependabot.yml header'     = Get-Between $dependabot 'Agents merge' 'in auto mode'
+            }
+            $ownerLists = [ordered]@{
+                'AGENTS.md "Working modes"' = Get-Between $agents 'You may merge a Dependabot PR[^;]*;' 'are the owner''s to merge'
+                # Step 5 names the owner's ecosystems after its heading, and majors, 0.x and Actions where it classes a version.
+                'finish-work step 5'        = (Get-Between $finishWork '\(ADR-0041, ADR-0106\)\.' 'All of these must hold') + ' ' + (Get-Between $finishWork '\*\*The version change is a patch or minor\.\*\*' 'For the SDK')
+                'README "Merging"'          = Get-Between $readme 'undo on the PR;' 'are yours'
+                'README "CI"'               = Get-Between $readme 'In auto mode an agent merges its patch and minor updates of[^;]*;' 'are the owner''s'
+                'dependabot.yml header'     = Get-Between $dependabot 'in auto mode \(ADR-0041, ADR-0106\);' 'are the owner''s'
+            }
+        }
+
+        It 'every copy names <Item> among what an agent merges' -ForEach @(
+            @{ Item = 'NuGet' }, @{ Item = '\.NET tool' }, @{ Item = 'SDK' }, @{ Item = 'pip' }, @{ Item = 'Docker' }
+        ) {
+            foreach ($copy in $agentLists.GetEnumerator()) {
+                $copy.Value | Should -Match $Item -Because "$($copy.Key) should let an agent merge '$Item' updates"
+            }
+        }
+
+        It 'every copy names <Item> among what stays the owner''s, and not among what an agent merges' -ForEach @(
+            @{ Item = 'major' }, @{ Item = '0\.x' }, @{ Item = 'Actions' }, @{ Item = 'PMD' }, @{ Item = 'gitleaks' }
+            @{ Item = 'Playwright' }
+        ) {
+            foreach ($copy in $ownerLists.GetEnumerator()) {
+                $copy.Value | Should -Match $Item -Because "$($copy.Key) should keep '$Item' the owner's"
+            }
+            foreach ($copy in $agentLists.GetEnumerator()) {
+                $copy.Value | Should -Not -Match $Item -Because "$($copy.Key) shouldn't let an agent merge '$Item'"
+            }
+        }
+
+        # Dependabot applies no cooldown to MCR images (GAP-046), so this wait is the only one an image gets, and it
+        # counts from Dependabot's commit, not the build date or the PR's opening (reviews 1 and 2 of ADR-0106's PR).
+        It 'finish-work step 5 waits 7 days from Dependabot''s last commit before an image merges' {
+            $wait = Get-Between $finishWork '\*\*A Docker image''s PR has waited' '\r?\n'
+            $wait | Should -Match '7 days since its last Dependabot commit'
+            $wait | Should -Match '`committedDate` of the PR''s last commit'
+            $wait | Should -Match 'A rebase restarts the count'
+            Get-Between (Read-Text '.github/dependabot.yml') 'The SQL Server image the sample' 'package-ecosystem' |
+                Should -Match 'last commit to its PR is 7 days old' -Because 'the SQL Server entry points at the same wait'
+        }
+
+        # Calendar versions (certifi 2026.11.20, gevent 26.9.0 in Locust's pins) promise no compatibility, so SemVer's
+        # patch and minor can't be read from them (review 2 of ADR-0106's PR).
+        It 'finish-work step 5 keeps a calendar-versioned update the owner''s' {
+            Get-Between $finishWork '\*\*The version change is a patch or minor\.\*\*' '\r?\n' |
+                Should -Match 'calendar version[^.]*is the owner''s'
+        }
+
+        # Python's minors can remove modules (PEP 594), so a tag's version reads as SemVer only where its project says
+        # it follows SemVer (review 3 of ADR-0106's PR).
+        It 'finish-work step 5 reads a Docker tag''s version as SemVer only for a project that follows it' {
+            Get-Between $finishWork '\*\*The version change is a patch or minor\.\*\*' '\r?\n' |
+                Should -Match 'A tag change is classed by the version in the tag, as SemVer counts it, only when the image''s project follows SemVer[^;]*; otherwise it''s the owner''s, as Python''s `3\.12` . `3\.13` is, since a Python minor can remove modules'
+        }
+    }
+
     It 'the plan checklist''s Accessibility heading points at UI-001 in its standard' {
         # The checklist points at the rule instead of restating WCAG's criteria, so the two can't disagree (CRF-003).
         $checklist = Get-Between (Read-Text '.claude/skills/plan-checklist/SKILL.md') '## Accessibility' '\r?\n## '
