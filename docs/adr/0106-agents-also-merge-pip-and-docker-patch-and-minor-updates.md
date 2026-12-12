@@ -31,8 +31,8 @@ Three facts shape how far that goes:
 ### Option 3: Pip and Docker, with Docker's classes written down, a 7-day age check for images, and the gitleaks and Playwright images left out
 
 As Option 2, with these limits:
-- pip: patch and minor updates, as for NuGet (a 0.x package and a major stay the owner's), from PRs that only move pins: a PR that adds or removes a package is the owner's.
-- Docker: a new digest under a tag that names a major is a patch, when the image's labels show the same major and the same OS release in the old and new digests (a moving tag can switch its base OS); a tag change is classed by its version, as SemVer counts it; a change to anything else in the tag (its variant or OS), a tag that isn't a version, or a new digest under `latest`, is the owner's.
+- pip: patch and minor updates, as for NuGet (a 0.x package and a major stay the owner's), from PRs that only move pins: a PR that adds or removes a package is the owner's. A package with a calendar version (`certifi` 2026.11.20, `gevent` 26.9.0) promises no compatibility, so its updates are the owner's too.
+- Docker: a new digest under a tag that names a major (`2025-latest`) is a patch, when the image's labels show the same major and the same OS release in the old and new digests (a moving tag can switch its base OS); a tag change is classed by its version, as SemVer counts it; a change to anything else in the tag (its variant or OS), a tag that isn't a version, or a new digest under `latest`, is the owner's.
 - Docker: the PR's last Dependabot commit is at least 7 days old, so the image has been public that long, the wait Dependabot gives every other update.
 - Out of scope: the gitleaks image (the secret scan's, a hard limit), the Playwright image (moves with `Microsoft.Playwright`, ADR-0061) and Maven (PMD), which the owner's yes didn't name.
 
@@ -46,13 +46,14 @@ Option 3: it gives the owner what he said yes to for the routine bumps, keeps AD
 
 ## Decision
 
-The owner said yes to agents merging pip and Docker patch and minor updates on 2026-12-12 ("Yes, open that PR"). Option 3's limits beyond that yes are the agent's: the Docker classes and the label comparison, the 7-day wait from Dependabot's commit, leaving out the gitleaks image, the pip limits (only `requirements.in` and `requirements.txt` change, and a PR that adds or removes a package is the owner's), and reading an image release's notes (for SQL Server, its cumulative update). They're shown to the owner with the PR before he says yes to merging it. The brief that started this PR already left out Maven and the Playwright image.
+The owner said yes to agents merging pip and Docker patch and minor updates on 2026-12-12 ("Yes, open that PR"). Option 3's limits beyond that yes are the agent's: the Docker classes and the label comparison, the 7-day wait from Dependabot's commit, leaving out the gitleaks image, the pip limits (only `requirements.in` and `requirements.txt` change, a PR that adds or removes a package is the owner's, and so is a calendar-versioned package), reading an image release's notes (for SQL Server, its cumulative update), and leaving out Maven (PMD) and the Playwright image, which the brief from the parent kit session (an agent) left out. They're shown to the owner with the PR before he says yes to merging it.
 
 ## Consequences
 
 - AGENTS.md "Working modes" names pip packages and Docker images beside NuGet packages, .NET tools and the SDK, and names Maven (PMD), the gitleaks image and the Playwright image among what stays the owner's. The README says the same in its "Merging" row and "CI" section, and `.github/dependabot.yml`'s header says it too.
 - `finish-work` step 5 says how to class a Docker update, which files a pip or Docker PR may change, that a pip PR adding or removing a package is the owner's, and how to check an image's age; the `reviewer` agent checks step 5's conditions on a Dependabot PR, as before.
 - `tools/tests/RuleDrift.Tests.ps1` checks the five copies of the scope (AGENTS.md, `finish-work` step 5, the README's "Merging" row and "CI" section, and `.github/dependabot.yml`'s header). Each copy's list of what an agent merges must name every ecosystem in scope and none of the owner's kinds. Its list of what stays the owner's must name each of those kinds. So a copy can't fall behind, and a kind can't move from one list to the other unnoticed (CRF-003). `Set-AgentMode.ps1`'s report names pip packages and Docker images too, and its test checks it.
+- Apps get the same scope: their AGENTS.md takes "Working modes" from the kit's (`{{KitSections}}`), and `finish-work` comes with the kit. The app template's only Docker entry is the Playwright image, which stays the owner's.
 - This amends ADR-0041, whose Consequences now point here. ADR-0060's note that PMD and gitleaks updates stay the owner's still holds.
 - What gets harder: an agent must read an image's tag, labels and commit date, not only a version number. If it can't tell, the PR is the owner's, as ADR-0041 already says.
 
