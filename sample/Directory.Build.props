@@ -61,7 +61,9 @@
     <!-- CRF-001 safety net (ADR-0105): BenchmarkDotNet 0.15.8, its latest stable release, doesn't know .NET 11, so its
          default toolchain, which builds each benchmark into a process of its own, throws before any runs. Its
          in-process toolchain ([InProcess], here for the whole assembly) runs them in the benchmarks process instead.
-         Remove this once a stable BenchmarkDotNet knows the target .NET. -->
+         It adds a job rather than changing others: a job a benchmark class declares, or a command line's -job, still
+         runs out of process and fails the same way, so add -inProcess to such a run. Remove this once a stable
+         BenchmarkDotNet knows the target .NET (issue 200). -->
     <AssemblyAttribute Include="BenchmarkDotNet.Attributes.InProcessAttribute" />
   </ItemGroup>
 
