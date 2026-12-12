@@ -76,8 +76,9 @@ jobs:
         uses: $/.github/actions/kit-tools
 
       # BenchmarkDotNet runs each benchmark in the benchmarks project's own process, with the in-process toolchain the
-      # kit's tests/Directory.Build.props asks for while no stable BenchmarkDotNet knows .NET 11 (ADR-0105); --exporters json writes
-      # the report Test-BenchmarkBudget.ps1 reads. A new app has no benchmarks project until it needs one.
+      # kit's tests/Directory.Build.props asks for while no stable BenchmarkDotNet knows .NET 11 (ADR-0105, issue 200);
+      # --exporters json writes the report Test-BenchmarkBudget.ps1 reads. A new app has no benchmarks project until it
+      # needs one.
       - name: Run each benchmarks project and check its budget
         shell: pwsh
         env:

@@ -233,7 +233,8 @@ Describe 'Repo build configuration' -Tag 'Build' {
             # -ColdCache: an empty global packages folder of the build's own, under TestDrive. The build then leaves no
             # build server running, since one keeps the packages' MSBuild tasks (MinVer's) loaded, and Windows can't
             # delete a loaded file, so Pester couldn't remove TestDrive. The .NET 11 SDK starts the MSBuild server by
-            # default (https://learn.microsoft.com/visualstudio/msbuild/msbuild-server).
+            # default (https://learn.microsoft.com/visualstudio/msbuild/msbuild-server); --disable-build-servers makes
+            # the build ignore every persistent build server (https://learn.microsoft.com/dotnet/core/tools/dotnet-build).
             $savedPackages = $env:NUGET_PACKAGES
             if ($ColdCache) {
                 $env:NUGET_PACKAGES = Join-Path $TestDrive ([System.IO.Path]::GetRandomFileName())
