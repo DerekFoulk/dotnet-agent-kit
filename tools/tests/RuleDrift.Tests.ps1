@@ -132,7 +132,7 @@ Describe 'Rules stated in several places agree' {
         $guardrailCopies['AGENTS.md "Working modes"'] | Should -Match '`finish-work` skill'
     }
 
-    # Which Dependabot PRs an agent may merge in auto mode (ADR-0041, widened to pip and Docker by ADR-0105, owner,
+    # Which Dependabot PRs an agent may merge in auto mode (ADR-0041, widened to pip and Docker by ADR-0106, owner,
     # 2026-12-12): each copy names every ecosystem an agent merges and every kind that stays the owner's.
     It 'every copy of the Dependabot merge scope names <Item>' -ForEach @(
         @{ Item = 'NuGet' }, @{ Item = '\.NET tools' }, @{ Item = 'SDK' }, @{ Item = 'pip' }, @{ Item = 'Docker' }

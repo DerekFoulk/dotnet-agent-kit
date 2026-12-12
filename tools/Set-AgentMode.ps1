@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Auto: the agent plans, builds and merges its own pull requests and Dependabot's patch and minor
-    updates of NuGet packages, .NET tools, the SDK, pip packages and Docker images (ADR-0041, ADR-0105),
+    updates of NuGet packages, .NET tools, the SDK, pip packages and Docker images (ADR-0041, ADR-0106),
     and asks only for the "Always ask" steps in AGENTS.md.
     Review: the owner approves plans and merges each PR, as before ADR-0035.
 

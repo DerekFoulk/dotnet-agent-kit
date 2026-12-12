@@ -1,4 +1,4 @@
-# ADR-0105: Agents also merge Dependabot's pip and Docker patch and minor updates
+# ADR-0106: Agents also merge Dependabot's pip and Docker patch and minor updates
 
 - **Status:** Accepted
 - **Date:** 2026-12-12

@@ -209,7 +209,7 @@ Describe 'Set-AgentMode.ps1' {
 
             $report | Should -Match 'Dependabot''s patch and minor updates'
             # Review 3 of PR 33: without the scope, an app that adds github-actions could read Actions bumps in.
-            # ADR-0105 (owner, 2026-12-12) adds pip packages and Docker images.
+            # ADR-0106 (owner, 2026-12-12) adds pip packages and Docker images.
             $report | Should -Match 'of NuGet packages, \.NET tools, the SDK, pip packages and Docker images'
         }
 
