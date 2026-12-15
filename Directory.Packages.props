@@ -33,7 +33,7 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
     <!-- The database's health check (ADR-0037, auto mode), named by Microsoft's health-check docs. -->
-    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.1" />
     <!-- The sample's integration and functional tests on SQL Server, the engine it runs on (DAT-005, ADR-0054, GAP-025):
          Testcontainers for .NET's SQL Server module (MIT), at Testcontainers' version. -->
     <PackageVersion Include="Testcontainers.MsSql" Version="4.17.0" />
