@@ -30,8 +30,8 @@
     <!-- The database (GAP-025, ADR-0053, ADR-0054): EF Core's SQL Server provider, and its design-time package, which
          dotnet ef needs in the startup project to scaffold and bundle migrations (DAT-002, DAT-004). Design moves with
          dotnet-ef in .config/dotnet-tools.json (tools/tests/Performance.Tests.ps1 checks they match). -->
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
     <!-- The database's health check (ADR-0037, auto mode), named by Microsoft's health-check docs. -->
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
     <!-- The sample's integration and functional tests on SQL Server, the engine it runs on (DAT-005, ADR-0054, GAP-025):
