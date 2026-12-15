@@ -20,7 +20,7 @@
   <ItemGroup Label="Sample app">
     <!-- Authentication (ADR-0048, auto mode): JWT bearer, named by Microsoft's "Configure JWT bearer authentication". -->
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <!-- Safety net, transitive (ADR-0104, ADR-0105, auto mode): JwtBearer's Microsoft.IdentityModel.Tokens asks for
          Microsoft.Bcl.Cryptography 10.0.2 or later, and 10.0.0 to 10.0.15 and 11.0.0 carry CVE-2026-128145
          (GHSA-jhxf-6qff-p2jg, high), which NuGet's audit fails the build on, net11.0 included. Transitive pinning
