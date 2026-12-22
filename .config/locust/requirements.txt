@@ -870,9 +870,9 @@ python-engineio==4.15.2 \
     # via
     #   locust
     #   python-socketio
-python-socketio==5.19.0 \
-    --hash=sha256:23146e7f687f9c2e4e33f0daa0c46a21a57173c3b4d4e3193a99a0421e42c856 \
-    --hash=sha256:86a7119eb8c96ce647c12270bae3e7c6d7738cdfcd59715be1a4c18d1f57f8a5
+python-socketio==5.20.0 \
+    --hash=sha256:095733dc7d6812ca26befdcaba3972c54c882675fd2bfc428cc6e66bbbe38194 \
+    --hash=sha256:e4237184d9c0b528583f78efac9192c4597b9e8aba9c516a546635241dc4e73c
     # via locust
 pyzmq==27.3.0 \
     --hash=sha256:0228fe121f05a8b638ef218dde7508477a8c46200a588f71ce7143d85987cdd7 \
